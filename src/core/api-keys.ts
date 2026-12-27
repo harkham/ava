@@ -21,6 +21,9 @@ export interface KeyApi {
   testerActive(): Promise<void>;
 }
 
+/** The key is missing or refused: trying again will not help, unlike a network failure. */
+export const keyRefused = (message: string): Error => Object.assign(new Error(message), { refused: true });
+
 export function keyApi(def: {
   /** Its name in the vault. */
   secret: string;
@@ -61,7 +64,7 @@ export function keyApi(def: {
     },
     async testerActive() {
       const key = active();
-      if (!key) throw new Error(t('No key to test.'));
+      if (!key) throw keyRefused(t('No key to test.'));
       await def.check(key);
     },
   };

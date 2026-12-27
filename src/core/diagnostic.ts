@@ -1,13 +1,15 @@
 // Same view for “Today” and the chat. Never pass on raw errors, requests to the model, file contents, account
 // identifiers or MCP parameters.
-import { googleStatus, probeDrive } from '../tools/google-drive.ts';
 import { countPendingApprovals } from './approvals.ts';
+import { listImprovements } from './improvements.ts';
 import { overdueBackup } from './backup.ts';
+import { lastDriveCheck } from './connections.ts';
 import { db, now } from './db.ts';
 import { KEYS, generalModel } from './providers.ts';
 import { PROVIDERS, providerOf, PROVIDER_NAME, type Provider } from './llm.ts';
 import { countPendingQuestions } from './questions.ts';
 import { declaredTools, listAgents, type ReadyAgent } from './registry.ts';
+import { outagesView, pauseOf } from './pauses.ts';
 import { reportIssue } from './report-exports.ts';
 import { monthCosts, stats, type Run } from './runs.ts';
 import { nextRunOf } from './scheduler.ts';
@@ -25,30 +27,6 @@ interface Connection {
   href: string;
   mcp?: string;
   drive?: boolean;
-}
-
-function googleVersion() {
-  return JSON.stringify(db().prepare("SELECT name, updated_at FROM secrets WHERE name LIKE 'google.%' ORDER BY name").all());
-}
-
-let driveCheck: { version: string; state: string; problem: boolean; checkedAt: string } | undefined;
-let checking: Promise<void> | undefined;
-
-export function lastDriveCheck() {
-  if (!driveCheck || driveCheck.version !== googleVersion()) return null;
-  const { state, problem, checkedAt } = driveCheck;
-  return { state, problem, checkedAt };
-}
-
-export function checkDrive(): Promise<void> {
-  if (checking) return checking;
-  checking = (async () => {
-    if (!googleStatus().connected) return;
-    const version = googleVersion();
-    const problem = await probeDrive();
-    driveCheck = { version, state: problem ?? t('Read access checked'), problem: !!problem, checkedAt: now() };
-  })().finally(() => { checking = undefined; });
-  return checking;
 }
 
 function lastResult(id: string) {
@@ -136,7 +114,7 @@ export function diagnostic() {
         else if (getWatchState(id)?.outcome === 'erreur') issues.add(t('The last watch check failed.'));
       }
     } catch { issues.add(t('Check this agent’s tools and settings.')); }
-    return { id, name: agent.def?.name ?? id, issues: [...issues], reportProblem, spent, last: lastResult(id), next: nextRunOf(id) };
+    return { id, name: agent.def?.name ?? id, issues: [...issues], reportProblem, spent, last: lastResult(id), next: nextRunOf(id), pause: pauseOf(id) };
   });
   const providers = PROVIDERS.flatMap((id): Connection[] => {
     const key = !!KEYS[id].active();
@@ -144,7 +122,7 @@ export function diagnostic() {
     return [{ name: PROVIDER_NAME[id], state: key ? t('Key configured') : t('Missing key'), problem: !key, href: '#/settings/data', checkedAt: null }];
   });
   return {
-    at: now(), ...stats(), approvals: countPendingApprovals(), questions: countPendingQuestions(), backupOverdue: overdueBackup(), update: updateInfo(), agents,
+    at: now(), ...stats(), approvals: countPendingApprovals(), questions: countPendingQuestions(), improvements: listImprovements(), backupOverdue: overdueBackup(), update: updateInfo(), outages: outagesView(), agents,
     connections: [...providers, ...connections.filter(c => used.has(c) || c.mcp || !c.problem || c.checkedAt)],
   };
 }

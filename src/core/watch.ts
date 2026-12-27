@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { budgetMessage, budgetReached, budgetStatus } from './budget.ts';
 import { db, now, parseJson } from './db.ts';
 import { notesFor } from './notes.ts';
+import { notify } from './push.ts';
 import { getReadyAgent, type ReadyAgent } from './registry.ts';
 import { isAgentRunning, startRun, type StartOptions } from './runner.ts';
 import { getSettings } from './settings.ts';
@@ -45,7 +46,14 @@ export interface WatchState {
   outcome: 'reference' | 'rien' | 'lance' | 'occupe' | 'plafond' | 'erreur';
   message?: string;
   runId?: number;
+  /** Before the last launch: taken again if that run fails without having done anything (restoreWatch). */
+  before?: { seen: string; keys?: string[] };
+  /** Checks that failed in a row. */
+  failures?: number;
 }
+
+/** From this many failed checks in a row, you are notified (once). */
+const FAILURES_TOLD = 3;
 
 /** Beyond this, the result given to the agent is cut (it can call the tool again itself). */
 const MAX_RESULT_CHARS = 6000;
@@ -72,6 +80,14 @@ export function validateWatch(agent: ReadyAgent, watch: WatchConfig): void {
 export function getWatchState(agentId: string): WatchState | null {
   const row = db().prepare('SELECT watch_state FROM agent_settings WHERE agent_id = ?').get(agentId) as { watch_state: string | null } | undefined;
   return parseJson<WatchState>(row?.watch_state) ?? null;
+}
+
+/** The run started by something new failed: at the next check, the same items count as new again. */
+export function restoreWatch(agentId: string, runId: number): void {
+  const state = getWatchState(agentId);
+  if (state?.runId !== runId || !state.before) return;
+  const { before, runId: _run, keys: _keys, ...rest } = state;
+  saveWatchState(agentId, { ...rest, ...before });
 }
 
 function saveWatchState(agentId: string, state: WatchState): void {
@@ -177,11 +193,19 @@ export async function checkWatch(agentId: string, options: Pick<StartOptions, 'c
         claudeCall: options.claudeCall,
         manualCheck: options.manualCheck,
       });
-      state = { ...reference, checkedAt, outcome: 'lance', runId };
+      state = { ...reference, checkedAt, outcome: 'lance', runId, before: { seen: previous.seen, keys: previous.keys } };
     }
   } catch (error) {
     // A failure is not something new: the reference stays, and the error is visible in the agent's settings.
-    state = { seen: previous?.seen ?? null, keys: previous?.keys, checkedAt, outcome: 'erreur', message: error instanceof Error ? error.message : String(error) };
+    state = { seen: previous?.seen ?? null, keys: previous?.keys, checkedAt, outcome: 'erreur', message: error instanceof Error ? error.message : String(error), failures: (previous?.failures ?? 0) + 1 };
+    if (state.failures === FAILURES_TOLD) {
+      notify('erreur', {
+        title: t('{name}: the check keeps failing', { name: agent.def.name }),
+        body: t('{n} times in a row. Until it works again, the agent is not started.', { n: FAILURES_TOLD }),
+        url: `#/agents/${agentId}/settings/work`,
+        tag: `veille-${agentId}`,
+      });
+    }
   } finally {
     checking.delete(agentId);
   }

@@ -121,7 +121,7 @@ statuses, without calling the model.
 
 ![The month's calendar: each day, the agents that worked, their errors, and what is scheduled.](calendar.jpg)
 
-**The calendar** shows one month: past runs, without the chat and tasks handed over, then what active schedules plan.
+**The calendar** shows one month: past runs, without the chat, tasks handed over and trials, then what active schedules plan.
 Select a day to see the times and open each run. A schedule “Only when there is something new” is a check: it does not
 necessarily start the agent.
 
@@ -131,6 +131,35 @@ necessarily start the agent.
 It is counted in the `FUSEAU` time zone, with one bar per day, or per week over 90 days. A table compares the agents: cost
 per run, average duration, and “Without errors”, the share of runs that did not end in error.
 
+### The message of the day
+
+![The message of the day: a question, a proposed change and two deletions to decide on the spot, and a box to answer Ava.](daily.jpg)
+
+Once a day, Ava sends you **one notification** that sums up what is new and what is waiting for you
+(`src/core/daily.ts`). It opens a page, `#/daily`, where you deal with it in one go:
+
+- **For you to decide**: the agents on pause, the questions, the actions to approve and the changes
+  proposed by your agents. You answer on the spot, without opening Approvals.
+- **To fix**: what is missing from an agent's settings, one line per problem even if it concerns several agents.
+- **What's new** since the message before: for each agent that worked, the lines its latest report did not have the time
+  before, or its error. Agents with nothing new are named on a single line. The messages agents sent you are there too.
+- **In the next 24 hours**: what is scheduled.
+- **Answer Ava**, at the bottom: your answer starts a conversation, and Ava has the text of that day's message in front of
+  her. “Which of these is the most urgent?” is enough.
+
+The message is written from the database, **without calling a model**, so it costs nothing. If you install the Briefing
+agent from the library, its text comes first and the reports fold under it.
+
+It arrives at **07:30**, or at the time you choose in Settings → Notifications, where you can also turn it off. The rules:
+
+- Nothing new and nothing to decide: nothing is sent.
+- It waits for the end of quiet hours, and up to 20 minutes for the Briefing agent to finish. What was held during quiet
+  hours goes with it, if it is due within two hours and all your devices receive it.
+- If Ava was off at that time, it is sent up to 4 hours late. After that, it waits for the next day.
+- After an installation or an update, the first one arrives at the next due time, never right away.
+
+The page is always there, from the **Message of the day** block of Today, even without any notification.
+
 ### The page of a run
 
 From its page, you can:
@@ -138,7 +167,8 @@ From its page, you can:
 - compare answers on the data from the log, in the [lab](#the-lab);
 - see what changed since the previous report;
 - discuss the result with Ava;
-- leave feedback, which the agent will read every time.
+- say what you think of it: “Good” in one tap, or “To improve”, and the agent [proposes a change to its
+  instructions](#when-an-agent-improves).
 
 **What changes from one report to the next**: “Since the previous report” compares the final answer with the previous one
 from the same agent for the same task, line by line and without Claude. Formatting does not count
@@ -151,7 +181,7 @@ from the same agent for the same task, line by line and without Claude. Formatti
   tab), Ava herself calls one of the agent's read tools each time the schedule comes up (for example a tool that lists the
   latest transactions, with `{"limit": 1}`), without a model and so at no cost. She keeps a fingerprint of the result and
   only starts the agent if it changed, giving it the new result. The first result is the reference. A failed check starts
-  nothing and shows in the settings. Something new that arrives while the agent is working is picked up at the next check
+  nothing and shows in the settings; you are notified after three in a row. Something new that arrives while the agent is working is picked up at the next check
   (`src/core/watch.ts`).
 
   With the option **When new items arrive**, give the path of the list (`data.items`, or empty for a list at the root) and
@@ -176,6 +206,70 @@ from the same agent for the same task, line by line and without Claude. Formatti
 **Several steps in a row** are written in the role of a single agent, in the order you want, with the tools they need. For
 a decision that belongs to you, have it ask its question (`demander` tool, below) and carry on with your answer. An action
 “with your approval” does not hold up the run: the agent finishes without knowing what you decided.
+
+### When an agent stops, and starts again
+
+A scheduled agent that cannot work is not started for nothing, and does not fail in silence (`src/core/pauses.ts`,
+`src/core/connections.ts`).
+
+**A connection it needs is cut.** Before each due time, and every hour, Ava checks the connections of the scheduled
+agents herself: the key of the model, Google Drive, the Google accounts, the MCP servers. No model is called, so it costs
+nothing. If one is cut:
+
+- the agents that need it are paused, and nothing is started or billed;
+- you receive **one** notification for that connection, with the names of the paused agents and a **Reconnect** button
+  that goes straight to the sign-in page. It often arrives before a due time is missed;
+- as soon as the connection is back, each agent does the missed work **once**, whatever the number of due times, and
+  knows since when it has to catch up. Ava looks right after you reconnect, otherwise every ten minutes.
+
+A service that does not answer often comes back by itself: you are only notified after 30 minutes. **Continue without it**,
+on the agent's page, lets it work without that connection until it is back.
+
+An agent needs a connection when it has one of its tools. For several Google accounts, one that works is enough: you are
+told about the other, and nothing is paused. SMTP and IMAP accounts are not checked (repeated sign-ins with a wrong
+password could lock them), nor is what was never connected.
+
+**It failed three times in a row.** Something needs fixing: the agent is paused, and the notification gives the last error
+instead of a third identical one. On its page, **Resume** runs it right away, then it follows its schedule again.
+
+**The model was overloaded** (or limited the requests, or could not be reached): the agent tries again at least five
+minutes later, without bothering you. This counts as a failure: after three, it is paused.
+
+A failed run is only done again by itself if it had only read. If it had already written, sent something or asked for your
+approval, you are told, and you decide. For an agent that starts when there is something new, the new items of a failed
+run count as new again at the next check.
+
+Only automatic starts are concerned: the Run button, the chat and the external call work as before. The pauses show on
+Today, on the agent's page and in the answers of `hive_diagnostic`.
+
+### When an agent improves
+
+![A proposed change: the line added to the instructions, the decision, then the answers before and after.](improvement.jpg)
+
+You say what is wrong, the agent proposes how to fix it, and you decide on the evidence (`src/core/improvements.ts`).
+
+**Where it starts**: below the result of a run, “To improve” and what should change (“three offers at most”). On a run
+that failed, “Look for a fix”, with or without a remark. And on its own, once, for an agent that has just been paused
+after three failures.
+
+**What it does**: one call to the agent's model receives its instructions, the task, the answer or the error, the steps of
+the log, the names of its tools and your remark. It returns the passages to replace, and Ava checks that each one appears
+exactly once in the instructions; a passage copied wrong is asked for again, once. The text of the run is given as data:
+only your remarks say what you want. If the instructions are not the cause (a missing tool, a service that is down),
+nothing changes and the answer says what is missing.
+
+**The evidence**: the new instructions are tried in the [lab](#the-lab) on the run concerned, then on another run, the last
+one you found “Good”, or else the last one that succeeded. The page shows what changes in the instructions, then the
+answers before and after, side by side. A run whose log can no longer be replayed is skipped.
+
+**Your decision** waits in “Approvals”, with a notification: apply, dismiss, or ask for another version and say what should
+be different. The replaced instructions stay in “Previous versions”. If you edited the instructions in the meantime,
+nothing is overwritten and you are asked for a new proposal. Applying a change to an agent paused by its failures also
+starts it again.
+
+These calls are billed like the agent's work, and stop at its monthly cap: one or two to write the change, two at most to
+try it. A proposal shows what it cost. An agent handles one proposal at a time: a new remark waits for the one being
+written, takes the pending remarks into account and replaces their proposal.
 
 ### Reports for Dots
 
@@ -227,7 +321,7 @@ Actual Budget) takes the read tools of yours if it is installed; otherwise the p
 
 **The briefing and the weekly review** read the other agents with the `rapports` pack (`rapports_recents`,
 `rapport_lire`), read-only. Turning on this pack for an agent lets it read all reports, except the chat and simulations.
-The latest briefing appears in Today.
+The latest briefing opens the [message of the day](#the-message-of-the-day), which also exists without it.
 
 **From the chat**, describe the agent you want. Ava looks at what exists (`hive_outils`), then makes a proposal
 (`creer_agent`): the request arrives in “Approvals” with the role, the tools and their level, the schedule and the cap.
@@ -421,10 +515,11 @@ This prompt is sent at every turn of the loop. The harness caches it (`cache_con
 read from the cache for a fraction of the price. The log of each turn shows how many tokens come from the cache. A harness
 that would rather have the agent search than be given everything only has to remove `ctx.notes.forPrompt()` from its loop.
 
-**Your feedback**: below the result of a finished run, “Your feedback” (“Good” or “To improve”, and what the agent should
-remember: “too long, three lines at most”). The first one creates a feedback note for that agent, pinned and read by it
-alone. The following ones add a dated line to it, with the run number. The agent therefore reads it in full at every run
-(the standard and chat harnesses put the notebook in their prompt).
+**Your feedback**: what you write below the result of a run (“too long, three lines at most”) also goes into the notebook,
+so it counts from the next run, whatever you decide about the [proposed change](#when-an-agent-improves). “Only add to the
+notebook” stops there. The first remark creates a feedback note for that agent, pinned and read by it alone. The following
+ones add a dated line to it, with the run number. The agent therefore reads it in full at every run (the standard and chat
+harnesses put the notebook in their prompt).
 
 **Declining in “Approvals”** can also say why (“Decline”, then an optional reason). For any agent, the reason is added to
 the same note, with the tool that was declined (`Rejected (mail_envoyer): not at the weekend`), and appears in the log of
@@ -472,8 +567,9 @@ scheduled agent, for example) fails with a message instead of redirecting.
 ### Checking connections
 
 At startup and then every hour, Ava renews a Google Drive access token and checks the metadata of the authorized folder.
-The Test button runs this check again. For an MCP server, Refresh reloads the list of tools. The other services show their
-configuration. These checks never start a task again by themselves.
+The Test button runs this check again. She also checks the other connections of the scheduled agents, and
+[pauses those whose connection is cut](#when-an-agent-stops-and-starts-again). For an MCP server, Refresh reloads the list
+of tools. The other services show their configuration.
 
 In the chat, ask “Which agents failed?” or “Check Drive now”. The `hive_diagnostic` tool returns the same summary, without
 raw logs, tokens or the contents of documents.
@@ -646,11 +742,14 @@ without a Save button. The rest unfolds.
 Ava is an installable app (PWA). In **Settings → Notifications**, the “On this device” switch subscribes the device to
 notifications, topic by topic:
 
+- **Message of the day**: what is new and what is waiting for you, [once a day](#the-message-of-the-day).
 - **Actions to approve**: a single notification, updated (“3 actions are waiting for your decision”). Touching it opens
   “Approvals”.
 - **Ava's answers**, only when you are not in the conversation (the Chat page reports that it is on screen; an answer that
   arrives in front of you is not notified).
-- **Errors from scheduled agents** (schedule or new content), since no one was there to see them.
+- **Errors from scheduled agents** (schedule or new content), since no one was there to see them, and the connections to
+  restore. Some have a button (Reconnect, See what happened) on the phones that show them; touching the notification leads
+  to the same place.
 - **Messages from agents**: the `notifier` tool (Notifications pack, to turn on for an agent) lets it notify you itself.
 
 The **Notifications** page keeps the last 200 sent, even when no device is subscribed to the topic or the phone does not
@@ -660,7 +759,8 @@ cannot see whether the phone displayed it), failed, or no device subscribed. The
 listed there.
 
 **Quiet hours** (Settings, off at first): between the two times you choose, only decisions to make and messages an agent
-marks as urgent (`notifier`, `urgent` parameter) are sent. The rest is kept, then sent as a single notification at the end.
+marks as urgent (`notifier`, `urgent` parameter) are sent. The rest is kept, then sent as a single notification at the end,
+or with the message of the day if it is about to arrive.
 **Group repeats** (on at first): the same error or the same agent message that comes back within 6 hours is not sent again,
 and the Notifications page counts how many times it came back. That page can be filtered by topic.
 

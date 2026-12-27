@@ -6,10 +6,12 @@ import http from 'node:http';
 import { API_KEY_SECRET } from '../src/core/anthropic.ts';
 import { createConversation } from '../src/core/conversations.ts';
 import { db } from '../src/core/db.ts';
+import { improve } from '../src/core/improvements.ts';
 import { createMailAccount } from '../src/core/mail.ts';
 import { addFeedback, createNote, type NoteInput } from '../src/core/notes.ts';
 import { createAgent, getReadyAgent } from '../src/core/registry.ts';
 import { startRun, type ClaudeCall } from '../src/core/runner.ts';
+import { setOpinion } from '../src/core/runs.ts';
 import { refreshSchedules } from '../src/core/scheduler.ts';
 import { saveSettings } from '../src/core/settings.ts';
 import { getAgentToolSettings, setAgentToolSettings } from '../src/core/toolsources.ts';
@@ -138,7 +140,7 @@ function dateAt(runId: number, start: Date, durationS: number) {
 const daysAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
 
 /** Fills the throwaway Ava, and returns what is needed to find the pages to photograph. */
-export async function fill(): Promise<{ conversation: number; news: number }> {
+export async function fill(): Promise<{ conversation: number; news: number; improvement: number }> {
   // The API key is a dummy: the fake Claude replies in its place. So is the sending account: no email goes out.
   setSecret(API_KEY_SECRET, 'sk-ant-api03-readme-screenshots-0000000000000000');
   createMailAccount({ label: 'Personal', fromAddress: 'me@example.org', fromName: 'Alex', host: 'smtp.example.org', port: 465, security: 'ssl', username: 'me@example.org', password: 'fake', dailyLimit: 20 });
@@ -182,6 +184,11 @@ export async function fill(): Promise<{ conversation: number; news: number }> {
     if (day % 7 === 1) add('carnet', 90, 0.04, 21);
     if (day % 9 === 4) add('reports', 130, 0.19, 55);
   }
+  // This morning's reports, for the message of the day.
+  for (const [agent, cost, result] of [
+    ['spending', 0.07, 'On track: €486 this month for a budget of €700.\nOne unusual expense: €64 at the hardware store on the 22nd.'],
+    ['news', 0.18, 'Web accessibility: the new contrast criteria become the reference in March.\nNode.js: a security release came out yesterday, to install this week.'],
+  ] as const) past.run(agent, 'The daily work.', 'termine', result, cost, daysAgo(170).toISOString(), daysAgo(169).toISOString());
   db().prepare("INSERT INTO favorites (kind, id) VALUES ('agent', 'news'), ('agent', 'spending')").run();
 
   // ---- The notebook.
@@ -303,8 +310,19 @@ export async function fill(): Promise<{ conversation: number; news: number }> {
     }).done;
     dateAt(r.id, new Date('2026-11-29T08:00:02Z'), 23);
   }
-  // Feedback on the news review, like “Your feedback” under its result.
-  addFeedback({ agentId: 'news', agentName: 'News', runId: news.id, what: 'To improve', text: 'No “nothing notable” point: four points are enough.' });
+  // A remark on the news review, as below its result: the agent proposes a change to its instructions, tried on this run.
+  const remark = 'No “nothing notable” point: four points are enough.';
+  addFeedback({ agentId: 'news', agentName: 'News', runId: news.id, what: 'To improve', text: remark });
+  setOpinion(news.id, 'a_corriger');
+  const improvement = improve({ runId: news.id, comment: remark }, fakeClaude([
+    finished(`<explanation>It keeps to the topics that have something new, and leaves the others out without saying so.</explanation>
+<edit>
+<old></old>
+<new>One point per topic that has something new, with its source. Leave the other topics out, without mentioning them.</new>
+</edit>`),
+    finished(news.result!.replace('five points', 'four points').replace(/\n5\. .*/, '')),
+  ]));
+  await improvement.done;
 
   // ---- Reports lays out the monthly review, then asks before going further: it really waits for the answer.
   startRun('reports', {
@@ -319,5 +337,5 @@ export async function fill(): Promise<{ conversation: number; news: number }> {
   // The notifications created along the way, marked as read: no badge on the bell.
   await new Promise((r) => setTimeout(r, 800));
   db().prepare('UPDATE notifications SET read_at = ? WHERE read_at IS NULL').run(new Date().toISOString());
-  return { conversation: conversation.id, news: news.id };
+  return { conversation: conversation.id, news: news.id, improvement: improvement.id };
 }

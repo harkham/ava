@@ -462,15 +462,30 @@ function DeviceRows() {
   );
 }
 
-/** The quiet hours and the grouping: for all devices. */
+/** The message of the day, the quiet hours and the grouping: for all devices. */
 function QuietRows() {
   const { data, reload } = useData(activityApi.notificationPrefs, []);
   const { busy, run, feedback } = useSaver(() => void reload());
   if (!data) return null;
-  const { quiet, group } = data;
-  const save = (patch: Partial<typeof data>) => run(() => activityApi.saveNotificationPrefs({ quiet, group, ...patch }), '');
+  const { quiet, group, daily } = data;
+  const save = (patch: Partial<typeof data>) => run(() => activityApi.saveNotificationPrefs({ quiet, group, daily, ...patch }), '');
   return (
     <>
+      <Setting
+        id="setting-daily"
+        name={t('Message of the day')}
+        info={tr('What is new and what is waiting for you, in one notification. Nothing is sent if there is nothing to say. <a>See it</a>', { a: (x) => <a href="#/daily">{x}</a> })}
+        control={<Toggle label={t('Message of the day')} checked={!!daily} disabled={busy} onChange={(on) => save({ daily: on ? '07:30' : null })} />}
+      >
+        {daily ? (
+          <div className="row setting-hours">
+            <label>
+              <span>{t('At')}</span>
+              <input type="time" value={daily} disabled={busy} onChange={(e) => e.target.value && save({ daily: e.target.value })} />
+            </label>
+          </div>
+        ) : null}
+      </Setting>
       <Setting
         id="setting-quiet"
         name={t('Quiet hours')}

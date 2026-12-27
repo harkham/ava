@@ -12,9 +12,10 @@ import { notificationPrefs } from './hive-settings.ts';
 import { getSecret, setSecret } from './vault.ts';
 import { language, t, tn } from './language.ts';
 
-export type PushTopic = 'validation' | 'chat' | 'erreur' | 'agent';
+export type PushTopic = 'daily' | 'validation' | 'chat' | 'erreur' | 'agent';
 
 export const TOPICS: Array<{ id: PushTopic; label: string }> = [
+  { id: 'daily', label: 'The message of the day' },
   { id: 'validation', label: 'Actions to approve' },
   { id: 'chat', label: 'Ava’s answers, when you are not in the conversation' },
   { id: 'erreur', label: 'Errors from scheduled agents' },
@@ -31,6 +32,8 @@ export interface PushMessage {
   tag?: string;
   /** Sent even during quiet hours. */
   urgent?: boolean;
+  /** Buttons under the message, each with its page. Not every device shows them: a tap must be enough. */
+  actions?: Array<{ title: string; url: string }>;
 }
 
 /** A notification sent, kept for the Notifications page. */
@@ -163,6 +166,13 @@ function repeatedNotification(topic: PushTopic, message: PushMessage): boolean {
   return Number(changes) > 0;
 }
 
+/** What was held and not seen yet, as titles: the message of the day includes it (daily.ts), so no summary follows. */
+export function takeHeld(): string[] {
+  const rows = db().prepare('SELECT title FROM notifications WHERE held = 1 AND read_at IS NULL ORDER BY id').all() as Array<{ title: string }>;
+  db().prepare('UPDATE notifications SET held = 2 WHERE held = 1').run();
+  return rows.map((row) => row.title);
+}
+
 /** Quiet hours over: a single summary of what was held, to each device according to its topics. */
 export async function flushHeld(): Promise<number> {
   if (isQuiet()) return 0;
@@ -216,7 +226,7 @@ export async function sendPush(topic: PushTopic | null, message: PushMessage, on
     TTL: 6 * 3600, // kept 6 hours by the push service if the phone is off
     // High priority for what is waiting for the user now: with normal priority, Android can hold the notification as
     // long as the phone is asleep (seen with a message from the Spending agent, never displayed).
-    urgency: topic === 'validation' || topic === 'agent' || topic === null ? 'high' : 'normal',
+    urgency: topic === 'chat' || topic === 'erreur' ? 'normal' : 'high',
   };
   // The language, so that the phone reads it with the right voice.
   const payload = JSON.stringify({ ...message, lang: language() });

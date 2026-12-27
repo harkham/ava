@@ -83,7 +83,7 @@ export function ChatPage({ id, aboutRunId, overview }: { id?: number; aboutRunId
   async function send(message: string, attached: File[], voice = false): Promise<number> {
     const files = await Promise.all(attached.map(async (file) => ({ name: file.name, type: file.type, data: await base64Of(file) })));
     if (id === undefined) {
-      const started = await chatApi.start(message, files, aboutRunId, voice);
+      const started = await chatApi.start(message, files, { runId: aboutRunId }, voice);
       go(`/chat/${started.id}`);
       return started.runId;
     }
@@ -279,6 +279,14 @@ function Relay() {
 
 /** A conversation about a report: where it comes from, with a link to the run (its log, its reply). */
 function AboutReport({ about }: { about: ConversationAbout }) {
+  if (about.runId === null) {
+    return (
+      <a className="chat-about" href="#/daily">
+        <Icon name="sun" size={16} />
+        <span className="chat-about-text">{t('Your answer to the message of the day, {startedAt}', { startedAt: ago(about.startedAt) })}</span>
+      </a>
+    );
+  }
   return (
     <a className="chat-about" href={`#/runs/${about.runId}`}>
       <Icon name="history" size={16} />
@@ -443,7 +451,7 @@ const suggestions = [
   ['chart', t('Track costs'), t('How much have my agents cost this month? Rank them by spending and point out any cap that is close.')],
 ] as const;
 
-function Composer({
+export function Composer({
   busy,
   draftPrompt,
   clearPrompt,

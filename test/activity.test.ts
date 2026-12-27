@@ -114,9 +114,9 @@ test('quiet hours: urgent messages and decisions get through, the rest arrives i
   setPushSender(async (_s, payload) => pushed.push(JSON.parse(payload)));
   saveDevice({ endpoint: 'https://push.example.org/a', keys: { p256dh: 'p', auth: 'a' }, label: 'Téléphone', topics: ['validation', 'erreur', 'agent'] });
   const hour = (h: number) => new Date(Date.UTC(2026, 11, 1, h - 1)); // Paris, in winter
-  saveNotificationPrefs({ quiet: { from: '22:00', to: '07:00' }, group: true });
+  saveNotificationPrefs({ quiet: { from: '22:00', to: '07:00' }, group: true, daily: null });
   assert.deepEqual([21, 22, 3, 7].map((h) => isQuiet(hour(h))), [false, true, true, false]);
-  saveNotificationPrefs({ quiet: { from: '00:00', to: '23:59' }, group: true });
+  saveNotificationPrefs({ quiet: { from: '00:00', to: '23:59' }, group: true, daily: null });
 
   const message = (title: string, extra = {}) => ({ title, body: 'b', url: '#/', ...extra });
   await sendPush('validation', message('Décision'));
@@ -128,7 +128,7 @@ test('quiet hours: urgent messages and decisions get through, the rest arrives i
   assert.deepEqual(pushed.map((p) => p.title), ['Décision', 'Urgent']);
   assert.equal(await flushHeld(), 0, 'not before the end');
 
-  saveNotificationPrefs({ quiet: null, group: true });
+  saveNotificationPrefs({ quiet: null, group: true, daily: null });
   assert.equal(await flushHeld(), 3);
   assert.equal(await flushHeld(), 0);
   assert.equal(pushed.length, 3);

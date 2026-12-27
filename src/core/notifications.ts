@@ -3,6 +3,8 @@
 // notifier tool (src/tools/notifier.ts) also lets an agent notify you itself.
 import { countPendingApprovals, getApproval } from './approvals.ts';
 import { journalBus, type RunEvent } from './journal.ts';
+import { improveAfterPause } from './improvements.ts';
+import { afterFailure } from './pauses.ts';
 import { notify } from './push.ts';
 import { getAgent } from './registry.ts';
 import { getRun } from './runs.ts';
@@ -66,12 +68,25 @@ function onEvent(event: RunEvent): void {
 
   // An agent started on its own (schedule, something new, external call) failed: nobody saw it.
   if (['planifie', 'nouveaute', 'webhook'].includes(run.trigger) && run.status === 'erreur') {
-    notify('erreur', {
-      title: t('{agent_id}: error', { agent_id: agentName(run.agent_id) }),
-      body: excerpt(run.error ?? t('Unknown error')),
-      url: `#/runs/${run.id}`,
-      tag: `run-${run.id}`,
-    });
+    const tell = () =>
+      notify('erreur', {
+        title: t('{agent_id}: error', { agent_id: agentName(run.agent_id) }),
+        body: excerpt(run.error ?? t('Unknown error')),
+        url: `#/runs/${run.id}`,
+        tag: `run-${run.id}`,
+      });
+    if (run.trigger === 'webhook') return tell();
+    // A connection that is cut, or several failures in a row: the notification says that instead, once.
+    void afterFailure(run).then(
+      (handled) => {
+        if (!handled) tell();
+        improveAfterPause(run);
+      },
+      (error) => {
+        console.error('[pauses]', error);
+        tell();
+      },
+    );
   }
 }
 

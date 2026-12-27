@@ -60,6 +60,24 @@ An agent runs on demand, on a schedule, when a webhook is called, or **only when
 check herself, without calling a model, so it costs nothing. Each agent can have its own model and a monthly spending
 cap. The library has ready-made agents to install, such as a morning briefing or a weekly review.
 
+An agent does not fail in silence. If a service it needs is cut, Ava pauses it before it runs for nothing, sends you one
+notification with a button to reconnect, then has it catch up on what it missed.
+
+### Agents that improve, with your agreement
+
+![A proposed change: the line added to the agent's instructions, the buttons to decide, then its answers before and after.](docs/improvement.jpg)
+
+Say what is wrong with a report: the agent proposes a change to its instructions, tried on past runs. You see the answers
+before and after, then you accept or not. After three failures in a row, it looks for the cause by itself.
+
+### Once a day, what matters
+
+![The message of the day: a question, a proposed change and two deletions to decide on the spot, and a box to answer Ava.](docs/daily.jpg)
+
+Every morning, Ava sends one message: what is new, what is waiting for your decision, and what comes next. You decide on
+the spot and answer her at the bottom of the page. It is written without calling a model, so it costs nothing. With nothing
+to say, she stays quiet.
+
 ### You stay in control
 
 ![The Approvals page: an agent waits for an answer, and two note deletions wait for approval, one by one or together.](docs/approvals.jpg)
@@ -73,7 +91,7 @@ together, after you have seen the list. Simulation mode runs an agent without wr
 ![The page of a run: its duration, tokens and cost, then the agent's final answer.](docs/run.jpg)
 
 Each run keeps its task, answer, duration, tokens, cost and a turn-by-turn log. You can compare a report with the
-previous one, leave feedback the agent will read next time, or try other models on the same data in the lab.
+previous one, say what the agent should do better, or try other models on the same data in the lab.
 
 ### And also
 

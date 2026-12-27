@@ -84,6 +84,8 @@ const pages = [
   page('chat', `#/chat/${ids.conversation}`, 1300),
   page('agents', '#/', 780),
   page('today', '#/today', 990),
+  page('daily', '#/daily', 1000),
+  page('improvement', `#/improvements/${ids.improvement}`, 860),
   page('calendar', '#/calendar', 860),
   page('library', '#/library', 900),
   page('spending', '#/costs', 1110),

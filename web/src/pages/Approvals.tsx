@@ -1,6 +1,7 @@
 // “Approvals”: the actions that agents have requested and that are waiting for your decision.
 import { useEffect, useState, type ReactNode } from 'react';
 import { api, type AgentSummary, type Approval, type Question } from '../api';
+import { ImprovementCard } from '../improvements';
 import { ago, dateTime, EmptyState, ErrorBox, Fold, Json, useData } from '../lib';
 import { t, tn, tr } from '../language';
 
@@ -361,15 +362,24 @@ function byJob(pending: Approval[]): Approval[][] {
   return [...jobs.values()];
 }
 
-export function ApprovalsPage({ onChange, focus }: { onChange: () => void; focus?: number }) {
-  const { data: approvals, error, reload } = useData(() => api.approvals(), [], 5000);
+/**
+ * Everything that is waiting for you, with the buttons to decide: on the Approvals page, and in the message of the day.
+ */
+export function PendingDecisions({ approvals, agents, reload, empty }: {
+  /** Undefined while they load. */
+  approvals?: Approval[];
+  agents?: AgentSummary[];
+  /** After a decision. */
+  reload: () => unknown;
+  /** Shown when nothing is waiting. */
+  empty: ReactNode;
+}) {
   const { data: questions, reload: reloadQuestions } = useData(() => api.questions('en_attente'), [], 5000);
-  const { data: agents } = useData(api.agents, []);
+  const { data: improvements } = useData(() => api.improvements(), [], 5000);
+  const changes = improvements?.filter((i) => i.status === 'proposed');
   const agentName = (id: string) => agents?.find((a) => a.id === id)?.name ?? id;
-  const { busy, error: actionError, decide, decideAll } = useDecisions(async () => {
-    await reload();
-    onChange();
-  });
+  const { busy, error, decide, decideAll } = useDecisions(reload);
+  const pending = approvals?.filter((a) => a.status === 'en_attente') ?? [];
   const card = (a: Approval) => (
     <ApprovalCard
       key={a.id}
@@ -380,25 +390,9 @@ export function ApprovalsPage({ onChange, focus }: { onChange: () => void; focus
       onDecide={(accept, reason) => decide(a.id, accept, reason)}
     />
   );
-
-  const pending = approvals?.filter((a) => a.status === 'en_attente') ?? [];
-  useEffect(() => {
-    if (focus && approvals) document.getElementById('request-' + focus)?.scrollIntoView({ block: 'center' });
-  }, [focus, !!approvals]);
-  const done = approvals?.filter((a) => a.status !== 'en_attente') ?? [];
-
   return (
     <>
-      <header className="page-head hex-field">
-        <div>
-          <h1>{t('Approvals')}</h1>
-          <p className="lead">
-            {t('The questions agents ask you while working, and the actions that never go ahead without your approval: they wait here, and only run if you accept.')}
-          </p>
-        </div>
-      </header>
-      <ErrorBox message={error ?? actionError} />
-
+      <ErrorBox message={error} />
       {questions?.map((q) => (
         <QuestionCard
           key={q.id}
@@ -406,15 +400,12 @@ export function ApprovalsPage({ onChange, focus }: { onChange: () => void; focus
           agentName={agentName(q.agent_id)}
           onAnswered={() => {
             void reloadQuestions();
-            onChange();
+            reload();
           }}
         />
       ))}
-      {approvals && pending.length === 0 && !questions?.length && (
-        <EmptyState icon="approve" title={t('Nothing is waiting for your decision')}>
-          {t('Questions from agents and actions that need your approval arrive here, with a notification.')}
-        </EmptyState>
-      )}
+      {changes?.map((i) => <ImprovementCard key={i.id} improvement={i} />)}
+      {approvals && questions && changes && !pending.length && !questions.length && !changes.length && empty}
       {byJob(pending).map((job) => {
         const origin = job[0]!.origin;
         if (job.length === 1 || !origin) return job.map(card);
@@ -431,6 +422,43 @@ export function ApprovalsPage({ onChange, focus }: { onChange: () => void; focus
           </section>
         );
       })}
+    </>
+  );
+}
+
+export function ApprovalsPage({ onChange, focus }: { onChange: () => void; focus?: number }) {
+  const { data: approvals, error, reload } = useData(() => api.approvals(), [], 5000);
+  const { data: agents } = useData(api.agents, []);
+  const agentName = (id: string) => agents?.find((a) => a.id === id)?.name ?? id;
+  useEffect(() => {
+    if (focus && approvals) document.getElementById('request-' + focus)?.scrollIntoView({ block: 'center' });
+  }, [focus, !!approvals]);
+  const done = approvals?.filter((a) => a.status !== 'en_attente') ?? [];
+
+  return (
+    <>
+      <header className="page-head hex-field">
+        <div>
+          <h1>{t('Approvals')}</h1>
+          <p className="lead">
+            {t('The questions agents ask you while working, the actions that never go ahead without your approval, and the changes they propose to their instructions: everything waits here for your decision.')}
+          </p>
+        </div>
+      </header>
+      <ErrorBox message={error} />
+      <PendingDecisions
+        approvals={approvals}
+        agents={agents}
+        reload={async () => {
+          await reload();
+          onChange();
+        }}
+        empty={
+          <EmptyState icon="approve" title={t('Nothing is waiting for your decision')}>
+            {t('Questions from agents and actions that need your approval arrive here, with a notification.')}
+          </EmptyState>
+        }
+      />
 
       {done.length > 0 && (
         <>

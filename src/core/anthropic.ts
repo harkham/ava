@@ -1,7 +1,7 @@
 // The Claude connector: the key (vault, or else ANTHROPIC_API_KEY), the client, and the call. Ava's message format is
 // the one of this API: nothing to translate, except what another provider left in the history.
 import Anthropic from '@anthropic-ai/sdk';
-import { keyApi } from './api-keys.ts';
+import { keyApi, keyRefused } from './api-keys.ts';
 import { withoutOpenAITraces } from './openai-translation.ts';
 import { textOf } from '../sdk.ts';
 import type { ModelCall } from './types.ts';
@@ -22,8 +22,8 @@ export const anthropicKey = keyApi({
     try {
       await new Anthropic({ apiKey: key, maxRetries: 0, timeout: 15_000 }).models.list({ limit: 1 });
     } catch (error) {
-      if (error instanceof Anthropic.AuthenticationError) throw new Error(t('Key refused by the Claude API.'));
-      if (error instanceof Anthropic.PermissionDeniedError) throw new Error(t('Valid key, but without access to the API (workspace permissions?).'));
+      if (error instanceof Anthropic.AuthenticationError) throw keyRefused(t('Key refused by the Claude API.'));
+      if (error instanceof Anthropic.PermissionDeniedError) throw keyRefused(t('Valid key, but without access to the API (workspace permissions?).'));
       if (error instanceof Anthropic.APIConnectionError) throw new Error(t('Cannot reach the Claude API: check the connection.'));
       throw error;
     }

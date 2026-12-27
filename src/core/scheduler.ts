@@ -3,11 +3,10 @@
 import { Cron } from 'croner';
 import { config } from '../config.ts';
 import { budgetReached, budgetStatus } from './budget.ts';
+import { canStart, dropPauses, launch } from './pauses.ts';
 import { getReadyAgent, listAgents, type ReadyAgent } from './registry.ts';
-import { isAgentRunning, startRun } from './runner.ts';
+import { isAgentRunning } from './runner.ts';
 import { getSettings } from './settings.ts';
-import { checkWatch } from './watch.ts';
-import { t } from './language.ts';
 
 const jobs = new Map<string, Cron>();
 
@@ -19,6 +18,7 @@ export function stopSchedules(): void {
 
 export function refreshSchedules(): void {
   stopSchedules();
+  dropPauses();
   for (const agent of listAgents()) {
     if (!agent.def) continue;
     const settings = getSettings(agent as ReadyAgent);
@@ -33,11 +33,11 @@ export function refreshSchedules(): void {
 }
 
 /**
- * A due time of the schedule: nothing if the agent is already working (no two scheduled runs at the same time) or has
- * reached its spending cap (one notification per month); otherwise, the “only when there is something new” check, or
- * the launch.
+ * A due time of the schedule: nothing if the agent is already working (no two scheduled runs at the same time), has
+ * reached its spending cap (one notification per month) or is paused (a connection it needs is cut, several failures);
+ * otherwise, the “only when there is something new” check, or the launch.
  */
-export function onSchedule(agentId: string): void {
+export async function onSchedule(agentId: string): Promise<void> {
   if (isAgentRunning(agentId)) return;
   try {
     const agent = getReadyAgent(agentId);
@@ -46,10 +46,8 @@ export function onSchedule(agentId: string): void {
       budgetReached(agent, budget);
       return;
     }
-    // Only when there is something new: Ava calls the watched tool, and starts the agent only if the result has
-    // changed.
-    if (getSettings(agent).watch) void checkWatch(agentId).catch((error) => console.error(t('[watch] {agentId}: {message}', { agentId, message: error instanceof Error ? error.message : String(error) })));
-    else startRun(agentId, { trigger: 'planifie' });
+    // You may have started it by hand while its connections were being checked.
+    if ((await canStart(agent)) && !isAgentRunning(agentId)) launch(agent);
   } catch (error) {
     console.error(`[planification] ${agentId} : ${error instanceof Error ? error.message : error}`);
   }

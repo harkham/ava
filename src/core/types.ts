@@ -239,13 +239,17 @@ export interface Attachment {
   size: number;
 }
 
-/** The report that a conversation opened with “Discuss” is about: a finished run and its result. */
+/**
+ * What a conversation is about: the report it was opened from with “Discuss” (a finished run and its result), or the
+ * message of the day it answers.
+ */
 export interface ConversationAbout {
-  runId: number;
+  /** Null: the message of the day. */
+  runId: number | null;
   agentId: string;
   agentName: string;
   task: string;
-  /** The result of the run. */
+  /** The result of the run, or the text of the message. */
   report: string;
   startedAt: string;
 }

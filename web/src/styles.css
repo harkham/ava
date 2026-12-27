@@ -5035,6 +5035,34 @@ body:has(.search-dialog[open]) { overflow: hidden; }
 }
 .update-notice > .icon { flex: none; color: var(--honey); }
 .update-notice > button { margin-left: auto; }
+.pause-card {
+  display: flex;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--honey) 40%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--honey) 9%, transparent);
+}
+.pause-card > .icon { flex: none; align-self: flex-start; margin-top: 2px; color: var(--honey); }
+.pause-card > div:nth-child(2) { flex: 1; min-width: 0; }
+.pause-card p { margin-top: 3px; color: var(--muted); font-size: 14px; }
+.pause-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pause-actions:empty { display: none; }
+.improvement-card + .improvement-card { margin-top: -6px; }
+.feedback .improvement-card { margin-bottom: 0; }
+.feedback button[aria-pressed='true'] { border-color: var(--honey); background: color-mix(in srgb, var(--honey) 14%, transparent); }
+.improvement-decision { display: grid; gap: 12px; margin-block: 16px; }
+.before-after { margin-block: 14px 20px; }
+.before-after > h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-bottom: 8px; font-size: 15px; }
+.before-after .panel > h4 { margin: 0; color: var(--muted); font-size: 13px; font-weight: 560; }
+.before-after .after { border-color: color-mix(in srgb, var(--honey) 40%, var(--line)); }
+.before-after .after > h4 { color: var(--honey); }
+@media (max-width: 860px) {
+  .pause-card { flex-wrap: wrap; }
+  .pause-actions { flex-basis: 100%; padding-left: 32px; }
+}
 .update-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 @media (max-width: 860px) {
   .update-notice { flex-wrap: wrap; }
@@ -5688,3 +5716,18 @@ button.setting-line:focus-visible { outline-offset: -2px; }
   .chat-list { max-height: min(72dvh, 590px); }
   .lab-grid, .field-pair { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---- The message of the day: read from top to bottom at a comfortable width, the answer at the bottom. */
+.daily { display: flex; flex-direction: column; max-width: 860px; min-height: calc(100vh - 80px); margin-inline: auto; }
+.daily > .page-head { margin-bottom: 0; }
+.daily-part .section-title { margin-block: 26px 12px; }
+.daily-part > .outcome { margin-bottom: 12px; }
+.daily-part > .today-row:first-of-type { border-top: 0; }
+.daily-part a.today-row { text-decoration: none; }
+.daily-part .today-row small { color: var(--muted); font-size: 14px; font-weight: 400; }
+.daily-part .today-row small.bad-text { color: var(--bad); }
+.daily-news { align-items: flex-start; }
+.daily-news > div { flex: 1; min-width: 0; }
+.daily-news .badge { flex: none; }
+.daily-message { white-space: pre-line; }
+.daily-when { margin-top: 26px; }

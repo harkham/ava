@@ -17,7 +17,15 @@ import { registerActivityApi } from './api-activity.ts';
 import { registerToolsApi } from './api-tools.ts';
 import { registerVoiceApi } from './api-voice.ts';
 import { config } from './config.ts';
+import { connectionsChanged } from './core/pauses.ts';
 import { language, messageZod, t, translateAll } from './core/language.ts';
+
+/**
+ * What can repair a connection, or change what an agent needs: an account, a key, a server, an agent's tools. The agents
+ * waiting for it start again right away instead of at the next check.
+ */
+const CONNECTIONS = /^\/api\/(mcp-servers|google|mail\/accounts|vault|settings\/(keys|model)|agents\/[^/]+\/(tools|settings))(\/|$)/;
+const RETURN = /^\/api\/oauth\/(google|mcp)\/callback\?/;
 
 export async function buildApp(options: { webDist?: string } = {}): Promise<FastifyInstance> {
   const webDist = options.webDist ?? config.webDist;
@@ -29,6 +37,10 @@ export async function buildApp(options: { webDist?: string } = {}): Promise<Fast
     const status = (error as { statusCode?: number }).statusCode ?? 500;
     if (status >= 500) app.log.error(error);
     return reply.status(status).send({ error: error instanceof Error ? error.message : String(error) });
+  });
+
+  app.addHook('onResponse', async (req, reply) => {
+    if (reply.statusCode < 400 && (req.method === 'GET' ? RETURN.test(req.url) : CONNECTIONS.test(req.url))) connectionsChanged();
   });
 
   // First: the sign-in protects all the routes declared after it, except those it lets through.

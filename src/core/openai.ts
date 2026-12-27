@@ -1,7 +1,7 @@
 // The OpenAI connector: the key (vault, or failing that OPENAI_API_KEY), the client, and the call to the Responses API.
 // Ava talks to it in Claude's format; the translation is in openai-translation.ts.
 import OpenAI from 'openai';
-import { keyApi } from './api-keys.ts';
+import { keyApi, keyRefused } from './api-keys.ts';
 import { fromOpenAI, toOpenAI } from './openai-translation.ts';
 import type { ModelCall } from './types.ts';
 import { t } from './language.ts';
@@ -20,8 +20,8 @@ export const openaiKey = keyApi({
     try {
       await new OpenAI({ apiKey: key, maxRetries: 0, timeout: 15_000 }).models.list();
     } catch (error) {
-      if (error instanceof OpenAI.AuthenticationError) throw new Error(t('Key refused by the OpenAI API.'));
-      if (error instanceof OpenAI.PermissionDeniedError) throw new Error(t('Valid key, but restricted: it needs access to models, responses and files.'));
+      if (error instanceof OpenAI.AuthenticationError) throw keyRefused(t('Key refused by the OpenAI API.'));
+      if (error instanceof OpenAI.PermissionDeniedError) throw keyRefused(t('Valid key, but restricted: it needs access to models, responses and files.'));
       if (error instanceof OpenAI.APIConnectionError) throw new Error(t('Cannot reach the OpenAI API: check the connection.'));
       throw error;
     }

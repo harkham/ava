@@ -4,7 +4,7 @@
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
-// A notification sent by Ava (src/core/push.ts): { title, body, url, tag, lang }.
+// A notification sent by Ava (src/core/push.ts): { title, body, url, tag, lang, actions }.
 self.addEventListener('push', (event) => {
   let message = { title: 'Ava', body: '', url: '#/' };
   try {
@@ -21,7 +21,9 @@ self.addEventListener('push', (event) => {
       icon: '/icons/icon-192.png',
       badge: '/icons/badge-96.png',
       lang: message.lang,
-      data: { url: message.url },
+      // The number of the button comes back on tap.
+      actions: message.actions?.map(({ title }, i) => ({ action: String(i), title })),
+      data: { url: message.url, actions: message.actions?.map((a) => a.url) },
     }),
   );
 });
@@ -30,7 +32,8 @@ self.addEventListener('push', (event) => {
 // page.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const hash = event.notification.data?.url ?? '#/';
+  const { url, actions } = event.notification.data ?? {};
+  const hash = (event.action && actions?.[Number(event.action)]) || url || '#/';
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });

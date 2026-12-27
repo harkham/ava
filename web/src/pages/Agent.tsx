@@ -37,6 +37,8 @@ import { ScheduleField } from '../schedule';
 import { HookSetting, WatchSettings } from '../triggers';
 import { ReportsRow, ReportsSummary } from './Dots';
 import { Markdown } from '../markdown';
+import { AgentImprovements } from '../improvements';
+import { PauseNotice } from '../pauses';
 import { HistoryList, RunsTable } from './History';
 import { STATUS_LABEL } from './Approvals';
 import { SendMailForm } from './SendMail';
@@ -75,10 +77,11 @@ export function AgentPage({ id, tab: tabParam, section, overview }: { id: string
           </p>
           <p className="agent-meta">
             {agent.running && <span className="badge info">{t('Working')}</span>}
+            {agent.pause && <span className="badge honey">{t('Paused')}</span>}
             {agent.settings?.enabled && agent.settings.schedule ? (
               <span>
                 {agent.settings.watch ? t('Only when there is something new') : t('Scheduled')}
-                {agent.nextRun && <>{t(', next run {nextRun}', { nextRun: ago(agent.nextRun) })}</>}
+                {agent.nextRun && !agent.pause && <>{t(', next run {nextRun}', { nextRun: ago(agent.nextRun) })}</>}
               </span>
             ) : (
               !agent.error && <span>{t('On demand')}</span>
@@ -100,6 +103,9 @@ export function AgentPage({ id, tab: tabParam, section, overview }: { id: string
           <DeleteAgent agent={agent} />
         </div>
       )}
+
+      {agent.pause && <PauseNotice agent={agent} pause={agent.pause} onResumed={reload} />}
+      {!agent.error && <AgentImprovements agentId={agent.id} failedRun={agent.pause && !agent.pause.connection ? agent.pause.runId : null} />}
 
       <div className="tabs agent-tabs" role="tablist" aria-label={t('Agent')}>
         {TABS.filter(([key]) => !agent.error || key === 'code').map(([key, label]) => (

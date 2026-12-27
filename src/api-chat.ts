@@ -13,7 +13,8 @@ import {
   uploadFiles,
 } from './core/attachments.ts';
 import { approvalsOfRuns } from './core/approvals.ts';
-import { aboutRun, createConversation, deleteConversation, editConversation, getConversation, listConversations } from './core/conversations.ts';
+import { aboutOf, createConversation, deleteConversation, editConversation, getConversation, listConversations } from './core/conversations.ts';
+import { dailyText } from './core/daily.ts';
 import { journalBus, listEvents, type RunEvent } from './core/journal.ts';
 import { markConversationViewed } from './core/notifications.ts';
 import { providerOf } from './core/llm.ts';
@@ -67,8 +68,8 @@ export function voiceNote(): string {
   const note = translateAll(VOICE_NOTE);
   return spoken ? `${note}\n${t('(Your spoken personality, which takes precedence over these instructions if it contradicts them: {spoken})', { spoken })}` : note;
 }
-/** A new conversation can start from a report (“Discuss”): the run it is about. */
-const NewConversation = Message.extend({ aboutRunId: z.number().int().optional() });
+/** A new conversation can start from a report (“Discuss”): the run it is about. Or answer the message of the day. */
+const NewConversation = Message.extend({ aboutRunId: z.number().int().optional(), aboutDay: z.boolean().optional() });
 /** The files in base64 (a third more) and the text: beyond this, Fastify refuses the message (1 MB by default). */
 const BODY_LIMIT = Math.ceil((MAX_TOTAL_BYTES * 4) / 3) + 1024 * 1024;
 const httpError = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
@@ -250,7 +251,7 @@ export async function registerChatApi(app: FastifyInstance): Promise<void> {
     // The page is on screen: no need to send a notification for the answer that arrives.
     if ((req.query as { visible?: string }).visible === '1') markConversationViewed(id);
     const messages = conversationRuns(id).map(messageView);
-    const about = aboutRun(conversation.about_run_id);
+    const about = aboutOf(id);
     return {
       conversation,
       agent: chatAgent(),
@@ -263,7 +264,7 @@ export async function registerChatApi(app: FastifyInstance): Promise<void> {
 
   // New conversation, with its first message.
   app.post('/api/conversations', { bodyLimit: BODY_LIMIT }, async (req) => {
-    const { message, files, aboutRunId, voice } = NewConversation.parse(req.body);
+    const { message, files, aboutRunId, aboutDay, voice } = NewConversation.parse(req.body);
     checkMention(message, files.length);
     const agent = chatAgent();
     if (aboutRunId !== undefined) {
@@ -272,7 +273,7 @@ export async function registerChatApi(app: FastifyInstance): Promise<void> {
       if (run.status !== 'termine' || !run.result) throw httpError(400, t('Run #{aboutRunId} has no report.', { aboutRunId }));
     }
     return withFiles(agent.id, files, (attachments) => {
-      const conversation = createConversation(agent.id, message, aboutRunId);
+      const conversation = createConversation(agent.id, message, { runId: aboutRunId, day: aboutDay ? dailyText() : undefined });
       const { runId } = startRun(agent.id, {
         trigger: 'chat',
         task: message,

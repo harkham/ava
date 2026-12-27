@@ -8,7 +8,7 @@ import { decideApproval, getApproval } from './approvals.ts';
 import { budgetReached, budgetStatus } from './budget.ts';
 import { saveAttachments } from './attachments.ts';
 import { conversationFor, isExposed, markExposed, touchConversation } from './conversations.ts';
-import { callModel, explainApi } from './providers.ts';
+import { callModel, explainApi, isTemporary } from './providers.ts';
 import { decisions } from './memory.ts';
 import { journalBus, recordEvent } from './journal.ts';
 import { askUser } from './questions.ts';
@@ -28,7 +28,7 @@ import { chosenLanguage } from './hive-settings.ts';
 /** Replaceable: the tests pass a fake function so as not to spend anything. */
 export type ClaudeCall = ModelCall;
 
-const running = new Map<number, { agentId: string; controller: AbortController }>();
+const running = new Map<number, { agentId: string; controller: AbortController; trial: boolean }>();
 
 /**
  * The text a chat run is writing right now (the streamed answer), which the Chat page shows before the end. It is the
@@ -48,6 +48,11 @@ export interface StartOptions {
    * result that triggered a start on something new. Kept in the log (start event).
    */
   extra?: string;
+  /**
+   * Added to the task too, but written by Ava herself: the agent does not count as having read outside content (catching
+   * up on missed due times, pauses.ts).
+   */
+  notice?: string;
   /** Simulation: the tools that write and those that need approval are not executed. */
   dryRun?: boolean;
   claudeCall?: ClaudeCall;
@@ -144,7 +149,7 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
       (options.conversationId !== undefined && isExposed(options.conversationId)) || options.trigger === 'agent',
   };
   const controller = new AbortController();
-  running.set(runId, { agentId, controller });
+  running.set(runId, { agentId, controller, trial: !!options.trial });
 
   const call = options.claudeCall ?? callModel;
   const toolContext: ToolContext = {
@@ -194,7 +199,7 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
     ...toolContext,
     agent: { id: agentId, name: agent.def.name, dir: agent.dir },
     run: { id: runId, trigger: options.trigger, dryRun },
-    task: options.extra ? `${task}\n\n${options.extra}` : task,
+    task: [task, options.notice, options.extra].filter(Boolean).join('\n\n'),
     settings,
     signal: controller.signal,
     instructions: () => instructions + languageNote(),
@@ -239,7 +244,7 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
   const done = (async (): Promise<Run> => {
     recordEvent(runId, 'debut', t('{name}: {text}', { name: agent.def.name, text: translateAll(TRIGGER_LABEL[options.trigger]) }) + (dryRun ? t(' (simulation)') : ''), {
       task,
-      ...(options.extra ? { extra: options.extra } : {}),
+      ...(options.extra || options.notice ? { extra: [options.notice, options.extra].filter(Boolean).join('\n\n') } : {}),
       settings,
       roleLength: instructions.length,
       ...(options.trial ? { sourceId: options.trial.sourceId } : {}),
@@ -266,7 +271,7 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
       const aborted = controller.signal.aborted;
       const message = aborted ? t('Stopped on request') : explain(error);
       finishRun(runId, aborted ? 'annule' : 'erreur', null, message);
-      recordEvent(runId, 'erreur', message, { stack: error instanceof Error ? error.stack : String(error) });
+      recordEvent(runId, 'erreur', message, { stack: error instanceof Error ? error.stack : String(error), ...(isTemporary(error) ? { temporary: true } : {}) });
     } finally {
       running.delete(runId);
       writing.delete(runId);
@@ -306,8 +311,12 @@ export function isRunning(runId: number): boolean {
   return running.has(runId);
 }
 
-export function isAgentRunning(agentId: string): boolean {
-  return [...running.values()].some((entry) => entry.agentId === agentId);
+/**
+ * Is this agent working? The trials of the lab do not count, unless you ask for them: they call no tool, and a due time
+ * must not be skipped because of them.
+ */
+export function isAgentRunning(agentId: string, { trials = false } = {}): boolean {
+  return [...running.values()].some((entry) => entry.agentId === agentId && (trials || !entry.trial));
 }
 
 /**

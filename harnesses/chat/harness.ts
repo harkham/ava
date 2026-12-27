@@ -139,14 +139,21 @@ export default defineHarness({
   },
 });
 
-/** An agent's report (the result of a run), attached as a text document: its title says where it comes from. */
+/**
+ * An agent's report (the result of a run) or the message of the day, attached as a text document: its title says where
+ * it comes from.
+ */
 function reportBlock(about: ConversationAbout): BetaContentBlockParam {
   const date = new Date(about.startedAt).toLocaleString(locale(), { dateStyle: 'full', timeStyle: 'short' });
   return {
     type: 'document',
     source: { type: 'text', media_type: 'text/plain', data: about.report },
-    title: t('Report from {agentName} (run #{runId})', { agentName: about.agentName, runId: about.runId }),
-    context: t('Produced on {date}, for the task: {task}', { date, task: about.task }),
+    ...(about.runId === null
+      ? { title: t('Message of the day'), context: t('What Ava showed the user on {date}. Their message answers it. They decide on the requests with the buttons of the page: you cannot do it for them.', { date }) }
+      : {
+          title: t('Report from {agentName} (run #{runId})', { agentName: about.agentName, runId: about.runId }),
+          context: t('Produced on {date}, for the task: {task}', { date, task: about.task }),
+        }),
   };
 }
 

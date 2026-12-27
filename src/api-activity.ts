@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { config } from './config.ts';
 import { compareRun } from './core/compare.ts';
+import { dailySoon, dailyTimeChanged, dailyView } from './core/daily.ts';
 import { costSeries, liveRuns, runsBetween } from './core/activity.ts';
 import { db } from './core/db.ts';
 import { NotificationPrefs, notificationPrefs, saveJournalDays, saveNotificationPrefs } from './core/hive-settings.ts';
@@ -63,6 +64,9 @@ export async function registerActivityApi(app: FastifyInstance): Promise<void> {
     return favorites();
   });
 
+  // ---- The message of the day
+  app.get('/api/daily', async () => dailyView());
+
   // ---- Templates
   app.get('/api/templates', async () => listTemplates());
   app.post('/api/templates/agents/:id', async (req) => ({ id: await installTemplate(z.object({ id: z.string() }).parse(req.params).id) }));
@@ -70,9 +74,11 @@ export async function registerActivityApi(app: FastifyInstance): Promise<void> {
   // ---- Shared settings
   app.get('/api/settings/notifications', async () => ({ ...notificationPrefs(), quietNow: isQuiet() }));
   app.put('/api/settings/notifications', async (req) => {
+    const before = notificationPrefs().daily;
     saveNotificationPrefs(NotificationPrefs.parse(req.body));
+    if (notificationPrefs().daily !== before) dailyTimeChanged();
     // Quiet hours removed or shortened: what was waiting goes out right away.
-    await flushHeld();
+    if (!dailySoon()) await flushHeld();
     return { ...notificationPrefs(), quietNow: isQuiet() };
   });
   app.get('/api/settings/journals', async () => journalInfo());

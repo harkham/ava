@@ -3,6 +3,7 @@ import { costUsd, type Usage } from './cost.ts';
 import { db, now } from './db.ts';
 import type { Trigger } from './types.ts';
 
+export type Opinion = 'bien' | 'a_corriger';
 export type RunStatus = 'en_cours' | 'termine' | 'erreur' | 'annule' | 'interrompu';
 
 export interface Run {
@@ -25,6 +26,8 @@ export interface Run {
   conversation_id: number | null;
   /** The run that handed this task over (from one agent to another). */
   parent_run_id: number | null;
+  /** What you thought of it, given in one tap. */
+  opinion: Opinion | null;
 }
 
 export function insertRun(input: {
@@ -70,6 +73,10 @@ export function finishRun(id: number, status: RunStatus, result: string | null, 
   db().prepare('UPDATE runs SET status = ?, result = ?, error = ?, ended_at = ? WHERE id = ?').run(status, result, error, now(), id);
 }
 
+export function setOpinion(id: number, opinion: Opinion | null): void {
+  db().prepare('UPDATE runs SET opinion = ? WHERE id = ?').run(opinion, id);
+}
+
 export function addUsage(id: number, model: string, usage: Usage): void {
   db()
     .prepare(
@@ -98,8 +105,9 @@ export function listRuns(options: { agentId?: string; limit?: number } = {}): Ru
   return db().prepare('SELECT * FROM runs ORDER BY id DESC LIMIT ?').all(limit) as unknown as Run[];
 }
 
+/** The last time the agent worked. A trial of the lab is not its work: it would hide a failure behind a success. */
 export function lastRun(agentId: string): Run | undefined {
-  return db().prepare('SELECT * FROM runs WHERE agent_id = ? ORDER BY id DESC LIMIT 1').get(agentId) as unknown as Run | undefined;
+  return db().prepare("SELECT * FROM runs WHERE agent_id = ? AND trigger != 'test' ORDER BY id DESC LIMIT 1").get(agentId) as unknown as Run | undefined;
 }
 
 /** At startup: a run still marked “Running” was interrupted by a restart. */

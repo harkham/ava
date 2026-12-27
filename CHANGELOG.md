@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.7.0](https://github.com/harkham/ava/compare/v0.6.0...v0.7.0) (2026-12-27)
+
+
+### Features
+
+* **agents:** pause agents whose connection is cut, and catch up afterwards ([#18](https://github.com/harkham/ava/issues/18)) ([e70bd69](https://github.com/harkham/ava/commit/e70bd694ee3b759fe890d01f06b8b813c5e7917c))
+* **agents:** propose a change to the instructions, tried on past runs ([e70bd69](https://github.com/harkham/ava/commit/e70bd694ee3b759fe890d01f06b8b813c5e7917c))
+* **today:** send a message of the day, to decide and answer in one place ([e70bd69](https://github.com/harkham/ava/commit/e70bd694ee3b759fe890d01f06b8b813c5e7917c))
+
+
+### Fixes
+
+* **agents:** do not count the trials of the lab as the agent’s work ([e70bd69](https://github.com/harkham/ava/commit/e70bd694ee3b759fe890d01f06b8b813c5e7917c))
+
 ## [0.6.0](https://github.com/harkham/ava/compare/v0.5.1...v0.6.0) (2026-12-27)
 
 

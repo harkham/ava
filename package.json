@@ -60,7 +60,7 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.0"
   },
-  "version": "0.6.0",
+  "version": "0.7.0",
   "commitlint": {
     "extends": [
       "@commitlint/config-conventional"

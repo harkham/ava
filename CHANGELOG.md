@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.6.0](https://github.com/harkham/ava/compare/v0.5.1...v0.6.0) (2026-12-27)
+
+
+### ⚠ BREAKING CHANGES
+
+* scenarios no longer run, their pages are gone, and `POST /hooks/scenarios/<number>` is no longer accepted.
+
+### Features
+
+* remove scenarios ([#17](https://github.com/harkham/ava/issues/17)) ([070c044](https://github.com/harkham/ava/commit/070c044695ac6e6090d97a9641f8125d2c1550e6))
+
+
+### Fixes
+
+* **deploy:** remove what the build leaves on the server ([#15](https://github.com/harkham/ava/issues/15)) ([d2bccf6](https://github.com/harkham/ava/commit/d2bccf63c33f6d3a8528b58eb73a672be4391058))
+
 ## [0.5.1](https://github.com/harkham/ava/compare/v0.5.0...v0.5.1) (2026-12-27)
 
 

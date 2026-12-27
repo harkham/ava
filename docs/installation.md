@@ -203,6 +203,11 @@ Drive). Every night at 3:00, and when you click “Back up now”, Ava sends a f
 The database updates itself at startup. The sidebar and the settings show the released version and the commit it was built
 from.
 
+**Knowing when**: once a day, Ava asks GitHub for the number of the latest release. If it is newer than hers, Today says so
+until you hide it, with links to what is new and to this section, and the number stays next to the version. The request
+sends nothing about you or your installation, and nothing is ever installed by itself. To stop asking: Settings → Models
+and data → New versions.
+
 ## Configuration
 
 Settings are entered in the interface. A few environment variables complete them, in `.env` (see `.env.example`) or in

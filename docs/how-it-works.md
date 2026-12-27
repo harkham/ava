@@ -659,6 +659,11 @@ while Ava is open. A failed or late backup unfolds by itself, with the remedy wh
 notifications, what the models read, and the agents included that you have not edited. What is already written stays in its
 language. The rules, and how to add a language, are in [languages.md](languages.md).
 
+**New versions** (Models and data group): once a day, Ava asks GitHub for the number of the latest release
+(`src/core/updates.ts`). A newer one is announced on Today, next to the version number, and to Ava herself, who can answer
+“are you up to date?”. Hiding the notice applies to that version only. The request says nothing about your installation,
+and Ava never updates by herself. The switch stops both the question and the notice.
+
 The Settings tab of an agent has the same layout, in five groups (`#/agents/<agent>/settings/work`, `model`,
 `security`, `reports`, `profile`). The model, the thinking effort and the protection are changed directly on their line,
 without a Save button. The rest unfolds.

@@ -327,6 +327,13 @@ export const fr = {
   'No agents yet': 'Aucun agent pour l’instant',
   'Create the first one': 'Créer le premier',
   'An agent has a role, tools, and what you teach it in the notebook.': 'Un agent a un rôle, des outils, et ce que tu lui apprends dans le carnet.',
+  // version.tsx, and the notice on pages/Today.tsx
+  '{version} is available': '{version} est disponible',
+  'Ava {version} is available.': 'Ava {version} est disponible.',
+  'You have version {current}.': 'Tu as la version {current}.',
+  'What’s new': 'Les nouveautés',
+  'How to update': 'Comment mettre à jour',
+  'Hide until the next version': 'Masquer jusqu’à la prochaine version',
   // pages/Approvals.tsx
   '{n} item': '{n} élément',
   '{n} items': '{n} éléments',
@@ -1088,6 +1095,16 @@ export const fr = {
   '{bytes}. Beyond this duration it is erased for good; reports and costs stay': '{bytes}. Au-delà de la durée, il est effacé pour de bon ; les rapports et les coûts restent',
   'Keep log detail for': 'Garder le détail des journaux',
   'Keep everything': 'Tout garder',
+  'New versions': 'Nouvelles versions',
+  'Ava does not tell you about new versions': 'Ava ne te prévient pas des nouvelles versions',
+  'The last check failed: {error}': 'La dernière vérification a échoué : {error}',
+  'Version {current} is the latest, checked {at}': 'La version {current} est la dernière, vérifié {at}',
+  'Not checked yet': 'Pas encore vérifié',
+  'Once a day, Ava asks GitHub for the number of the latest version. She sends nothing about you or your installation.':
+    'Une fois par jour, Ava demande à GitHub le numéro de la dernière version. Elle n’envoie rien sur toi ni sur ton installation.',
+  'She never installs anything by herself: the notice on Today links to what is new and to how to update.':
+    'Elle n’installe jamais rien toute seule : l’avis sur la page Aujourd’hui mène aux nouveautés et à la marche à suivre.',
+  'Look for new versions': 'Chercher les nouvelles versions',
   '{days} days': '{days} jours',
   'None: choose a Google Drive folder': 'Aucune : choisis un dossier Google Drive',
   'Failed {at}': 'En échec {at}',

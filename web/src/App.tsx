@@ -221,7 +221,7 @@ function Shell() {
           ))}
         </nav>
         <div className="sidebar-foot">
-          <BuildInfo />
+          <BuildInfo update={overview?.update} />
           {/* The day and the month in two boxes: the whole box leads to History or to Spending. */}
           {overview && (
             <div className="ledger">

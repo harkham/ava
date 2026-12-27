@@ -47,8 +47,11 @@ const { FAKE_SERVER_DELAY, fakeClaudeServer, fill } = await import('./screenshot
 await fakeClaudeServer(PORT_CLAUDE);
 const { setPassword } = await import('../src/core/auth.ts');
 await setPassword(PASSWORD);
-await import('../src/server.ts');
 const walkthrough = process.argv.includes('--test-interface');
+// No question to GitHub. The walkthrough looks at the notice of a new version; the README images do not show it.
+const { saveUpdateState } = await import('../src/core/hive-settings.ts');
+saveUpdateState(walkthrough ? { latest: '99.0.0', checkedAt: new Date().toISOString() } : { check: false });
+await import('../src/server.ts');
 const ids = await fill();
 
 // ---- What is photographed. A page: the desktop, as a JPEG in docs/. A screen: the phone, for a sheet.

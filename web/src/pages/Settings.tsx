@@ -1,6 +1,6 @@
 // Settings: one page in five groups. What changes in one gesture (theme, quiet hours, logs) is directly on its line;
 // the rest unfolds. Each group says whether it applies to this device or to all of Ava.
-import { BuildInfo } from '../version';
+import { BuildInfo, HOW_TO_UPDATE } from '../version';
 import { useEffect, useState } from 'react';
 import { api, backupApi, chatApi, pushApi, settingsApi, activityApi, voiceApi, type ApiKeyStatus, type Personality, type Provider, type PushTopic } from '../api';
 import { ago, chooseTheme, dateTime, decimal, ErrorBox, Icon, LanguageSelect, PALETTES, Setting, SettingsGroups, Toggle, useData, usePalette, useSaver, useTheme, type Palette, type RowState, type SettingsGroup, type Theme } from '../lib';
@@ -60,6 +60,7 @@ export function SettingsPage({ section, onChange }: { section?: string; onChange
           <ModelsRows onChange={onChange} />
           <BackupRow />
           <JournalRow />
+          <UpdatesRow />
         </>
       ),
     },
@@ -635,6 +636,43 @@ function JournalRow() {
       }
     >
       {feedback}
+    </Setting>
+  );
+}
+
+/** A new version of Ava: a daily question to GitHub, never an installation. */
+function UpdatesRow() {
+  const { data, reload } = useData(activityApi.updates, []);
+  const { busy, run, feedback } = useSaver(() => void reload());
+  if (!data) return null;
+  const { check, available, error, checkedAt, current } = data;
+  return (
+    <Setting
+      id="setting-updates"
+      name={t('New versions')}
+      info={
+        !check ? t('Ava does not tell you about new versions')
+        : available ? t('Ava {version} is available.', { version: available.version })
+        : error ? t('The last check failed: {error}', { error })
+        : checkedAt ? t('Version {current} is the latest, checked {at}', { current, at: ago(checkedAt) })
+        : t('Not checked yet')
+      }
+      state={check && available ? 'honey' : 'neutre'}
+      tip={
+        <>
+          <p>{t('Once a day, Ava asks GitHub for the number of the latest version. She sends nothing about you or your installation.')}</p>
+          <p>{t('She never installs anything by herself: the notice on Today links to what is new and to how to update.')}</p>
+        </>
+      }
+      control={<Toggle label={t('Look for new versions')} checked={check} disabled={busy} onChange={(on) => run(() => activityApi.saveUpdates({ check: on }), '')} />}
+    >
+      {feedback}
+      {check && available && (
+        <p className="row">
+          <a href={available.url} target="_blank" rel="noreferrer">{t('What’s new')}</a>
+          <a href={HOW_TO_UPDATE} target="_blank" rel="noreferrer">{t('How to update')}</a>
+        </p>
+      )}
     </Setting>
   );
 }

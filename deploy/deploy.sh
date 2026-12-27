@@ -37,6 +37,12 @@ ssh "$HOST" "set -e; export KUBECONFIG=~/.kube/config; cd ~/hive-build
   kubectl -n $NAMESPACE get secret hive-env >/dev/null 2>&1 || { echo 'Secret hive-env missing: see deploy/README.md'; exit 1; }
   docker build -q --build-arg AVA_COMMIT=$COMMIT --label org.opencontainers.image.version=$VERSION --label org.opencontainers.image.revision=$COMMIT -f deploy/Dockerfile -t localhost:5000/hive:$TAG .
   docker push -q localhost:5000/hive:$TAG
+  # Without BuildKit, the stage that builds the interface stays on the disk without a name (0.4 GB each time). Its label
+  # leaves the images of other projects alone. Removing a step uncovers the previous one, hence the loop. If it fails,
+  # the deployment goes on.
+  while left=\$(docker images -q --filter dangling=true --filter label=ava.stage=build) && [ -n \"\$left\" ]; do
+    docker rmi \$left >/dev/null || break
+  done
   kubectl kustomize deploy/local | sed 's/IMAGE_TAG/$TAG/' | kubectl apply -f -
   kubectl -n $NAMESPACE rollout status deploy/hive --timeout=240s
   echo \"Published: https://\$(kubectl -n $NAMESPACE get ingress hive -o jsonpath='{.spec.rules[0].host}')/ (version $TAG)\""

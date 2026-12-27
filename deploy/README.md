@@ -157,6 +157,9 @@ deploy/deploy.sh
 
 If a deployment goes wrong: `kubectl -n hive rollout undo deploy/hive`.
 
+The script removes what the build leaves behind, but keeps the image of each version, in Docker and in the registry. Keep an
+eye on the disk (`df -h /`): below 5 % free, k3s starts stopping applications.
+
 ## Day to day
 
 ```bash

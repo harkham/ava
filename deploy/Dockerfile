@@ -3,6 +3,8 @@
 # ghcr.io/harkham/ava (.github/workflows/release.yml), for docker-compose.yml. No BuildKit-only syntax: a server without
 # buildx must still be able to build it.
 FROM node:24-alpine AS build
+# First, so that every step carries it: deploy/deploy.sh finds this stage by its label to remove it.
+LABEL ava.stage=build
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci

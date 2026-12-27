@@ -115,10 +115,36 @@ export async function checkInterface({ send, evaluate, address, conversation, re
     await inspect('watch');
     await infoTip('protection-tip');
     await page('#/today', '.widget-nouveautes .today-row');
+    // The notice of a new version, hidden on the phone at the end; it stays next to the version number.
+    await wait('document.querySelector(".update-notice")?.innerText.includes("Ava 99.0.0 is available")');
+    assert.equal(await evaluate('document.querySelector(".build-update").textContent'), '99.0.0 is available');
     await inspect('today');
+    if (mobile) {
+      await evaluate('document.querySelector(".update-notice button").click()');
+      await wait('!document.querySelector(".update-notice")');
+      await wait('fetch("/api/settings/updates").then((r) => r.json()).then((u) => u.available.hidden)');
+    }
+    // Two requests from the same run: the list to confirm, canceled on the computer, accepted on the phone.
+    await page('#/approvals', '.approval-job');
+    await inspect('approvals');
+    await click('Accept all (2)');
+    await wait('document.querySelectorAll("form.decide-all li").length === 2');
+    await inspect('accept-all');
+    if (mobile) {
+      await evaluate('document.querySelector("form.decide-all button.primary").click()');
+      await wait('!document.querySelector(".approval-job") && document.querySelectorAll(".table .badge.ok").length === 2');
+    } else {
+      await evaluate('document.querySelector("form.decide-all .ghost").click()');
+      await click('Decline all');
+      await wait('!!document.querySelector("form.decide-all input")');
+      await inspect('decline-all');
+    }
     await page('#/settings', 'select:has(option[lang])');
     await evaluate('document.querySelector("select:has(option[lang])").scrollIntoView({ block: "center" })');
     await inspect('settings');
+    await page('#/settings/data', '#setting-updates');
+    await evaluate('document.querySelector("#setting-updates").scrollIntoView({ block: "center" })');
+    await inspect('settings-updates');
     // What Ava may do with an account: the boxes ticked are what is asked of Google; a reading server for SMTP.
     const source = (name: string) => `[...document.querySelectorAll('.source-row-head')].find((b) => b.querySelector('.source-name').textContent === '${name}')`;
     const tickedRights = async () => new URL(await evaluate('document.querySelector(".google-rights a.primary").href')).searchParams.get('rights');
@@ -161,6 +187,16 @@ export async function checkInterface({ send, evaluate, address, conversation, re
     await click('Archive');
     await wait('document.body.innerText.includes("Unarchive")');
     await inspect('conversations');
+    if (!mobile) {
+      // A narrow window, just above the phone layout: a long title is cut, without covering the buttons.
+      await send('Emulation.setDeviceMetricsOverride', { width: 880, height: 700, deviceScaleFactor: 1, mobile });
+      await evaluate('document.querySelector(".chat-bar-title").textContent = "A long title ".repeat(12)');
+      const bar = JSON.parse(await evaluate(`JSON.stringify([...document.querySelectorAll('.chat-bar-button, .chat-bar-title')].map((e) => e.getBoundingClientRect()).sort((a, b) => a.x - b.x))`));
+      for (const [i, box] of bar.entries()) if (i > 0) assert.ok(box.x >= bar[i - 1].right, 'the chat title covers a button');
+      assert.ok(bar.every((box: { height: number }) => box.height < 45), 'a button of the chat bar is on two lines');
+      await evaluate(`document.querySelector(".chat-bar-title").textContent = "Trial ${width}"`);
+      await send('Emulation.setDeviceMetricsOverride', { width, height: 960, deviceScaleFactor: 1, mobile });
+    }
     await click('Unarchive');
     await click('Create a scenario');
     await wait('document.querySelector(".chat-composer textarea").value.includes("scenario")');

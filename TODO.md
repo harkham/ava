@@ -61,8 +61,6 @@ Covered by the automated tests, but not yet, or only partly, tried with the real
 - [ ] Edit an installed MCP server from the interface (today: delete and install again).
 - [ ] Duplicate entries of the registry (the same npm package published by several publishers) are marked, not grouped.
 - [ ] Many tools turned on make each request bigger: use the API's tool search (`defer_loading`) beyond about twenty.
-- [ ] The protection against prompt injection does not go from one step of a scenario to the next: each step follows the
-      setting of its own agent.
 - [ ] Notifications: “Accept / Decline” buttons in the notification of a pending action (Android allows it). Not done for
       now: accepting with one gesture from the lock screen weakens the approval.
 - [ ] Extend the SSE stream of the chat to the log of a run.

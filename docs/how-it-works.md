@@ -258,12 +258,17 @@ request says. MCP tools that write are set to “with your approval”.
   - **It follows the tasks handed over**: an agent that receives a task from a protected agent that has read outside
     content is protected for that run, whatever its own setting. A mention (`@spending …`) passes on your own words, so
     the agent's own setting applies.
+  - **It follows the steps of a scenario**: once a protected step has read outside content, the steps that receive what it
+    returned are protected too, whatever the setting of their agent: directly, after an “Ask me” step, through a loop
+    back, or on the path planned for a failure. The run page says so. It also wins over “Sent
+    directly” in the emails of a step. A first step that receives only your goal and its instruction has read nothing
+    yet; what triggers a scenario (something new, an external call) comes from outside. A parallel branch that received
+    nothing from a protected step keeps its own setting.
   - **In the chat, it lasts as long as the conversation**, since the history goes out again with each message. A new
     conversation starts afresh. Ava does not know what older conversations had read, so they count as having read
     outside content.
   - **It is on for Ava**, for agents from the library and for those created from the chat. It is off for the others, and
     stays off for an Ava whose settings were saved before it became the default: that choice is yours.
-  - **Its limit**: each step of a scenario follows the setting of its own agent.
 - **Simulating with the current tools** starts a new task, according to the access levels below.
 
 ### The lab
@@ -297,6 +302,13 @@ asking you anything. “With your approval” (`validation`) is a choice, tool b
 
 A pending request is shown with a readable sentence when the tool provides one (“Delete note no. 3 ‘Old address’:
 outdated”), and your decision is added to the log of the run that made it.
+
+**Several requests at once**: the requests of the same job (a run and the tasks it handed over, or a scenario) are grouped
+in “Approvals”, with “Accept all” and “Decline all”, as under an answer in the chat. The list to confirm shows exactly
+what will run; a request that arrives in the meantime is not part of it. The actions run one after the other, in the order
+the agent asked for them, even if you close the page. The first failure stops there, since what follows may depend on it:
+the next actions keep waiting for you. The reason of “Decline all” is added once to the feedback note
+(`acceptApprovals`, `src/core/runner.ts`).
 
 You set the level of each tool in the agent's Tools tab, including those declared in its harness: the code gives the
 starting level, which stays visible once you have changed it. A tool that writes, set to `lecture`, also writes in
@@ -682,6 +694,11 @@ while Ava is open. A failed or late backup unfolds by itself, with the remedy wh
 **The language** (Ava group): English or French, for all of Ava. The change is immediate: the interface, errors,
 notifications, what the models read, and the agents included that you have not edited. What is already written stays in its
 language. The rules, and how to add a language, are in [languages.md](languages.md).
+
+**New versions** (Models and data group): once a day, Ava asks GitHub for the number of the latest release
+(`src/core/updates.ts`). A newer one is announced on Today, next to the version number, and to Ava herself, who can answer
+“are you up to date?”. Hiding the notice applies to that version only. The request says nothing about your installation,
+and Ava never updates by herself. The switch stops both the question and the notice.
 
 The Settings tab of an agent has the same layout, in five groups (`#/agents/<agent>/settings/work`, `model`,
 `security`, `reports`, `profile`). The model, the thinking effort and the protection are changed directly on their line,

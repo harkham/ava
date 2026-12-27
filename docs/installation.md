@@ -4,6 +4,7 @@
 - [Signing in](#signing-in)
 - [First settings](#first-settings)
 - [Connect your services](#connect-your-services)
+- [With Docker](#with-docker)
 - [On a server](#on-a-server)
 - [Backups](#backups)
 - [Updating](#updating)
@@ -26,10 +27,47 @@ npm run dev
 
 The interface opens on http://localhost:5173 and the API runs on port 3000. Data goes into `data/`.
 
+## With Docker
+
+The image is published with each version, for Intel, AMD and ARM machines (a Raspberry Pi with a 64-bit system, for
+example). You need Docker with Compose 2.24 or later, and nothing else. In an empty folder:
+
+```bash
+curl -O https://raw.githubusercontent.com/harkham/ava/main/docker-compose.yml
+docker compose up -d
+docker compose logs ava
+```
+
+The interface opens on http://localhost:3000, and the logs give the first sign-in code (see below). Everything Ava knows
+is in the `ava-data` volume.
+
+Settings go in a `.env` file in the same folder: the variables of [Configuration](#configuration), and these ones.
+
+| Variable | Role | Default |
+|---|---|---|
+| `HIVE_URL` | the address in your browser's address bar, the only one the interface accepts | `http://localhost:3000` |
+| `AVA_LISTEN` | where Ava listens on the machine: `0.0.0.0:3000` opens her to your local network, without encryption | `127.0.0.1:3000` |
+| `AVA_VERSION` | a fixed version, such as `0.5` or `0.5.0` | `latest` |
+
+**On a server with a domain**, Ava can take care of HTTPS with [Caddy](https://caddyserver.com). Point the domain to the
+server, open ports 80 and 443, then:
+
+```bash
+echo 'HIVE_URL=https://ava.example.org' >> .env
+docker compose --profile https up -d
+```
+
+If you already have a reverse proxy, leave the profile out and point the proxy to `127.0.0.1:3000`.
+
+Useful commands:
+- keep a copy of the vault key, created with your first API key: `docker compose exec ava cat /data/vault.key`;
+- forgotten password: `docker compose exec ava node src/forgot-password.ts`, then `docker compose logs ava`;
+- start again from nothing: `docker compose down -v` **deletes all of Ava's data**.
+
 ## Signing in
 
 The first time, Ava asks you to choose her language, English or French, and a password of at least 12 characters. To do
-so she needs the **first sign-in code**, printed in the terminal:
+so she needs the **first sign-in code**, printed in the terminal (with Docker, in `docker compose logs ava`):
 
 ```
 [sign-in] No password yet. First sign-in code: ABCD-EFGH-JKLM (it changes at every restart).
@@ -127,7 +165,8 @@ your approval. Agents that have the Servers pack can then run commands there.
 
 ## On a server
 
-Schedules, notifications and webhooks need Ava to run all the time, on a server.
+Schedules, notifications and webhooks need Ava to run all the time, on a server. The simplest way is
+[Docker with a domain](#with-docker).
 
 ### With Kubernetes (k3s)
 
@@ -145,7 +184,7 @@ This is the installation with tooling. The details are in [deploy/README.md](../
 
 For each new version, run `deploy/deploy.sh` again.
 
-### Without Kubernetes
+### Without Docker or Kubernetes
 
 ```bash
 git clone https://github.com/harkham/ava.git && cd ava
@@ -205,12 +244,18 @@ Drive). Every night at 3:00, and when you click “Back up now”, Ava sends a f
 
 ## Updating
 
+- **With Docker**: `docker compose pull && docker compose up -d` (add `--profile https` to both if you use it).
 - **On your machine**: `git pull && npm ci`, then run `npm run dev` again.
 - **On Kubernetes**: run `deploy/deploy.sh` again.
-- **Without Kubernetes**: `git pull && npm ci && npm run build`, then restart `npm start`.
+- **Without Docker or Kubernetes**: `git pull && npm ci && npm run build`, then restart `npm start`.
 
 The database updates itself at startup. The sidebar and the settings show the released version and the commit it was built
 from.
+
+**Knowing when**: once a day, Ava asks GitHub for the number of the latest release. If it is newer than hers, Today says so
+until you hide it, with links to what is new and to this section, and the number stays next to the version. The request
+sends nothing about you or your installation, and nothing is ever installed by itself. To stop asking: Settings → Models
+and data → New versions.
 
 ## Configuration
 

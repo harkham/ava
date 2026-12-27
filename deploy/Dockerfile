@@ -1,5 +1,7 @@
 # Ava's image: builds the interface (Vite), then a runtime image with only the dependencies needed.
-# Build context: the root of the repository (see deploy/deploy.sh, which sends only the files needed).
+# Build context: the root of the repository (deploy/deploy.sh sends only the files needed). Published for each version on
+# ghcr.io/harkham/ava (.github/workflows/release.yml), for docker-compose.yml. No BuildKit-only syntax: a server without
+# buildx must still be able to build it.
 FROM node:24-alpine AS build
 WORKDIR /src
 COPY package.json package-lock.json ./
@@ -21,6 +23,9 @@ COPY harnesses harnesses
 COPY agents agents
 COPY languages languages
 COPY --from=build /src/web/dist web/dist
+# A Docker volume takes the owner of the folder it covers. On Kubernetes, the Deployment sets the same variables.
+RUN mkdir -p /data/home && chown -R node:node /data
+ENV HOST=0.0.0.0 PORT=8080 DATA_DIR=/data HOME=/data/home
 USER node
 EXPOSE 8080
 # HOME is on the volume (npx cache for the MCP servers started by Ava): make sure it exists.

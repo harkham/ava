@@ -43,5 +43,6 @@ npm files and the changelog. To force a version number in exceptional cases, add
 end of a commit message.
 
 On a new repository, allow GitHub Actions to create pull requests in the general Actions settings.
-Releasing and [deploying to Kubernetes](deploy/README.md) are independent. To deploy a specific version, use a clean
-working tree on the tag you want and run `deploy/deploy.sh`.
+Each release publishes its Docker image on `ghcr.io/harkham/ava`. Releasing and
+[deploying to Kubernetes](deploy/README.md) are independent. To deploy a specific version, use a clean working tree on the
+tag you want and run `deploy/deploy.sh`.

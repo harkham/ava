@@ -49,3 +49,16 @@ export function knownLanguage(): Language | null {
 export const saveLanguage = (language: Language): void => write('langue', language);
 
 export const saveJournalDays = (days: number | null): void => write('journaux', { days });
+
+/** The search for a new version (updates.ts): on unless you turn it off, and what the last check found. */
+export interface UpdateState {
+  check: boolean;
+  checkedAt: string | null;
+  error: string | null;
+  /** The number of the last release. */
+  latest: string | null;
+  /** The version whose notice you hid. */
+  hidden: string | null;
+}
+export const updateState = (): UpdateState => ({ check: true, checkedAt: null, error: null, latest: null, hidden: null, ...read<Partial<UpdateState>>('updates', {}) });
+export const saveUpdateState = (patch: Partial<UpdateState>): void => write('updates', { ...updateState(), ...patch });

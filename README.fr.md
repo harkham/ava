@@ -59,8 +59,8 @@ de la semaine.
 ![La page À valider, en anglais : un scénario attend une réponse, et une suppression de note attend un accord.](docs/approvals.jpg)
 
 Tu règles le niveau d'accès de chaque outil, agent par agent : lecture, écriture ou **avec ton accord**. Dans ce dernier
-cas, l'action attend avec ses paramètres exacts et ne s'exécute que si tu l'acceptes. La simulation lance un agent sans
-rien écrire.
+cas, l'action attend avec ses paramètres exacts et ne s'exécute que si tu l'acceptes. Plusieurs demandes d'un même
+travail s'acceptent ensemble, après avoir vu la liste. La simulation lance un agent sans rien écrire.
 
 ### Les scénarios
 
@@ -92,20 +92,22 @@ laboratoire.
 
 ## Démarrer
 
-Il te faut Node 24, git et une clé API [Claude](https://platform.claude.com) ou
-[OpenAI](https://platform.openai.com/api-keys) (un abonnement ChatGPT ne suffit pas).
+Il te faut Docker et une clé API [Claude](https://platform.claude.com) ou
+[OpenAI](https://platform.openai.com/api-keys) (un abonnement ChatGPT ne suffit pas). Dans un dossier vide :
 
 ```bash
-git clone https://github.com/harkham/ava.git
-cd ava
-npm ci
-npm run dev
+curl -O https://raw.githubusercontent.com/harkham/ava/main/docker-compose.yml
+docker compose up -d
+docker compose logs ava
 ```
 
-1. Ouvre http://localhost:5173.
-2. Choisis la langue et un mot de passe. Ava demande le **code de première connexion**, écrit dans le terminal.
+1. Ouvre http://localhost:3000.
+2. Choisis la langue et un mot de passe. Ava demande le **code de première connexion**, écrit dans les journaux.
 3. Colle ta clé API dans Réglages → Modèles et données.
 4. Écris à Ava dans la page Chat.
+
+Sans Docker, avec Node 24 et git : `git clone https://github.com/harkham/ava.git`, puis `npm ci` et `npm run dev` dans le
+dossier.
 
 Les horaires, les webhooks et les notifications du téléphone demandent qu'Ava tourne en continu, sur un serveur en HTTPS.
 Le [guide d'installation](docs/installation.md) l'explique, avec Google Drive, le mail, l'agenda, la voix, les sauvegardes,

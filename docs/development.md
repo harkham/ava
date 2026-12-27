@@ -97,6 +97,7 @@ src/
     templates.ts, agent-setup.ts  the library, and creating a complete agent
     history.ts        a long conversation, without the bulk of its old tool results
     hive-settings.ts, retention.ts  shared settings (language, quiet hours, logs) and log cleanup
+    updates.ts        whether a new version of Ava is out (asks GitHub once a day)
     language.ts       the server's texts in Ava's language: t(), and translateAll() for constants
     mail.ts           mail accounts (SMTP or Google) and what each may do; sending, attachments, daily limit
     mail-read.ts      searching and reading emails, through the Gmail API or IMAP (imap.ts); mime.ts decodes them
@@ -128,6 +129,7 @@ src/
   server.ts, cli.ts
 web/                  the interface (React, Vite); public/: the app's manifest, service worker and icons
 test/                 the tests (fake Claude and fake OpenAI, real local MCP server, simulated Google and registry)
-deploy/               deployment on Kubernetes (k3s)
+docker-compose.yml    Ava with Docker, from the published image
+deploy/               the image (Dockerfile), and deployment on Kubernetes (k3s)
 docs/                 this documentation, and the README screenshots (npm run screenshots)
 ```

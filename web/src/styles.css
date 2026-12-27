@@ -593,6 +593,7 @@ code,
 .build-info { font: 0.75rem/1.5 var(--mono); color: var(--muted); }
 .build-info a { color: inherit; }
 .sidebar-foot .build-info { display: block; text-align: center; padding-bottom: 5px; }
+.build-info .build-update { display: block; color: var(--honey); }
 .brand {
   display: flex;
   align-items: center;
@@ -2135,6 +2136,39 @@ pre.plain {
   line-height: 1.4;
 }
 
+/* Several requests from the same job: its name and the buttons for all of them, above their cards. */
+.decide-all {
+  margin-bottom: 12px;
+}
+.decide-all:not(.approval) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.decide-all h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.decide-all:not(.approval) .row {
+  margin-left: auto;
+}
+@media (max-width: 600px) {
+  .decide-all:not(.approval) .row {
+    margin-left: 0;
+  }
+}
+.decide-all ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 1.6em;
+  overflow-wrap: anywhere;
+}
+.approval-job {
+  margin: 26px 0;
+}
+
 /* ---- Notebook */
 .split {
   display: grid;
@@ -3131,7 +3165,8 @@ a.button.primary:hover {
   top: 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* The buttons keep their width: when space runs out, the title is the one cut. */
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
   gap: 12px;
   margin: 0 -10px;
@@ -3147,6 +3182,7 @@ a.button.primary:hover {
   border-radius: 10px;
   color: var(--muted);
   font-weight: 560;
+  white-space: nowrap;
 }
 a.chat-bar-button:hover,
 .chat-bar-button[aria-expanded='true'] {
@@ -3315,8 +3351,12 @@ a.chat-bar-button:hover,
   gap: 10px;
   margin-top: 12px;
 }
-.chat-approvals .approval {
+.chat-approvals .approval,
+.chat-approvals .decide-all {
   margin: 0;
+}
+.chat-approvals .decide-all:not(.approval) .row {
+  margin-left: 0;
 }
 .chat-approval-done {
   display: flex;
@@ -5410,6 +5450,26 @@ body:has(.search-dialog[open]) { overflow: hidden; }
 .today-metrics .alert :is(strong, .icon) { color: var(--bad); }
 .backup-alert { display: flex; gap: 10px; text-decoration: none; white-space: normal; }
 .backup-alert .icon { flex: none; margin-top: 2px; }
+/* A new version: a line, not an alert. */
+.update-notice {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  margin-bottom: 16px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid color-mix(in srgb, var(--honey) 35%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--honey) 8%, transparent);
+}
+.update-notice > .icon { flex: none; color: var(--honey); }
+.update-notice > button { margin-left: auto; }
+.update-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+@media (max-width: 860px) {
+  .update-notice { flex-wrap: wrap; }
+  .update-notice > span:nth-child(2) { flex: 1; }
+  .update-notice > button { order: 1; }
+  .update-links { order: 2; flex-basis: 100%; padding-left: 30px; }
+}
 .today-grid h2 {
   display: flex;
   align-items: center;

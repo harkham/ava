@@ -261,6 +261,8 @@ export interface Approval {
   result: string | null;
   created_at: string;
   decided_at: string | null;
+  /** Where it comes from, on the “Approvals” page, as long as it is pending. */
+  origin?: { runId: number; agentId: string; scenario: { runId: number; name: string } | null } | null;
 }
 
 export type SearchResult = {
@@ -284,6 +286,16 @@ export interface Overview {
   apiKey: 'interface' | 'environnement' | 'aucune';
   provider: string;
   generalModel: string;
+  /** A version newer than this one. */
+  update: UpdateInfo['available'];
+}
+
+export interface UpdateInfo {
+  current: string;
+  check: boolean;
+  checkedAt: string | null;
+  error: string | null;
+  available: { version: string; url: string; hidden: boolean } | null;
 }
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
@@ -370,6 +382,9 @@ export const api = {
   adoptNote: (id: number) => request<Note>('POST', `/api/notes/${id}/adopt`),
   approvals: (status?: Approval['status']) => request<Approval[]>('GET', `/api/approvals${status ? `?status=${status}` : ''}`),
   accept: (id: number) => request<{ ok: boolean }>('POST', `/api/approvals/${id}/accept`),
+  acceptAll: (ids: number[]) =>
+    request<{ accepted: number; failed: { id: number; error: string } | null; left: number }>('POST', '/api/approvals/accept', { ids }),
+  rejectAll: (ids: number[], reason?: string) => request<{ rejected: number }>('POST', '/api/approvals/reject', { ids, ...(reason ? { reason } : {}) }),
   reject: (id: number, reason?: string) => request<{ ok: boolean }>('POST', `/api/approvals/${id}/reject`, reason ? { reason } : undefined),
   hook: (id: string) => request<{ hook: HookInfo | null }>('GET', `/api/agents/${id}/hook`),
   createHook: (id: string) => request<{ token: string; hook: HookInfo }>('POST', `/api/agents/${id}/hook`),
@@ -851,6 +866,7 @@ export interface Diagnostic {
   questions: number;
   /** No good backup for two days: the date of the last good one, if there is one. */
   backupOverdue: { lastOk: string | null } | null;
+  update: UpdateInfo;
   agents: Array<{
     id: string;
     name: string;
@@ -949,5 +965,7 @@ export const activityApi = {
   notificationPrefs: () => request<NotificationPrefs & { quietNow: boolean }>('GET', '/api/settings/notifications'),
   saveNotificationPrefs: (prefs: NotificationPrefs) => request<NotificationPrefs & { quietNow: boolean }>('PUT', '/api/settings/notifications', prefs),
   journals: () => request<JournalInfo>('GET', '/api/settings/journals'),
+  updates: () => request<UpdateInfo>('GET', '/api/settings/updates'),
+  saveUpdates: (patch: { check?: boolean; hidden?: string }) => request<UpdateInfo>('PUT', '/api/settings/updates', patch),
   saveJournals: (days: number | null) => request<JournalInfo>('PUT', '/api/settings/journals', { days }),
 };

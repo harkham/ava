@@ -233,7 +233,7 @@ export const fr = {
   'With this setting, as soon as the agent has read outside content:': 'Avec ce réglage, dès que l’agent a lu du contenu extérieur :',
   'it keeps reading and answering as usual;': 'il continue à lire et à répondre comme d’habitude ;',
   'whatever it wants to change waits for your approval in “Approvals”;': 'ce qu’il veut modifier attend ton accord dans « À valider » ;',
-  'the agents it hands a task to are protected too.': 'les agents à qui il confie une tâche sont protégés aussi.',
+  'the agents it hands a task to, and the next steps of a scenario, are protected too.': 'les agents à qui il confie une tâche et les étapes suivantes d’un scénario sont protégés aussi.',
   'This lasts until the end of the run or, in the chat, of the conversation.': 'Cela dure jusqu’à la fin de l’exécution ou, dans le chat, de la conversation.',
   'Ask for my approval after external content': 'Demander mon accord après du contenu extérieur',
   'Name and description': 'Nom et description',

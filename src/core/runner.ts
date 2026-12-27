@@ -61,8 +61,13 @@ export interface StartOptions {
   parentRunId?: number;
   /** Number of chained delegations so far (0 for a run started by you). */
   depth?: number;
-  /** Protected whatever its own setting: the guarded agent that hands it the task had read outside content. */
+  /**
+   * Protected whatever its own setting: a guarded agent that had read outside content hands it the task, or was an
+   * earlier step of the scenario.
+   */
   guarded?: boolean;
+  /** `extra` holds only your own words (the first step of a scenario): it does not count as outside content. */
+  ownWords?: boolean;
   /** Scenario step: the scenario's run, the step's id, and the item being processed (for each). */
   scenario?: { runId: number; step: string; item?: number };
   /** Tools added for this run only (the scenario: choose what comes next, pass on a list). */
@@ -105,7 +110,8 @@ function failTool(onFail: (reason: string) => void): AnyTool {
   };
 }
 
-export function startRun(agentId: string, options: StartOptions): { runId: number; done: Promise<Run> } {
+/** `guard` is live: once `done` is resolved, it says whether the run was protected and what it had read. */
+export function startRun(agentId: string, options: StartOptions): { runId: number; done: Promise<Run>; guard: Readonly<Guard> } {
   const agent = getReadyAgent(agentId);
   const settings = { ...getSettings(agent), ...(options.effort ? { effort: options.effort } : {}) };
   if (options.trial) settings.model = options.trial.request.model;
@@ -151,7 +157,7 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
   // conversation may hold outside content; after that, its tools and its web searches.
   const guard: Guard = {
     active: settings.guarded || !!options.guarded,
-    exposed: !!options.extra || attachments.length > 0 || !!options.files?.length || !!conversation?.about ||
+    exposed: (!!options.extra && !options.ownWords) || attachments.length > 0 || !!options.files?.length || !!conversation?.about ||
       (options.conversationId !== undefined && isExposed(options.conversationId)) || options.trigger === 'agent',
   };
   const controller = new AbortController();
@@ -300,7 +306,7 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
     return run;
   })();
 
-  return { runId, done };
+  return { runId, done, guard };
 }
 
 async function simulateAnswer(ctx: AgentContext, request: ClaudeParams) {

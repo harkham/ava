@@ -550,7 +550,7 @@ function GuardRow({ agent, onSaved }: { agent: AgentDetail; onSaved: () => void 
           <ul>
             <li>{t('it keeps reading and answering as usual;')}</li>
             <li>{t('whatever it wants to change waits for your approval in “Approvals”;')}</li>
-            <li>{t('the agents it hands a task to are protected too.')}</li>
+            <li>{t('the agents it hands a task to, and the next steps of a scenario, are protected too.')}</li>
           </ul>
           <p>{t('This lasts until the end of the run or, in the chat, of the conversation.')}</p>
         </>

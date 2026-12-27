@@ -85,7 +85,7 @@ export const packs: Pack[] = [
     id: 'fichiers-travail',
     name: 'Working files',
     description:
-      'Write a file or a PDF, read those received from previous steps (scenario) or dropped for the agent, save one to Ava’s shared folder. Deleted at the end of the run.',
+      'Write a file or a PDF, read those dropped for the agent, save one to Ava’s shared folder. Deleted at the end of the run.',
     tools: workFileTools,
     status: () => ({ ready: true }),
   },

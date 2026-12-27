@@ -2,7 +2,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api, type AgentSummary, type Approval, type Question } from '../api';
 import { ago, dateTime, EmptyState, ErrorBox, Fold, Json, useData } from '../lib';
-import { Markdown } from '../markdown';
 import { t, tn, tr } from '../language';
 
 /**
@@ -89,8 +88,8 @@ function MailPreview({ input }: { input: MailInput }) {
   );
 }
 
-/** A question from an agent, or from an “Ask me” step of a scenario (also on the page of the scenario run). */
-export function QuestionCard({ question, agentName, onAnswered }: { question: Question; agentName: string; onAnswered: () => void }) {
+/** A question from an agent. */
+function QuestionCard({ question, agentName, onAnswered }: { question: Question; agentName: string; onAnswered: () => void }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -111,29 +110,12 @@ export function QuestionCard({ question, agentName, onAnswered }: { question: Qu
   return (
     <article className="approval question-card">
       <header className="approval-head">
-        {question.scenario_run_id !== null ? (
-          <span>
-            {tr('The scenario <strong>{scenario_name}</strong> is waiting for your answer', { scenario_name: question.scenario_name ?? '', strong: (x) => <strong>{x}</strong> })}
-          </span>
-        ) : (
-          <span>
-            {tr('<strong>{agentName}</strong> is asking you a question', { agentName, strong: (x) => <strong>{x}</strong> })}
-          </span>
-        )}
+        <span>{tr('<strong>{agentName}</strong> is asking you a question', { agentName, strong: (x) => <strong>{x}</strong> })}</span>
         <span className="muted" title={dateTime(question.created_at)}>
           {ago(question.created_at)}
         </span>
-        {question.scenario_run_id !== null ? (
-          <a href={`#/scenario-runs/${question.scenario_run_id}`}>{t('See the scenario and what it has done')}</a>
-        ) : (
-          <a href={`#/runs/${question.run_id}`}>{t('See run {run_id}', { run_id: question.run_id })}</a>
-        )}
+        <a href={`#/runs/${question.run_id}`}>{t('See run {run_id}', { run_id: question.run_id })}</a>
       </header>
-      {question.context && (
-        <div className="step-result">
-          <Markdown text={question.context} />
-        </div>
-      )}
       <p className="approval-summary">{question.question}</p>
       {question.choices.length > 0 && (
         <div className="row">
@@ -368,12 +350,12 @@ export function DecideAll({ title, approvals, agentName, busy, onDecide }: {
   );
 }
 
-/** The pending requests by job (a scenario, or a run and the tasks it handed over), the most recent job first. */
+/** The pending requests by job (a run and the tasks it handed over), the most recent job first. */
 function byJob(pending: Approval[]): Approval[][] {
   const jobs = new Map<string, Approval[]>();
   for (const a of pending) {
     const { origin } = a;
-    const key = origin?.scenario ? `scenario-${origin.scenario.runId}` : origin ? `run-${origin.runId}` : `request-${a.id}`;
+    const key = origin ? `run-${origin.runId}` : `request-${a.id}`;
     jobs.set(key, [a, ...(jobs.get(key) ?? [])]);
   }
   return [...jobs.values()];
@@ -437,15 +419,9 @@ export function ApprovalsPage({ onChange, focus }: { onChange: () => void; focus
         const origin = job[0]!.origin;
         if (job.length === 1 || !origin) return job.map(card);
         return (
-          <section key={'job-' + (origin.scenario ? 's' + origin.scenario.runId : origin.runId)} className="approval-job">
+          <section key={'job-' + origin.runId} className="approval-job">
             <DecideAll
-              title={
-                origin.scenario ? (
-                  <a href={`#/scenario-runs/${origin.scenario.runId}`}>{t('Scenario “{name}”', { name: origin.scenario.name })}</a>
-                ) : (
-                  <a href={`#/runs/${origin.runId}`}>{t('{agentName}, run {id}', { agentName: agentName(origin.agentId), id: origin.runId })}</a>
-                )
-              }
+              title={<a href={`#/runs/${origin.runId}`}>{t('{agentName}, run {id}', { agentName: agentName(origin.agentId), id: origin.runId })}</a>}
               approvals={job}
               agentName={(a) => agentName(a.agent_id)}
               busy={job.some((a) => busy.includes(a.id))}

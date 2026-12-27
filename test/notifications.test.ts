@@ -10,6 +10,7 @@ import type { BetaMessage } from '../src/core/types.ts';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'hive-push-'));
 
+const { db } = await import('../src/core/db.ts');
 const { loadAgents } = await import('../src/core/registry.ts');
 const { startRun } = await import('../src/core/runner.ts');
 const { createConversation } = await import('../src/core/conversations.ts');
@@ -123,6 +124,11 @@ test('the notifier tool notifies the devices that accept messages from agents', 
   assert.equal(sent[0]!.message.title, 'Notebook: Budget');
   assert.equal(sent[0]!.message.url, '#/runs/42');
   assert.equal(sent[0]!.urgency, 'high'); // at normal priority, Android may hold it back while the phone is asleep
+});
+
+test('a device still subscribed to a topic that no longer exists: it is left out of its list, which can be saved again', () => {
+  db().prepare('UPDATE push_devices SET topics = ? WHERE label = ?').run(JSON.stringify(['scenario', 'agent']), 'Tablette');
+  assert.deepEqual(listDevices().find((d) => d.label === 'Tablette')!.topics, ['agent']);
 });
 
 test('an expired subscription (410) is forgotten', async () => {

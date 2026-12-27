@@ -65,7 +65,10 @@ export async function loadAgents(): Promise<void> {
     const agent: LoadedAgent = { id: entry.name, dir: path.join(config.agentsDir, entry.name), harness: null };
     try {
       if (!ID_PATTERN.test(entry.name)) throw new Error(t('Invalid folder name: lowercase letters, digits and hyphens only.'));
-      if (agent.id === 'hive') migrateChatIdentity(agent.dir);
+      if (agent.id === 'hive') {
+        migrateChatIdentity(agent.dir);
+        forgetScenarios(agent.dir);
+      }
       const file = readAgentFile(agent.dir);
       agent.harness = file.harness;
       const harness = harnesses.get(file.harness);
@@ -181,6 +184,20 @@ export async function changeLanguage(choice: Language): Promise<void> {
     }
   }
   await loadAgents();
+}
+
+/**
+ * Scenarios no longer exist, but the role copied into an older installation still tells Ava to suggest them. Only the
+ * sentence shipped with her changes (the role is then today's, word for word); a rewritten one stays as it is.
+ */
+function forgetScenarios(dir: string): void {
+  const role = path.join(dir, 'instructions.md');
+  if (!fs.existsSync(role)) return;
+  const current = fs.readFileSync(role, 'utf8');
+  const updated = current
+    .replace('suggest an agent or a scenario:\n  `hive_outils`, then `creer_agent` or `creer_scenario`.', 'suggest an agent:\n  `hive_outils`, then `creer_agent`.')
+    .replace('propose un agent ou un scénario :\n  `hive_outils`, puis `creer_agent` ou `creer_scenario`.', 'propose un agent :\n  `hive_outils`, puis `creer_agent`.');
+  if (updated !== current) fs.writeFileSync(role, updated);
 }
 
 // The hive identifier links the old conversations, the permissions and the notes. Only the labels shipped with Ava

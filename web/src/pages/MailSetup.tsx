@@ -1,5 +1,5 @@
 // Tools → Mail: your accounts (Google, connected in one click, or SMTP), what Ava may do with each one (send, read) and
-// the last emails sent. The attachments come from each email (Mail's form, files of a scenario, shared folder), not from
+// the last emails sent. The attachments come from each email (Mail's form, files of the run, shared folder), not from
 // here.
 import { useState } from 'react';
 import { toolsApi, type MailAccount, type MailAccountInput, type MailView } from '../api';

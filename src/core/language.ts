@@ -1,6 +1,6 @@
 // Ava's language, on the server side: a single one for the whole instance (Settings → Language). It applies to the
-// interface, the notifications, the errors, and what Ava writes to the models (tool descriptions, instructions of a
-// scenario).
+// interface, the notifications, the errors, and what Ava writes to the models (tool descriptions,
+// what is added to a task).
 //
 // English is written in the code and serves as the key: t('Agent not found.') gives “Agent not found.”, or “Agent
 // introuvable.” in French (languages/fr/server.ts). A text without a translation does not pass `npm run typecheck`

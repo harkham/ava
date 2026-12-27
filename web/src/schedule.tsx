@@ -1,5 +1,5 @@
-// The schedule of an automatic launch (an agent, a scenario): the cron expression, examples, and what it means in plain
-// words, with the next dates.
+// The schedule of an automatic launch of an agent: the cron expression, examples, and what it means in plain words,
+// with the next dates.
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import { describeCron } from './cron-text';

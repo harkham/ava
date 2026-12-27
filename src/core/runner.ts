@@ -61,19 +61,8 @@ export interface StartOptions {
   parentRunId?: number;
   /** Number of chained delegations so far (0 for a run started by you). */
   depth?: number;
-  /**
-   * Protected whatever its own setting: a guarded agent that had read outside content hands it the task, or was an
-   * earlier step of the scenario.
-   */
+  /** Protected whatever its own setting: a guarded agent that had read outside content hands it the task. */
   guarded?: boolean;
-  /** `extra` holds only your own words (the first step of a scenario): it does not count as outside content. */
-  ownWords?: boolean;
-  /** Scenario step: the scenario's run, the step's id, and the item being processed (for each). */
-  scenario?: { runId: number; step: string; item?: number };
-  /** Tools added for this run only (the scenario: choose what comes next, pass on a list). */
-  extraTools?: AnyTool[];
-  /** Checked before each request to the model, like the agent's cap: a message stops the run. */
-  limit?: () => string | null;
   /** The files provided at launch (Mail form): files of the run, erased at the end. */
   files?: Array<{ name: string; mediaType: string; data: Buffer }>;
   /**
@@ -110,19 +99,14 @@ function failTool(onFail: (reason: string) => void): AnyTool {
   };
 }
 
-/** `guard` is live: once `done` is resolved, it says whether the run was protected and what it had read. */
-export function startRun(agentId: string, options: StartOptions): { runId: number; done: Promise<Run>; guard: Readonly<Guard> } {
+export function startRun(agentId: string, options: StartOptions): { runId: number; done: Promise<Run> } {
   const agent = getReadyAgent(agentId);
   const settings = { ...getSettings(agent), ...(options.effort ? { effort: options.effort } : {}) };
   if (options.trial) settings.model = options.trial.request.model;
-  // Harness tools + tools added from the interface, fixed for the whole run. A tool added by the scenario takes
-  // precedence over an agent's tool with the same name (the API accepts only one per name).
+  // Harness tools + tools added from the interface, fixed for the whole run.
   // A task the agent declares not done (tache_non_faite tool): the reason, to end as an error.
   let failure: string | null = null;
-  const extra = [
-    ...(options.extraTools ?? []),
-    ...(options.trigger !== 'chat' ? [failTool((reason) => (failure = reason))] : []),
-  ];
+  const extra = options.trigger !== 'chat' ? [failTool((reason) => (failure = reason))] : [];
   const overrides = options.accessOverrides ?? {};
   const tools = options.trial ? [] : [...resolveAgentTools(agent).filter((t) => !extra.some((e) => e.name === t.name)), ...extra].map((tool) => {
     const access = overrides[tool.name];
@@ -148,16 +132,15 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
     dryRun,
     conversationId: options.conversationId,
     parentRunId: options.parentRunId,
-    scenario: options.scenario,
   });
   const attachments = options.attachments ?? [];
   saveAttachments(runId, attachments);
   for (const file of options.files ?? []) saveRunFile(runId, file.name, file.mediaType, file.data, 'depose');
-  // The agent's protection: what triggered the run (webhook, something new, previous step), its files or its
-  // conversation may hold outside content; after that, its tools and its web searches.
+  // The agent's protection: what triggered the run (webhook, something new), its files or its conversation may hold
+  // outside content; after that, its tools and its web searches.
   const guard: Guard = {
     active: settings.guarded || !!options.guarded,
-    exposed: (!!options.extra && !options.ownWords) || attachments.length > 0 || !!options.files?.length || !!conversation?.about ||
+    exposed: !!options.extra || attachments.length > 0 || !!options.files?.length || !!conversation?.about ||
       (options.conversationId !== undefined && isExposed(options.conversationId)) || options.trigger === 'agent',
   };
   const controller = new AbortController();
@@ -186,8 +169,6 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
         parentRunId: runId,
         depth: depth + 1,
         guarded: guard.active && guard.exposed && !verbatim,
-        // A scenario's cap also applies to the tasks its steps hand over.
-        limit: options.limit,
       });
       const target = getAgent(targetId)?.def?.name ?? targetId;
       recordEvent(runId, 'sous_execution', t('Task handed to {target} (run #{runId})', { target, runId: child.runId }), { runId: child.runId, agentId: targetId });
@@ -222,8 +203,6 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
       // Spending cap reached: no more requests this month (a run in progress stops too).
       const budget = budgetStatus(agent);
       if (budget.over) throw new Error(budgetReached(agent, budget));
-      const limited = options.limit?.();
-      if (limited) throw new Error(limited);
       requests++;
       recordEvent(runId, 'requete_claude', t('Request #{requests} → {model}', { requests, model: params.model }), withoutBase64(params));
       const started = performance.now();
@@ -299,14 +278,14 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
         if (guard.exposed) markExposed(options.conversationId);
       }
     }
-    // Its files are erased when nothing is waiting for them any more (in a scenario: at the end of the scenario).
-    if (!options.scenario) purgeIfSettled(runId);
+    // Its files are erased when nothing is waiting for them any more.
+    purgeIfSettled(runId);
     const run = getRun(runId)!;
     if (report) await exportReport(run, report);
     return run;
   })();
 
-  return { runId, done, guard };
+  return { runId, done };
 }
 
 async function simulateAnswer(ctx: AgentContext, request: ClaudeParams) {
@@ -366,7 +345,7 @@ export async function acceptApproval(id: number): Promise<void> {
     throw error;
   } finally {
     accepting.delete(id);
-    // The last decision awaited releases the files of the run (or of its scenario).
+    // The last decision awaited releases the files of the run.
     if (runId !== null) purgeIfSettled(runId);
   }
 }
@@ -429,6 +408,7 @@ const TRIGGER_LABEL: Record<Trigger, string> = {
   manuel: 'started from the interface',
   planifie: 'started by the schedule',
   nouveaute: 'started because there is something new',
+  // Scenarios no longer exist: only for the runs they left in the history.
   scenario: 'step of a scenario',
   webhook: 'started from outside (API key)',
   cli: 'started from the command line',

@@ -12,7 +12,6 @@ import { registerHooksApi } from './api-hooks.ts';
 import { registerMailApi } from './api-mail.ts';
 import { registerFilesApi } from './api-files.ts';
 import { registerPushApi } from './api-push.ts';
-import { registerScenariosApi } from './api-scenarios.ts';
 import { registerServersApi } from './api-servers.ts';
 import { registerActivityApi } from './api-activity.ts';
 import { registerToolsApi } from './api-tools.ts';
@@ -35,7 +34,6 @@ export async function buildApp(options: { webDist?: string } = {}): Promise<Fast
   // First: the sign-in protects all the routes declared after it, except those it lets through.
   await registerAuth(app);
   await registerApi(app);
-  await registerScenariosApi(app);
   await registerToolsApi(app);
   await registerChatApi(app);
   await registerPushApi(app);

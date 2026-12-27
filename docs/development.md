@@ -25,7 +25,7 @@ installation keeps its French name, because renaming it would break what people 
 
 | Name | What it is |
 |---|---|
-| `carnet_lire`, `scenario_choisir_suite`… and their parameters | tool names, with what they return: roles quote them, and settings and logs store them |
+| `carnet_lire`, `mail_envoyer`… and their parameters | tool names, with what they return: roles quote them, and settings and logs store them |
 | `carnet`, `courrier` | the ids of the Notebook and Mail agents |
 | `modele` | the id of the standard harness (literally “template”) |
 | `harnais:` | the prefix of a harness tool in the settings of an agent |
@@ -74,11 +74,11 @@ languages/            the languages (languages.ts) and their dictionaries, for t
 src/
   sdk.ts              what a harness imports: defineHarness, defineTool, defineServerTool, textOf, z
   tools/              the built-in tool packs (notebook, web, notifier, mail, calendar, work-files, servers,
-                      google-drive, reports) and their list (packs.ts), other agents as tools (agents.ts), and creating agents and
-                      scenarios from the chat (creation.ts)
+                      google-drive, reports) and their list (packs.ts), other agents as tools (agents.ts), and creating agents
+                      from the chat (creation.ts)
   core/
     runner.ts         starts a run and prepares its ctx
-    search.ts         local search in agents, scenarios and reports
+    search.ts         local search in agents and reports
     report-exports.ts optional export of scheduled reports to Google Drive
     tools.ts          access levels, simulation, putting actions on hold
     journal.ts        the log of runs
@@ -90,9 +90,6 @@ src/
     memory.ts         decisions, suggestions and versions of the instructions
     laboratory.ts     comparing answers from a log
     attachments.ts    files attached to the chat, sent to the provider's Files API, with a copy here
-    scenario-graph.ts the shape of a scenario (steps, links) and the rules of the graph, as pure functions
-    scenarios.ts      scenarios, and the engine that runs their steps
-    scenario-watch.ts start a scenario only when there is something new
     activity.ts       what is running, what ran over a period, costs day by day
     compare.ts        what changes from one report to the next
     templates.ts, agent-setup.ts  the library, and creating a complete agent
@@ -105,7 +102,7 @@ src/
     calendar.ts       reading the events of Google Calendar
     google-accounts.ts  the rights of a Google account, its requests and their errors
     days.ts           days and times in your time zone
-    run-files.ts      the files of a run: isolated, passed from step to step, deleted at the end
+    run-files.ts      the files of a run: isolated, deleted at the end
     shared-files.ts   the shared folder (data/fichiers), with confined paths
     pdf.ts            a PDF from Markdown
     docx.ts           the text of a Word file, read with zlib
@@ -117,14 +114,14 @@ src/
     anthropic.ts      the Claude connector
     openai.ts, openai-translation.ts  the OpenAI connector, and translation to and from Claude's format
     auth.ts           signing in: password, sessions, limited attempts
-    hooks.ts          the webhook key of an agent or a scenario (routes in src/api-hooks.ts)
+    hooks.ts          the webhook key of an agent (routes in src/api-hooks.ts)
     backup.ts         the encrypted backup to Google Drive, its restore and its test
     mcp.ts, mcp-oauth.ts  the MCP client and its OAuth connections
     catalog.ts        the verified selection
     mcp-registry.ts   the local index of the registry, and popularity
     db.ts             the SQLite database and its migrations
   app.ts              the web server (sign-in in front of everything, src/api-auth.ts), started by server.ts
-  api.ts, api-*.ts    the API routes (chat, tools, scenarios, mail, files, voice, servers…)
+  api.ts, api-*.ts    the API routes (chat, tools, mail, files, voice, servers…)
   privacy.ts          the public privacy policy page (/privacy)
   config.ts           settings read from the environment
   server.ts, cli.ts

@@ -253,11 +253,9 @@ function LastRuns({ data }: { data: Diagnostic }) {
 
 function FavoriteList({ data }: { data: Diagnostic }) {
   const favorites = useFavorites();
-  const { data: scenarios } = useData(api.scenarios, []);
-  const agents = data.agents.filter((a) => favorites.has('agent', a.id));
-  const mine = (scenarios ?? []).filter((s) => favorites.has('scenario', String(s.id)));
-  if (agents.length + mine.length === 0) {
-    return <p className="muted">{tr('Tap the star of an <a>agent</a> or a <a2>scenario</a2> to find it here.', { a: (x) => <a href="#/">{x}</a>, a2: (x) => <a href="#/scenarios">{x}</a> })}</p>;
+  const agents = data.agents.filter((a) => favorites.has(a.id));
+  if (agents.length === 0) {
+    return <p className="muted">{tr('Tap the star of an <a>agent</a> to find it here.', { a: (x) => <a href="#/">{x}</a> })}</p>;
   }
   return (
     <>
@@ -265,12 +263,6 @@ function FavoriteList({ data }: { data: Diagnostic }) {
         <div className="today-row" key={a.id}>
           <a className="today-agent" href={`#/agents/${a.id}`}><AgentEmblem id={a.id} />{a.name}</a>
           {a.last ? <a className="today-result" href={`#/runs/${a.last.id}`}>{ago(a.last.started_at)}</a> : <span>{t('Never run')}</span>}
-        </div>
-      ))}
-      {mine.map((s) => (
-        <div className="today-row" key={s.id}>
-          <a className="today-agent" href={`#/scenarios/${s.id}`}><span className="agent-emblem honey" aria-hidden><Icon name="flow" /></span>{s.name}</a>
-          {s.lastRun ? <a className="today-result" href={`#/scenario-runs/${s.lastRun.id}`}>{ago(s.lastRun.started_at)}</a> : <span>{t('Never run')}</span>}
         </div>
       ))}
     </>
@@ -361,10 +353,7 @@ function SinceVisit({ diagnostic }: { diagnostic: Diagnostic }) {
   }, [data]);
   if (!data) return error ? <ErrorBox message={error} /> : null;
   const name = (id: string) => diagnostic.agents.find(a => a.id === id)?.name ?? id;
-  const items = [
-    ...data.runs.map(r => ({ ...r, title: name(r.agent_id), href: '#/runs/' + r.id })),
-    ...data.scenarios.map(s => ({ ...s, title: s.name, href: '#/scenario-runs/' + s.id, preview: t('Scenario') })),
-  ].sort((a,b) => b.ended_at.localeCompare(a.ended_at));
+  const items = data.runs.map(r => ({ ...r, title: name(r.agent_id), href: '#/runs/' + r.id }));
   return (
     <>
       <p className="muted small">{since ? t('On this device, since {since}', { since: dateTime(since) }) : t('First visit · The last 24 hours')}</p>

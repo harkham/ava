@@ -1,7 +1,7 @@
-// The “Working files” pack: the files of the current run. An agent writes a file or a PDF (a letter), reads those it
-// received from the previous steps (in a scenario) or that were added for it, and can save one to Ava's shared folder
-// when asked to. The run's files are deleted at the end: what must be kept is saved elsewhere (shared folder, Drive,
-// email). Separate from the “Files” MCP server, which manages the shared folder itself (and only writes text).
+// The “Working files” pack: the files of the current run. An agent writes a file or a PDF (a letter), reads those that
+// were added for it, and can save one to Ava's shared folder when asked to. The run's files are deleted at the end: what
+// must be kept is saved elsewhere (shared folder, Drive, email). Separate from the “Files” MCP server, which manages the
+// shared folder itself (and only writes text).
 import { markdownToPdf } from '../core/pdf.ts';
 import { readVisibleFile, saveRunFile, visibleFiles } from '../core/run-files.ts';
 import { depositShared, isText, mediaTypeOf, readShared } from '../core/shared-files.ts';
@@ -53,14 +53,14 @@ function contentOf(name: string, mediaType: string, data: Buffer): ToolContent |
 export const availableFiles = defineTool({
   name: 'fichiers_disponibles',
   description:
-    'The files of this run: those you wrote, those dropped here for you and, in a scenario, those from the previous steps. They are deleted at the end of the run. Ava’s shared folder is read with fichier_lire and its chemin parameter.',
+    'The files of this run: those you wrote and those dropped here for you. They are deleted at the end of the run. Ava’s shared folder is read with fichier_lire and its chemin parameter.',
   input: z.object({}),
   access: 'lecture',
   needsRun: true,
   run: (_input, ctx) => {
     const files = visibleFiles(runOf(ctx));
     if (files.length === 0) return t('No files for this run.');
-    return files.map((f) => `- ${f.name} (${f.media_type}, ${size(f.size)}${f.run_id === ctx.runId ? (f.origin === 'depose' ? t(', dropped here for you') : t(', written by you')) : t(', received from a previous step')})`).join('\n');
+    return files.map((f) => `- ${f.name} (${f.media_type}, ${size(f.size)}${f.origin === 'depose' ? t(', dropped here for you') : t(', written by you')})`).join('\n');
   },
 });
 
@@ -89,7 +89,7 @@ export const readFileTool = defineTool({
 export const writeFileTool = defineTool({
   name: 'fichier_ecrire',
   description:
-    'Writes a text file for this run (.md, .txt, .csv, .html, .json…). Using the same name replaces the file. In a scenario, the following steps receive it. Deleted at the end of the run, unless a step saves it elsewhere. For a PDF: pdf_creer.',
+    'Writes a text file for this run (.md, .txt, .csv, .html, .json…). Using the same name replaces the file. Deleted at the end of the run, unless you save it elsewhere. For a PDF: pdf_creer.',
   input: z.object({
     nom: z.string().min(1).max(120).describe('The file name, with its extension'),
     contenu: z.string().max(2_000_000),
@@ -105,7 +105,7 @@ export const writeFileTool = defineTool({
 export const createPdf = defineTool({
   name: 'pdf_creer',
   description:
-    'Creates a PDF (A4 page) from Markdown: headings (#), paragraphs, lists, bold, italics. For a letter: the header, the date, the subject, the text and the signature, with blank lines between the blocks. In a scenario, the following steps receive it.',
+    'Creates a PDF (A4 page) from Markdown: headings (#), paragraphs, lists, bold, italics. For a letter: the header, the date, the subject, the text and the signature, with blank lines between the blocks.',
   input: z.object({
     nom: z.string().min(1).max(120).describe('The file name, ending in .pdf (e.g. letter-acme.pdf)'),
     markdown: z.string().min(1).max(200_000),

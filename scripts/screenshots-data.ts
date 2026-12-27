@@ -1,5 +1,5 @@
 // The made-up data of the README screenshots (npm run screenshots, scripts/screenshots.ts): agents, notes, past runs, a
-// conversation with an email waiting for approval, a scenario stopped on its question. Everything is made up: the
+// conversation with an email waiting for approval, an agent waiting for an answer. Everything is made up: the
 // names, the addresses (example.org) and the amounts. Imported by screenshots.ts once the environment is set (throwaway
 // DATA_DIR, fake Claude): the modules in src/ read their configuration on import.
 import http from 'node:http';
@@ -10,8 +10,6 @@ import { createMailAccount } from '../src/core/mail.ts';
 import { addFeedback, createNote, type NoteInput } from '../src/core/notes.ts';
 import { createAgent, getReadyAgent } from '../src/core/registry.ts';
 import { startRun, type ClaudeCall } from '../src/core/runner.ts';
-import { END } from '../src/core/scenario-graph.ts';
-import { createScenario, startScenario } from '../src/core/scenarios.ts';
 import { refreshSchedules } from '../src/core/scheduler.ts';
 import { saveSettings } from '../src/core/settings.ts';
 import { getAgentToolSettings, setAgentToolSettings } from '../src/core/toolsources.ts';
@@ -140,7 +138,7 @@ function dateAt(runId: number, start: Date, durationS: number) {
 const daysAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
 
 /** Fills the throwaway Ava, and returns what is needed to find the pages to photograph. */
-export async function fill(): Promise<{ conversation: number; news: number; scenarioRun: number }> {
+export async function fill(): Promise<{ conversation: number; news: number }> {
   // The API key is a dummy: the fake Claude replies in its place. So is the sending account: no email goes out.
   setSecret(API_KEY_SECRET, 'sk-ant-api03-readme-screenshots-0000000000000000');
   createMailAccount({ label: 'Personal', fromAddress: 'me@example.org', fromName: 'Alex', host: 'smtp.example.org', port: 465, security: 'ssl', username: 'me@example.org', password: 'fake', dailyLimit: 20 });
@@ -162,7 +160,7 @@ export async function fill(): Promise<{ conversation: number; news: number; scen
     setAgentToolSettings(agent, [...getAgentToolSettings(agent).map((t) => ({ key: t.tool_key, access: t.access })), ...tools.map(([key, access]) => ({ key, access }))]);
   enable('news', [['pack:web:web_search', 'lecture'], ['pack:web:web_fetch', 'lecture'], ['pack:carnet:carnet_lire', 'lecture'], ['pack:notifications:notifier', 'ecriture']]);
   enable('spending', [['pack:carnet:carnet_lire', 'lecture'], ['pack:carnet:carnet_chercher', 'lecture']]);
-  enable('reports', [['pack:fichiers-travail:pdf_creer', 'lecture']]);
+  enable('reports', [['pack:fichiers-travail:pdf_creer', 'lecture'], ['pack:notifications:demander', 'lecture']]);
   enable('hive', [['pack:mail:mail_envoyer', 'validation'], ['pack:mail:mail_comptes', 'lecture']]);
   enable('carnet', [['harnais:carnet_supprimer', 'validation']]);
 
@@ -308,38 +306,18 @@ export async function fill(): Promise<{ conversation: number; news: number; scen
   // Feedback on the news review, like “Your feedback” under its result.
   addFeedback({ agentId: 'news', agentName: 'News', runId: news.id, what: 'To improve', text: 'No “nothing notable” point: four points are enough.' });
 
-  // ---- The scenario of the 1st of the month: Spending, Reports, your answer, Mail. It stays stopped on its question,
-  // for real.
-  const scenario = createScenario({
-    name: 'Monthly review',
-    goal: 'On the 1st of each month, a review of last month’s spending, laid out and sent to Camille once I approve.',
-    enabled: true,
-    schedule: '0 9 1 * *',
-    maxCost: 2,
-    steps: [
-      { id: 'bilan', agent: 'spending', task: 'A review of last month, by category, compared with the budget.' },
-      { id: 'pdf', agent: 'reports', task: 'Lay out the review in a one-page PDF.' },
-      { id: 'accord', kind: 'demander', agent: '', task: 'Shall I send the review to Camille?' },
-      { id: 'envoi', agent: 'courrier', task: 'Send the PDF to camille@example.org, with a two-line note.' },
-    ],
-    links: [
-      { from: 'bilan', to: 'pdf', when: 'termine' },
-      { from: 'pdf', to: 'accord', when: 'termine' },
-      { from: 'accord', to: 'envoi', when: 'choix', choice: 'Send' },
-      { from: 'accord', to: END, when: 'choix', choice: 'Not this month' },
-    ],
-  });
-  const { scenarioRunId } = startScenario(scenario.id, {
-    trigger: 'manuel',
+  // ---- Reports lays out the monthly review, then asks before going further: it really waits for the answer.
+  startRun('reports', {
+    trigger: 'planifie',
+    task: 'Lay out last month’s review in a one-page PDF, then ask me before sending it.',
     claudeCall: fakeClaude([
-      finished(review),
       call('', toolUse('pdf_creer', { nom: 'november-review.pdf', titre: 'November review', markdown: `# November review\n\n${review}` })),
-      finished('The review fits on one page: **november-review.pdf**.'),
+      call('The review fits on one page.', toolUse('demander', { question: 'The November review is ready: €742 for a budget of €700. Shall I send it to Camille?', choix: ['Send', 'Not this month'] })),
     ]),
   });
 
   // The notifications created along the way, marked as read: no badge on the bell.
   await new Promise((r) => setTimeout(r, 800));
   db().prepare('UPDATE notifications SET read_at = ? WHERE read_at IS NULL').run(new Date().toISOString());
-  return { conversation: conversation.id, news: news.id, scenarioRun: scenarioRunId };
+  return { conversation: conversation.id, news: news.id };
 }

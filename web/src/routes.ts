@@ -20,7 +20,6 @@ const PARTS: Record<string, Record<string, string>> = {
   chat: { rapport: 'report' },
   history: { jour: 'today', erreurs: 'errors' },
   notebook: { fichiers: 'files' },
-  scenarios: { nouveau: 'new' },
   settings: { apparence: 'appearance', donnees: 'data', hive: 'ava', securite: 'security' },
   tools: { catalogue: 'catalog', coffre: 'vault', 'google-erreur': 'google-error', 'mcp-erreur': 'mcp-error' },
 };
@@ -39,6 +38,5 @@ export function currentRoute(parts: string[]): string[] {
     const [tab, section, ...others] = rest;
     return [page, second, ...(tab === undefined ? [] : [translated(AGENT_TABS, tab)]), ...(section === undefined ? [] : [translated(AGENT_SETTINGS, section)]), ...others];
   }
-  const part = page === 'scenarios' ? second.replace(/^copie-/, 'copy-').replace(/^modele-/, 'template-') : second;
-  return [page, translated(PARTS[page], part), ...rest];
+  return [page, translated(PARTS[page], second), ...rest];
 }

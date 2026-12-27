@@ -60,101 +60,7 @@ export interface Run {
   ended_at: string | null;
   conversation_id: number | null;
   parent_run_id: number | null;
-  /** The scenario run it is a step of, the step's id, and the item processed (for each). */
-  scenario_run_id: number | null;
-  scenario_step: string | null;
-  scenario_item: number | null;
 }
-
-// ---- Scenarios (src/core/scenarios.ts, src/core/scenario-graph.ts)
-/** The end of the scenario, as the destination of a link. */
-export const END = '#fin';
-export interface ScenarioStep {
-  id: string;
-  /** agent (by default) or demander (a question for you). */
-  kind?: 'agent' | 'demander';
-  agent: string;
-  /** Empty: the agent's usual task. The question, for an “Ask me” step. */
-  task: string;
-  /** For each: once per item of the list given by the previous step. */
-  forEach?: boolean;
-  /** Its actions “with your approval”: the scenario waits for your decisions before going on. */
-  waitApprovals?: boolean;
-  /** Its emails for this step: with your approval or directly (missing: the agent's setting). */
-  mailValidation?: 'avec_accord' | 'direct';
-  position?: { x: number; y: number };
-}
-export interface ScenarioLink {
-  from: string;
-  /** A step, or END. */
-  to: string;
-  when: 'termine' | 'erreur' | 'toujours' | 'choix';
-  choice?: string;
-  /** A loop back (to a step already passed): the maximum number of rounds. */
-  max?: number;
-}
-export interface ScenarioInput {
-  name: string;
-  goal: string;
-  steps: ScenarioStep[];
-  links: ScenarioLink[];
-  /** Cap in dollars for one run (null: no cap). */
-  maxCost: number | null;
-  enabled: boolean;
-  schedule: string | null;
-  /** Only when there is something new: an agent's read-only tool, called at each due time. */
-  watch: ({ agent: string } & NonNullable<Settings['watch']>) | null;
-}
-export type StepStatus = 'attente' | 'en_cours' | 'termine' | 'erreur' | 'annule' | 'ignoree';
-export interface StepState {
-  status: StepStatus;
-  runIds: number[];
-  choice: string | null;
-  list: string[] | null;
-  result: string | null;
-  message: string | null;
-  items: { total: number; done: number; failed: number } | null;
-  questionId: number | null;
-  attachRunId: number | null;
-  back: { from: string; turn: number; max: number; result: string | null } | null;
-}
-/** What resuming a failed, stopped or interrupted run would do. */
-export interface ResumePlan {
-  refusal: string | null;
-  redo: string[];
-  kept: string[];
-  pendingApprovals: number;
-  filesUntil: string | null;
-}
-
-export interface ScenarioRun {
-  id: number;
-  scenario_id: number | null;
-  name: string;
-  goal: string;
-  steps: ScenarioStep[];
-  links: ScenarioLink[];
-  trigger: 'manuel' | 'planifie' | 'nouveaute' | 'webhook';
-  /** What triggered it (what is new, or the body of the external call). Missing in lists. */
-  extra?: string | null;
-  dry_run: number;
-  status: RunStatus;
-  error: string | null;
-  max_cost: number | null;
-  /** null: a run from before links existed (the page works it out from the runs of the steps). Missing in lists. */
-  state?: { steps: Record<string, StepState>; trace: Array<{ at: string; step: string | null; text: string }> } | null;
-  started_at: string;
-  ended_at: string | null;
-}
-export interface Scenario extends ScenarioInput {
-  id: number;
-  created_at: string;
-  updated_at: string;
-  runningRunId: number | null;
-  lastRun: ScenarioRun | null;
-  nextRun: string | null;
-}
-export type StepRun = Run & { waiting: { approvals: number; questions: number } };
 
 export interface AgentSummary {
   id: string;
@@ -237,11 +143,6 @@ export interface Question {
   id: number;
   run_id: number;
   agent_id: string;
-  /** A question from an “Ask me” step: its scenario run, and the name of the scenario. */
-  scenario_run_id: number | null;
-  scenario_name: string | null;
-  /** For an “Ask me” step: the result of the step it judges. */
-  context: string | null;
   question: string;
   choices: string[];
   answer: string | null;
@@ -262,11 +163,11 @@ export interface Approval {
   created_at: string;
   decided_at: string | null;
   /** Where it comes from, on the “Approvals” page, as long as it is pending. */
-  origin?: { runId: number; agentId: string; scenario: { runId: number; name: string } | null } | null;
+  origin?: { runId: number; agentId: string } | null;
 }
 
 export type SearchResult = {
-  kind: 'agent' | 'scenario' | 'report';
+  kind: 'agent' | 'report';
   id: string | number;
   title: string;
   detail: string;
@@ -324,7 +225,6 @@ export interface Laboratory extends Variant {
 export interface News {
   at: string;
   runs: { id: number; agent_id: string; preview: string; status: RunStatus; ended_at: string }[];
-  scenarios: { id: number; name: string; status: RunStatus; ended_at: string }[];
   pending: { id: number; agent_id: string; tool: string; summary: string | null }[];
 }
 
@@ -367,7 +267,6 @@ export const api = {
   startRun: (id: string, task: string, dryRun: boolean, extra: LaunchExtra = {}) =>
     request<{ runId: number }>('POST', `/api/agents/${id}/runs`, { task, dryRun, ...extra }),
   runFiles: (runId: number) => request<RunFile[]>('GET', `/api/runs/${runId}/files`),
-  scenarioRunFiles: (id: number) => request<Array<Omit<RunFile, 'received'> & { step: string | null }>>('GET', `/api/scenario-runs/${id}/files`),
   sharedFiles: () => request<SharedFile[]>('GET', '/api/files'),
   uploadSharedFile: (path: string, data: string) => request<SharedFile[]>('POST', '/api/files', { path, data }),
   deleteSharedFile: (path: string) => request<SharedFile[]>('DELETE', `/api/files?path=${encodeURIComponent(path)}`),
@@ -395,20 +294,6 @@ export const api = {
   disableReports: (id: string) => request<{ ok: boolean }>('DELETE', `/api/agents/${id}/reports`),
   questions: (status?: Question['status']) => request<Question[]>('GET', `/api/questions${status ? `?status=${status}` : ''}`),
   answer: (id: number, response: string) => request<Question>('POST', `/api/questions/${id}/answer`, { answer: response }),
-  scenarios: () => request<Scenario[]>('GET', '/api/scenarios'),
-  scenario: (id: number) => request<Scenario & { runs: ScenarioRun[]; watchState: WatchState | null }>('GET', `/api/scenarios/${id}`),
-  checkScenarioWatch: (id: number) => request<WatchState>('POST', `/api/scenarios/${id}/watch/check`),
-  scenarioHook: (id: number) => request<{ hook: HookInfo | null }>('GET', `/api/scenarios/${id}/hook`),
-  createScenarioHook: (id: number) => request<{ token: string; hook: HookInfo }>('POST', `/api/scenarios/${id}/hook`),
-  deleteScenarioHook: (id: number) => request<{ hook: null }>('DELETE', `/api/scenarios/${id}/hook`),
-  createScenario: (scenario: ScenarioInput) => request<Scenario>('POST', '/api/scenarios', scenario),
-  updateScenario: (id: number, scenario: ScenarioInput) => request<Scenario>('PUT', `/api/scenarios/${id}`, scenario),
-  deleteScenario: (id: number) => request<{ ok: boolean }>('DELETE', `/api/scenarios/${id}`),
-  startScenario: (id: number, dryRun: boolean) => request<{ scenarioRunId: number }>('POST', `/api/scenarios/${id}/runs`, { dryRun }),
-  scenarioRun: (id: number) =>
-    request<{ run: ScenarioRun; cost: number; stepRuns: StepRun[]; questions: Question[]; resume: ResumePlan | null }>('GET', `/api/scenario-runs/${id}`),
-  cancelScenarioRun: (id: number) => request<{ cancelled: boolean }>('POST', `/api/scenario-runs/${id}/cancel`),
-  resumeScenarioRun: (id: number) => request<{ scenarioRunId: number }>('POST', `/api/scenario-runs/${id}/resume`),
 };
 
 // ---- Tools: sources, catalog, MCP, vault, Google
@@ -567,8 +452,6 @@ export interface RunFile {
   origin: 'produit' | 'depose';
   created_at: string;
   purged_at: string | null;
-  /** Received from a previous step (scenario). */
-  received: boolean;
 }
 export interface SharedFile {
   path: string;
@@ -796,7 +679,7 @@ export const backupApi = {
 };
 
 // ---- Notifications
-export type PushTopic = 'validation' | 'chat' | 'erreur' | 'agent' | 'scenario';
+export type PushTopic = 'validation' | 'chat' | 'erreur' | 'agent';
 export interface PushDevice {
   id: string;
   label: string;
@@ -894,7 +777,6 @@ export interface LiveRun {
   agentName: string;
   /** The run in progress that handed this task over to it. */
   parentId: number | null;
-  scenario: { runId: number; name: string } | null;
   conversationId: number | null;
   task: string;
   trigger: string;
@@ -908,7 +790,7 @@ export interface Statistics {
 }
 export interface CalendarData {
   past: Array<{ id: number; agentId: string; agentName: string; status: RunStatus; startedAt: string }>;
-  upcoming: Array<{ kind: 'agent' | 'scenario'; id: string; name: string; at: string[] }>;
+  upcoming: Array<{ id: string; name: string; at: string[] }>;
 }
 export interface Comparison {
   previous: { id: number; startedAt: string };
@@ -917,9 +799,8 @@ export interface Comparison {
   /** null: too long to be compared line by line. */
   lines: Array<{ kind: 'commun' | 'ajout' | 'retrait'; text: string }> | null;
 }
-export type FavoriteKind = 'agent' | 'scenario';
 export interface Favorite {
-  kind: FavoriteKind;
+  kind: 'agent';
   id: string;
 }
 export interface AgentTemplate {
@@ -937,11 +818,6 @@ export interface AgentTemplate {
   installed: boolean;
   similar: { id: string; name: string } | null;
 }
-export interface ScenarioTemplate extends Omit<ScenarioInput, 'enabled' | 'watch'> {
-  id: string;
-  description: string;
-  missing: string[];
-}
 export interface NotificationPrefs {
   quiet: { from: string; to: string } | null;
   group: boolean;
@@ -958,9 +834,9 @@ export const activityApi = {
     request<CalendarData>('GET', `/api/calendar?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`),
   comparison: (runId: number) => request<{ comparison: Comparison | null }>('GET', `/api/runs/${runId}/comparison`),
   favorites: () => request<Favorite[]>('GET', '/api/favorites'),
-  setFavorite: (kind: FavoriteKind, id: string, on: boolean) =>
-    request<Favorite[]>(on ? 'PUT' : 'DELETE', `/api/favorites/${kind}/${encodeURIComponent(id)}`),
-  templates: () => request<{ agents: AgentTemplate[]; scenarios: ScenarioTemplate[] }>('GET', '/api/templates'),
+  setFavorite: (agentId: string, on: boolean) =>
+    request<Favorite[]>(on ? 'PUT' : 'DELETE', `/api/favorites/agent/${encodeURIComponent(agentId)}`),
+  templates: () => request<{ agents: AgentTemplate[] }>('GET', '/api/templates'),
   installAgent: (id: string) => request<{ id: string }>('POST', `/api/templates/agents/${id}`),
   notificationPrefs: () => request<NotificationPrefs & { quietNow: boolean }>('GET', '/api/settings/notifications'),
   saveNotificationPrefs: (prefs: NotificationPrefs) => request<NotificationPrefs & { quietNow: boolean }>('PUT', '/api/settings/notifications', prefs),

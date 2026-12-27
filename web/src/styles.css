@@ -1883,14 +1883,6 @@ pre.plain {
   gap: 10px;
   max-width: 75ch;
 }
-/* Resuming a scenario run: what starts again, what is kept, then the button. */
-.resume ul {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding-left: 1.2em;
-}
-
 .timeline {
   display: grid;
   gap: 14px;
@@ -4162,436 +4154,20 @@ a.chat-bar-button:hover,
   gap: 2px;
 }
 
-/* ---- Scenarios: the list, and the track of the steps (one numbered cell per step, linked in order). */
-.scenario-list {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  overflow: hidden;
-}
-.scenario-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 15rem) minmax(0, 12rem);
-  grid-template-areas:
-    'name launch last'
-    'chain launch last';
-  align-items: center;
-  column-gap: 18px;
-  row-gap: 2px;
-  padding: 11px 16px;
-  color: var(--ink);
-  text-decoration: none;
-}
-.scenario-row + .scenario-row {
-  border-top: 1px solid var(--line);
-}
-.scenario-row:hover {
-  background: var(--raised);
-}
-.scenario-name {
-  grid-area: name;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.scenario-name strong {
-  font-size: 1rem;
-  font-stretch: 112%;
-  font-weight: 640;
-  letter-spacing: -0.015em;
-}
-.scenario-chain {
-  grid-area: chain;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 13px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.scenario-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  font-size: 13.5px;
-}
-.scenario-meta:nth-of-type(3) {
-  grid-area: launch;
-}
-.scenario-meta:nth-of-type(4) {
-  grid-area: last;
-}
-
-.step-track {
-  display: grid;
-  margin: 0 0 26px;
-  padding: 0;
-  list-style: none;
-}
-.scenario-form .step-track {
-  margin-bottom: 0;
-}
-.step {
-  position: relative;
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  column-gap: 14px;
-  padding-bottom: 20px;
-}
-/* The line to the next step: solid between two steps, dotted toward “Add a step”. */
-.step::before {
-  content: '';
-  position: absolute;
-  left: 15px;
-  top: 34px;
-  bottom: 2px;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--line);
-}
-.step:last-child {
-  padding-bottom: 0;
-}
-.step:last-child::before {
-  display: none;
-}
-.step-track.editing .step:nth-last-child(2)::before {
-  background: repeating-linear-gradient(to bottom, var(--line-strong) 0 4px, transparent 4px 8px);
-}
-.step.done::before {
-  background: color-mix(in srgb, var(--ok) 50%, var(--line));
-}
-.step-marker {
-  flex: none;
-  overflow: visible;
-}
-.step-marker path {
-  fill: var(--surface);
-  stroke: var(--line-strong);
-  stroke-width: 1.8;
-  stroke-linejoin: round;
-}
-.step-marker text {
-  fill: var(--faint);
-  font: 650 13px var(--sans);
-  font-variant-numeric: tabular-nums;
-}
-.step.add .step-marker path {
-  stroke-dasharray: 3 3;
-}
-.step-marker.ready path {
-  stroke: var(--honey);
-}
-.step-marker.ready text {
-  fill: var(--ink);
-}
-.step-marker.running path {
-  fill: var(--honey-fill);
-  stroke: var(--honey);
-}
-.step-marker.running text {
-  fill: var(--honey-ink);
-}
-.step-marker.running {
-  animation: glow 1.8s ease-in-out infinite;
-}
-.step-marker.done path {
-  fill: color-mix(in srgb, var(--ok) 14%, var(--surface));
-  stroke: var(--ok);
-}
-.step-marker.done text {
-  fill: var(--ok);
-}
-.step-marker.failed path {
-  fill: color-mix(in srgb, var(--bad) 14%, var(--surface));
-  stroke: var(--bad);
-}
-.step-marker.failed text {
-  fill: var(--bad);
-}
-.step-body {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-  padding-top: 2px;
-}
-.step.skipped .step-body {
-  opacity: 0.6;
-}
-.step-head {
-  gap: 8px 10px;
-}
-.row.step-head > select {
-  flex: 1 1 200px;
-  max-width: 360px;
-}
-.step-tools {
-  display: inline-flex;
-  gap: 2px;
-  margin-left: auto;
-}
 button.icon-only {
   width: 36px;
   padding: 0;
-}
-.step-agent {
-  color: var(--ink);
-  font-stretch: 112%;
-  font-weight: 640;
-  text-decoration: none;
-}
-.step-agent:hover {
-  text-decoration: underline;
-}
-.step-task {
-  margin: 0;
-  white-space: pre-wrap;
-}
-/* What a step returned: readable in place, without pushing the next steps off the screen. */
-.step-result {
-  max-height: 15rem;
-  overflow: auto;
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--raised);
-  font-size: 14px;
-}
-.step-link {
-  justify-self: start;
-  color: var(--muted);
 }
 .attention.compact {
   margin: 0;
   padding: 8px 12px;
   font-size: 13.5px;
 }
-.push-right {
-  margin-left: auto;
-}
 
-@media (max-width: 860px) {
-  .scenario-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 3px 14px;
-  }
-  .scenario-name,
-  .scenario-chain {
-    flex-basis: 100%;
-  }
-  .scenario-meta {
-    font-size: 12.5px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .step-marker.running {
-    animation: none;
-  }
-}
-
-/* ---- Scenarios as a graph: the links of a step (“Then”), the diagram (React Flow) in Ava's colors. */
-/* The step selected in the diagram: a honey line in front of it. */
-.step.selected > .step-body {
-  box-shadow: -10px 0 0 -7px var(--honey);
-}
-.step-links {
-  display: grid;
-  gap: 6px;
-}
-.link-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-}
-.link-row > select {
-  flex: 0 1 auto;
-  width: auto;
-  max-width: 100%;
-}
-.link-row > .link-choice {
-  flex: 1 1 140px;
-  width: auto;
-}
-.link-arrow {
-  color: var(--faint);
-}
-.link-max {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--honey);
-  font-size: 12.5px;
-  font-weight: 560;
-}
-.link-max input {
-  width: 4.2rem;
-}
 button.small-button {
   height: 30px;
   padding: 0 10px;
   font-size: 13px;
-}
-.step-choice {
-  margin: 0;
-  color: var(--claude);
-  font-weight: 600;
-}
-.step-links-runs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-}
-.step-marker.skipped path {
-  stroke-dasharray: 3 3;
-}
-.scenario-trace {
-  display: grid;
-  gap: 4px;
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 13.5px;
-}
-.scenario-trace time {
-  color: var(--faint);
-  font-variant-numeric: tabular-nums;
-}
-
-.flow-panel {
-  padding: 8px;
-}
-.flow-wrap {
-  display: grid;
-  gap: 8px;
-}
-.flow-canvas {
-  height: 320px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--raised);
-  overflow: hidden;
-}
-.flow-panel .flow-canvas {
-  border: 0;
-  background: transparent;
-}
-.flow-canvas .react-flow {
-  --xy-background-color: transparent;
-  --xy-background-pattern-color: var(--line);
-  --xy-edge-stroke: var(--line-strong);
-  --xy-edge-stroke-selected: var(--honey);
-  --xy-edge-label-background-color: var(--surface);
-  --xy-edge-label-color: var(--muted);
-  --xy-connectionline-stroke: var(--honey);
-  --xy-handle-background-color: var(--surface);
-  --xy-handle-border-color: var(--line-strong);
-  --xy-controls-button-background-color: var(--surface);
-  --xy-controls-button-background-color-hover: var(--raised);
-  --xy-controls-button-color: var(--ink);
-  --xy-controls-button-border-color: var(--line);
-  --xy-attribution-background-color: transparent;
-  font-family: var(--sans);
-}
-.flow-canvas .react-flow__attribution a {
-  color: var(--faint);
-}
-.flow-canvas .react-flow__handle {
-  width: 10px;
-  height: 10px;
-}
-.flow-canvas .react-flow__edge-textbg {
-  rx: 4;
-}
-.flow-canvas .react-flow__edge-text {
-  font-size: 11.5px;
-  font-weight: 560;
-}
-.flow-edge.bad .react-flow__edge-path {
-  stroke: var(--bad);
-  stroke-dasharray: 5 4;
-}
-.flow-edge.loop .react-flow__edge-path {
-  stroke: var(--honey);
-  stroke-dasharray: 5 4;
-}
-.flow-edge.choice .react-flow__edge-path {
-  stroke: var(--claude);
-}
-.flow-edge.dim {
-  opacity: 0.45;
-}
-.flow-node {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 200px;
-  padding: 8px 12px 8px 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  color: var(--ink);
-}
-.flow-node.selected {
-  border-color: var(--honey);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--honey) 22%, transparent);
-}
-.flow-node-text {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.flow-node-text strong {
-  overflow: hidden;
-  font-size: 13.5px;
-  font-stretch: 110%;
-  font-weight: 640;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.flow-node-text small {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 11.5px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.flow-node-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.flow-node-badges .badge {
-  font-size: 10.5px;
-}
-.flow-end {
-  padding: 6px 14px;
-  border: 1px dashed var(--line-strong);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-.flow-link-panel {
-  display: grid;
-  gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--honey) 40%, transparent);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--honey) 6%, transparent);
-}
-.flow-hint {
-  margin: 0;
-}
-.flow-canvas .flow-side-handle {
-  opacity: 0;
-}
-.flow-canvas .react-flow__node:hover .flow-side-handle {
-  opacity: 1;
 }
 
 
@@ -4858,7 +4434,6 @@ label.file-button:hover {
   textarea,
   .source-row-head,
   .agent-card,
-  .scenario-row,
   .clickable td,
   .tab,
   .sheet-link {
@@ -5008,9 +4583,6 @@ label.file-button.primary:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 560;
-}
-.step-mail {
-  max-width: 22rem;
 }
 @media (max-width: 600px) {
   .shared-files li {
@@ -5547,7 +5119,6 @@ body:has(.search-dialog[open]) { overflow: hidden; }
 .star:hover:not(:disabled) { background: var(--raised); color: var(--honey); }
 .star[aria-pressed='true'] { color: var(--honey); }
 .star[aria-pressed='true'] path { fill: currentColor; }
-.scenario-name .star { margin: -6px -4px -6px -9px; }
 .agent-tools {
   grid-area: edit;
   display: flex;
@@ -5773,7 +5344,6 @@ body:has(.search-dialog[open]) { overflow: hidden; }
 .live ul { margin: 0; padding: 0; list-style: none; }
 /* A task handed over is linked to the agent that gave it. */
 .live ul ul { margin-left: 16px; padding-left: 18px; border-left: 2px solid var(--line-strong); }
-.live-scenario { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; font-weight: 580; }
 .live-run { display: flex; align-items: center; gap: 11px; padding: 9px 0; color: var(--ink); }
 .today-grid .live-run:hover { text-decoration: none; }
 .live-run > span:nth-child(2) { flex: 1; min-width: 0; display: grid; }
@@ -5830,7 +5400,6 @@ body:has(.search-dialog[open]) { overflow: hidden; }
 .changes .retrait::before { content: '−'; color: var(--bad); }
 .changes .commun { color: var(--muted); }
 .plain-text { margin: 0; font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-.scenario-hook { margin-top: 18px; }
 
 /* ---- Touch: a press can be felt, and the installed app does not bounce like a web page. */
 @media (hover: none) {
@@ -5852,7 +5421,7 @@ body:has(.search-dialog[open]) { overflow: hidden; }
   }
 }
 @media (hover: none) and (prefers-reduced-motion: no-preference) {
-  .agent-card:active, .scenario-row:active, .today-metrics a:active { scale: .985; }
+  .agent-card:active, .today-metrics a:active { scale: .985; }
 }
 @media (display-mode: standalone) {
   html { overscroll-behavior-y: none; }

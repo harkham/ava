@@ -3,11 +3,12 @@ import { pushApi, type PushTopic, type SentNotification } from '../api';
 import { EmptyState, ErrorBox, useData } from '../lib';
 import { locale, t, tn, tr } from '../language';
 
-const TOPIC_LABEL: Record<PushTopic, string> = {
+const TOPIC_LABEL: Record<PushTopic | 'scenario', string> = {
   validation: t('Approvals'),
   chat: t('Answer from Ava'),
   erreur: t('Error'),
   agent: t('Message from an agent'),
+  // Only for notifications already received: scenarios no longer exist.
   scenario: t('End of a scenario'),
 };
 

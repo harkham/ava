@@ -18,7 +18,7 @@ opened.
 | The interface, errors, future notifications | What is already written: logs, reports, notifications, notes |
 | Tool descriptions and the instructions Ava gives the model | The names of tools and of their parameters (`carnet_lire`, `titre`) |
 | The name, description, task and role of the agents included (Ava, Notebook, Mail), if you have not edited them | Your agents, and what you changed in the ones included |
-| The library: what you install from then on arrives in that language | Agents and scenarios already installed |
+| The library: what you install from then on arrives in that language | Agents already installed |
 | Dates, amounts, dictation and voices | The `npm run …` commands, in English |
 
 An agent whose role is written in another language still answers in the chosen language: Ava adds that instruction at the end of

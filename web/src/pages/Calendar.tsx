@@ -88,7 +88,7 @@ export function CalendarPage() {
           <h2>{chosenDate.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
           {data && chosen.length === 0 && (
             <EmptyState compact icon="calendar" title={t('Nothing that day')}>
-              {t('A schedule is set in the settings of an agent or a scenario.')}
+              {t('A schedule is set in the settings of an agent.')}
             </EmptyState>
           )}
           <ul>

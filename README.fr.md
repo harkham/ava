@@ -56,24 +56,15 @@ rôle, ses outils, son horaire et son plafond de dépenses. Rien n'est créé av
 
 Un agent se lance à la demande, selon un horaire, à l'appel d'un webhook, ou **seulement s'il y a du nouveau** : Ava le
 vérifie elle-même sans appeler de modèle, donc sans coût. Chaque agent peut avoir son modèle et un plafond de dépenses
-par mois. La bibliothèque propose des agents et des scénarios prêts à installer, comme un briefing du matin ou un bilan
-de la semaine.
+par mois. La bibliothèque propose des agents prêts à installer, comme un briefing du matin ou un bilan de la semaine.
 
 ### Tu gardes la main
 
-![La page À valider, en anglais : un scénario attend une réponse, et deux suppressions de notes attendent un accord, une par une ou ensemble.](docs/approvals.jpg)
+![La page À valider, en anglais : un agent attend une réponse, et deux suppressions de notes attendent un accord, une par une ou ensemble.](docs/approvals.jpg)
 
 Tu règles le niveau d'accès de chaque outil, agent par agent : lecture, écriture ou **avec ton accord**. Dans ce dernier
 cas, l'action attend avec ses paramètres exacts et ne s'exécute que si tu l'acceptes. Plusieurs demandes d'un même
 travail s'acceptent ensemble, après avoir vu la liste. La simulation lance un agent sans rien écrire.
-
-### Les scénarios
-
-![L'exécution d'un scénario sur son schéma, en anglais : deux étapes sont terminées, la troisième attend ta réponse.](docs/scenario.jpg)
-
-Enchaîne des agents sur un schéma, avec des branches en parallèle, des boucles, une exécution par élément d'une liste et
-des questions pour toi en cours de route. Si une étape échoue, tu reprends à cet endroit : les étapes réussies ne sont ni
-refaites ni repayées.
 
 ### Chaque exécution, visible
 

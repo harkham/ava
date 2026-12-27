@@ -162,6 +162,28 @@ test('unreadable agent.json or unknown harness: that agent is in error, the othe
   assert.ok(getAgent('hive')?.def);
 });
 
+test('Ava’s role no longer suggests scenarios, in an installation that received it before; a rewritten sentence stays', async () => {
+  const role = path.join(config.agentsDir, 'hive', 'instructions.md');
+  const current = fs.readFileSync(role, 'utf8');
+  for (const file of ['instructions.md', 'instructions.fr.md']) {
+    const shipped = fs.readFileSync(path.join(config.seedAgentsDir, 'hive', file), 'utf8');
+    const before = shipped
+      .replace('suggest an agent:', 'suggest an agent or a scenario:')
+      .replace('then `creer_agent`.', 'then `creer_agent` or `creer_scenario`.')
+      .replace('propose un agent :', 'propose un agent ou un scénario :')
+      .replace('puis `creer_agent`.', 'puis `creer_agent` ou `creer_scenario`.');
+    assert.match(before, /creer_scenario/);
+    fs.writeFileSync(role, before + '\nMa consigne.');
+    await loadAgents();
+    assert.equal(fs.readFileSync(role, 'utf8'), shipped + '\nMa consigne.');
+  }
+  fs.writeFileSync(role, 'Propose un scénario avec creer_scenario.');
+  await loadAgents();
+  assert.equal(fs.readFileSync(role, 'utf8'), 'Propose un scénario avec creer_scenario.');
+  fs.writeFileSync(role, current);
+  await loadAgents();
+});
+
 test('Ava takes over the original chat agent only once, without losing customizations', async () => {
   const dir = path.join(config.agentsDir, 'hive');
   const file = path.join(dir, 'agent.json');

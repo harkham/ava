@@ -1,9 +1,8 @@
-// The library: ready-to-use agents and scenarios. Nothing starts on its own: an installed agent keeps its schedule off,
-// a scenario opens in the editor.
+// The library: ready-to-use agents. Nothing starts on its own: an installed agent keeps its schedule off.
 import { useState } from 'react';
 import { activityApi, type AgentTemplate } from '../api';
 import { describeCron } from '../cron-text';
-import { AgentEmblem, ErrorBox, Fold, go, Icon, usd, useData } from '../lib';
+import { AgentEmblem, ErrorBox, Fold, go, usd, useData } from '../lib';
 import { Markdown } from '../markdown';
 import { t, tn, tr } from '../language';
 
@@ -67,14 +66,13 @@ export function TemplatesPage() {
         <div>
           <h1>{t('Library')}</h1>
           <p className="lead">
-            {t('Ready-to-use agents and scenarios. Nothing starts on its own: you review, adjust, then enable.')}
+            {t('Ready-to-use agents. Nothing starts on its own: you review, adjust, then enable.')}
           </p>
         </div>
       </header>
       <ErrorBox message={error} />
       {data && (
         <>
-          <h2 className="section-title">{t('Agents')}</h2>
           <ul className="template-list">
             {data.agents.map((model) => (
               <AgentModel key={model.id} model={model} />
@@ -83,31 +81,6 @@ export function TemplatesPage() {
           <p className="muted small">
             {tr('An installed agent is protected: after reading an email, a page or a document, it asks for your approval before changing anything. Need something else? Describe it to Ava in the <a>chat</a>: she suggests it, and you approve.', { a: (x) => <a href="#/chat">{x}</a> })}
           </p>
-          <h2 className="section-title">{t('Scenarios')}</h2>
-          <ul className="template-list">
-            {data.scenarios.map((model) => (
-              <li className="template" key={model.id}>
-                <span className="agent-emblem honey" aria-hidden>
-                  <Icon name="flow" size={23} />
-                </span>
-                <div>
-                  <h3>{model.name}</h3>
-                  <p>{model.description}</p>
-                  <p className="template-facts">
-                    <span>
-                      {tn(model.steps.length, '{n} step', '{n} steps')}
-                    </span>
-                    {model.schedule && <span>{t('{schedule}, to enable', { schedule: describeCron(model.schedule) })}</span>}
-                    {model.maxCost !== null && <span>{t('{maxCost} per run at most', { maxCost: usd(model.maxCost) })}</span>}
-                  </p>
-                  {model.missing.length > 0 && <p className="muted small">{t('An agent to choose in the editor for: {missing}.', { missing: model.missing.join(', ') })}</p>}
-                </div>
-                <a className="button" href={`#/scenarios/template-${model.id}`}>
-                  {t('Use')}
-                </a>
-              </li>
-            ))}
-          </ul>
         </>
       )}
     </>

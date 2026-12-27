@@ -9,7 +9,6 @@ import { Cron } from 'croner';
 import { listAgents, loadAgents } from './core/registry.ts';
 import { startNotifications } from './core/notifications.ts';
 import { markInterruptedRuns } from './core/runs.ts';
-import { markInterruptedScenarioRuns } from './core/scenarios.ts';
 import { purgeSettledFiles } from './core/run-files.ts';
 import { expireOrphanQuestions } from './core/questions.ts';
 import { refreshSchedules } from './core/scheduler.ts';
@@ -22,9 +21,8 @@ import { t } from './core/language.ts';
 
 db();
 markInterruptedRuns();
-markInterruptedScenarioRuns();
-// The files of the runs interrupted by the restart: deleted, unless an approval request is still waiting for them (or,
-// for a scenario, during the 24 hours when it can be resumed). Then every hour, for those past that time.
+// The files of the runs interrupted by the restart: deleted, unless an approval request is still waiting for them. Then
+// every hour, in case one was missed.
 purgeSettledFiles();
 new Cron('17 * * * *', { protect: true }, () => purgeSettledFiles());
 // The questions left unanswered: the restart interrupted the run that was waiting for them.

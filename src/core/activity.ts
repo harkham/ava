@@ -13,7 +13,6 @@ export interface LiveRun {
   agentName: string;
   /** Started by another run in progress (task handed over). */
   parentId: number | null;
-  scenario: { runId: number; name: string } | null;
   conversationId: number | null;
   task: string;
   trigger: Trigger;
@@ -26,9 +25,9 @@ export interface LiveRun {
 export function liveRuns(): LiveRun[] {
   const rows = db()
     .prepare(
-      `SELECT r.id, r.agent_id, r.parent_run_id, r.scenario_run_id, r.conversation_id, r.task, r.trigger, r.started_at, s.name AS scenario,
+      `SELECT r.id, r.agent_id, r.parent_run_id, r.conversation_id, r.task, r.trigger, r.started_at,
          (SELECT type || '|' || title FROM run_events e WHERE e.run_id = r.id ORDER BY e.id DESC LIMIT 1) AS last
-       FROM runs r LEFT JOIN scenario_runs s ON s.id = r.scenario_run_id WHERE r.status = 'en_cours' ORDER BY r.id`,
+       FROM runs r WHERE r.status = 'en_cours' ORDER BY r.id`,
     )
     .all() as Array<Record<string, unknown>>;
   const ids = new Set(rows.map((r) => r.id));
@@ -37,7 +36,6 @@ export function liveRuns(): LiveRun[] {
     agentId: r.agent_id as string,
     agentName: nameOf(r.agent_id as string),
     parentId: ids.has(r.parent_run_id) ? (r.parent_run_id as number) : null,
-    scenario: r.scenario_run_id ? { runId: r.scenario_run_id as number, name: (r.scenario as string) ?? t('Scenario') } : null,
     conversationId: r.conversation_id as number | null,
     task: (r.task as string).slice(0, 160),
     trigger: r.trigger as Trigger,

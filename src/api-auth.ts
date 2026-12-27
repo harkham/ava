@@ -34,7 +34,6 @@ const COOKIE = 'hive_session';
 export const OPEN_ROUTES = new Set([
   '/healthz',
   '/hooks/:agentId',
-  '/hooks/scenarios/:id',
   '/api/auth/status',
   '/api/auth/login',
   '/api/auth/first-login',

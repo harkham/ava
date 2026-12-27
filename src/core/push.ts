@@ -12,14 +12,13 @@ import { notificationPrefs } from './hive-settings.ts';
 import { getSecret, setSecret } from './vault.ts';
 import { language, t, tn } from './language.ts';
 
-export type PushTopic = 'validation' | 'chat' | 'erreur' | 'agent' | 'scenario';
+export type PushTopic = 'validation' | 'chat' | 'erreur' | 'agent';
 
 export const TOPICS: Array<{ id: PushTopic; label: string }> = [
   { id: 'validation', label: 'Actions to approve' },
   { id: 'chat', label: 'Ava’s answers, when you are not in the conversation' },
   { id: 'erreur', label: 'Errors from scheduled agents' },
   { id: 'agent', label: 'Messages from agents (notifier tool)' },
-  { id: 'scenario', label: 'Finished scenarios, with their result' },
 ];
 
 /** What the phone's service worker receives (web/public/sw.js). */
@@ -86,7 +85,8 @@ export const deviceId = (endpoint: string): string => createHash('sha256').updat
 type Row = Omit<PushDevice, 'topics'> & { topics: string; endpoint: string; p256dh: string; auth: string };
 const toDevice = ({ endpoint: _e, p256dh: _p, auth: _a, topics, ...rest }: Row): PushDevice => ({
   ...rest,
-  topics: parseJson<PushTopic[]>(topics) ?? [],
+  // Without the topics that no longer exist: the settings page sends the list back as is.
+  topics: (parseJson<PushTopic[]>(topics) ?? []).filter((topic) => TOPICS.some((known) => known.id === topic)),
 });
 
 export function listDevices(): PushDevice[] {

@@ -58,22 +58,15 @@ and spending cap. Nothing is created before you approve it.
 
 An agent runs on demand, on a schedule, when a webhook is called, or **only when there is something new**: Ava does that
 check herself, without calling a model, so it costs nothing. Each agent can have its own model and a monthly spending
-cap. The library has ready-made agents and scenarios to install, such as a morning briefing or a weekly review.
+cap. The library has ready-made agents to install, such as a morning briefing or a weekly review.
 
 ### You stay in control
 
-![The Approvals page: a scenario waits for an answer, and two note deletions wait for approval, one by one or together.](docs/approvals.jpg)
+![The Approvals page: an agent waits for an answer, and two note deletions wait for approval, one by one or together.](docs/approvals.jpg)
 
 You set the access level of every tool, agent by agent: read, write, or **with your approval**. In the last case the
 action waits with its exact parameters and only runs if you accept it. Several requests from the same job are accepted
 together, after you have seen the list. Simulation mode runs an agent without writing anything.
-
-### Scenarios
-
-![A scenario run on its diagram: two steps are done, the third waits for your answer.](docs/scenario.jpg)
-
-Chain agents on a diagram, with parallel branches, loops, one run per item of a list, and questions for you along the
-way. If a step fails, you resume from there: the steps that succeeded are not run or paid for again.
 
 ### Every run, visible
 

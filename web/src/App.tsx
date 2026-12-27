@@ -14,8 +14,6 @@ import { HistoryPage } from './pages/History';
 import { NotesPage } from './pages/Notes';
 import { NotificationsPage } from './pages/Notifications';
 import { SharedFilesPage } from './pages/SharedFiles';
-import { ScenarioPage, ScenariosPage } from './pages/Scenarios';
-import { ScenarioRunPage } from './pages/ScenarioRun';
 import { TemplatesPage } from './pages/Templates';
 import { expectedLanguage, followLanguage, t, tn, tr } from './language';
 
@@ -116,7 +114,6 @@ function Shell() {
     { href: '#/today', label: t('Today'), icon: 'sun', active: section === 'today' },
     { href: '#/chat', label: 'Chat', icon: 'chat', active: section === 'chat' },
     { href: '#/', label: t('Agents'), icon: 'agents', active: !section || section === 'agents' || section === 'new-agent' },
-    { href: '#/scenarios', label: t('Scenarios'), icon: 'flow', active: section === 'scenarios' || section === 'scenario-runs' },
     { href: '#/approvals', label: t('Approvals'), icon: 'approve', active: section === 'approvals', count: pending },
     { href: '#/notebook', label: t('Notebook'), icon: 'notes', active: section === 'notebook' },
     { href: '#/tools', label: t('Tools'), icon: 'tools', active: section === 'tools' },
@@ -126,10 +123,10 @@ function Shell() {
     { href: '#/history', label: t('History'), icon: 'history', active: section === 'history' || section === 'runs' || section === 'laboratory' },
     { href: '#/settings', label: t('Settings'), icon: 'settings', active: section === 'settings', alert: overview?.apiKey === 'aucune' },
   ] as const;
-  const groups = [nav.slice(0, 5), nav.slice(5, 8), nav.slice(8)];
+  const groups = [nav.slice(0, 4), nav.slice(4, 7), nav.slice(7)];
   // Phone: four shortcuts at the bottom of the screen, the rest behind “More”.
-  const primary = [nav[0], nav[1], nav[2], nav[4]];
-  const more = [nav[3], ...nav.slice(5)];
+  const primary = nav.slice(0, 4);
+  const more = nav.slice(4);
   const [moreOpen, setMoreOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
@@ -169,11 +166,6 @@ function Shell() {
   else if (section === 'runs' && param) page = <RunPage key={param} id={Number(param)} />;
   else if (section === 'library') page = <TemplatesPage />;
   else if (section === 'calendar') page = <CalendarPage />;
-  // A new scenario: empty, or from a copy or a template (#/scenarios/copy-3, #/scenarios/template-morning).
-  else if (section === 'scenarios' && param && !/^\d+$/.test(param)) page = <ScenarioPage key={param} from={param} />;
-  else if (section === 'scenarios' && param) page = <ScenarioPage key={param} id={Number(param)} />;
-  else if (section === 'scenarios') page = <ScenariosPage />;
-  else if (section === 'scenario-runs' && param) page = <ScenarioRunPage id={Number(param)} />;
   else if (section === 'approvals') page = <ApprovalsPage onChange={reload} focus={Number(param)} />;
   else if (section === 'notebook' && param === 'files') page = <SharedFilesPage />;
   else if (section === 'notebook') page = <NotesPage />;

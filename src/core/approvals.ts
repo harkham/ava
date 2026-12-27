@@ -51,11 +51,10 @@ export function approvalsOfRuns(runIds: number[]): Approval[] {
   return (rows as Row[]).map(fromRow);
 }
 
-/** Where a request comes from: the run you started (or the schedule…), and the scenario it was a step of. */
+/** Where a request comes from: the run you started (or the schedule…). */
 export interface ApprovalOrigin {
   runId: number;
   agentId: string;
-  scenario: { runId: number; name: string } | null;
 }
 
 /**
@@ -67,14 +66,14 @@ export function originsOf(approvals: Approval[]): Map<number, ApprovalOrigin> {
   if (runIds.length === 0) return new Map();
   const rows = db()
     .prepare(
-      `WITH RECURSIVE up(start, id, parent, agent, scenario) AS (
-         SELECT id, id, parent_run_id, agent_id, scenario_run_id FROM runs WHERE id IN (${runIds.map(() => '?').join(', ')})
-         UNION ALL SELECT up.start, r.id, r.parent_run_id, r.agent_id, r.scenario_run_id FROM runs r JOIN up ON r.id = up.parent
+      `WITH RECURSIVE up(start, id, parent, agent) AS (
+         SELECT id, id, parent_run_id, agent_id FROM runs WHERE id IN (${runIds.map(() => '?').join(', ')})
+         UNION ALL SELECT up.start, r.id, r.parent_run_id, r.agent_id FROM runs r JOIN up ON r.id = up.parent
        )
-       SELECT up.start, up.id, up.agent, s.id AS scenario, s.name FROM up LEFT JOIN scenario_runs s ON s.id = up.scenario WHERE up.parent IS NULL`,
+       SELECT start, id, agent FROM up WHERE parent IS NULL`,
     )
-    .all(...runIds) as Array<{ start: number; id: number; agent: string; scenario: number | null; name: string }>;
-  const byRun = new Map(rows.map((r) => [r.start, { runId: r.id, agentId: r.agent, scenario: r.scenario === null ? null : { runId: r.scenario, name: r.name } }]));
+    .all(...runIds) as Array<{ start: number; id: number; agent: string }>;
+  const byRun = new Map(rows.map((r) => [r.start, { runId: r.id, agentId: r.agent }]));
   return new Map(approvals.flatMap((a) => (a.run_id !== null && byRun.has(a.run_id) ? [[a.id, byRun.get(a.run_id)!] as const] : [])));
 }
 

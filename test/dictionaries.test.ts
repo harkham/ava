@@ -109,14 +109,14 @@ const isText = (text: string) =>
   !SQL.test(text) && !IDENTIFIER.test(text) && (FRENCH.test(text) || (/^\p{L}[\p{L}\s,.'()…-]*$/u.test(text) && (text.match(ENGLISH)?.length ?? 0) >= 2));
 /** An SQL query, or a piece of one: not a text, comments included. */
 const SQL = /\b(CREATE TABLE|INSERT|UPDATE|DELETE FROM|SELECT|WHERE|LIKE)\b|= \?/;
-/** An identifier or a value (“aucune”, “fin-du-scenario”): in one piece and without accents. */
+/** An identifier or a value (“aucune”, “mail_envoyer”): in one piece and without accents. */
 const IDENTIFIER = /^[\w-]+$/;
 /** French, or a text on screen, with nothing to translate. */
 const AS_IS: Record<string, (x: Text) => boolean> = {
   'src/api-chat.ts': (x) => x.text === 'no-store, no-transform',
   // What an older version wrote, always in French: to be recognized, not shown.
   'src/core/laboratory.ts': (x) => x.text === "\n\nAujourd'hui : ",
-  'src/core/registry.ts': (x) => /^(Ton assistante principale|Tu es Ava, l'assistante)/.test(x.text),
+  'src/core/registry.ts': (x) => /^(Ton assistante principale|Tu es Ava, l'assistante|suggest an agent|propose un agent)/.test(x.text),
   'src/core/runs.ts': (x) => x.text === 'id < ?',
   'web/src/voice-text.ts': (x) => x.text === ' : ', // where to split a sentence spoken in French
   'src/core/pdf.ts': () => true, // character tables, and the typography of a document in French

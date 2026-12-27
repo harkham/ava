@@ -92,20 +92,22 @@ laboratoire.
 
 ## Démarrer
 
-Il te faut Node 24, git et une clé API [Claude](https://platform.claude.com) ou
-[OpenAI](https://platform.openai.com/api-keys) (un abonnement ChatGPT ne suffit pas).
+Il te faut Docker et une clé API [Claude](https://platform.claude.com) ou
+[OpenAI](https://platform.openai.com/api-keys) (un abonnement ChatGPT ne suffit pas). Dans un dossier vide :
 
 ```bash
-git clone https://github.com/harkham/ava.git
-cd ava
-npm ci
-npm run dev
+curl -O https://raw.githubusercontent.com/harkham/ava/main/docker-compose.yml
+docker compose up -d
+docker compose logs ava
 ```
 
-1. Ouvre http://localhost:5173.
-2. Choisis la langue et un mot de passe. Ava demande le **code de première connexion**, écrit dans le terminal.
+1. Ouvre http://localhost:3000.
+2. Choisis la langue et un mot de passe. Ava demande le **code de première connexion**, écrit dans les journaux.
 3. Colle ta clé API dans Réglages → Modèles et données.
 4. Écris à Ava dans la page Chat.
+
+Sans Docker, avec Node 24 et git : `git clone https://github.com/harkham/ava.git`, puis `npm ci` et `npm run dev` dans le
+dossier.
 
 Les horaires, les webhooks et les notifications du téléphone demandent qu'Ava tourne en continu, sur un serveur en HTTPS.
 Le [guide d'installation](docs/installation.md) l'explique, avec Google Drive, le mail, la voix, les sauvegardes, les

@@ -22,3 +22,24 @@ jobs:
       - run: npm run check
       # This test rebuilds the interface and uses Chrome on throwaway data.
       - run: npm run test:interface
+
+  # The image, started the way the installation guide says.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f deploy/Dockerfile -t ghcr.io/harkham/ava:latest .
+      - run: docker compose --profile https config --quiet
+      - run: docker compose up --detach --wait --wait-timeout 60 --pull never
+      - name: The interface answers, and the logs give the first sign-in code
+        run: |
+          curl -fsS http://localhost:3000/ | grep '<title>'
+          docker compose logs ava | grep 'First sign-in code'
+      - name: The data survives a new container
+        run: |
+          before=$(docker compose exec -T ava sha256sum /data/vault.key)
+          docker compose up --detach --wait --wait-timeout 60 --pull never --force-recreate
+          test "$before" = "$(docker compose exec -T ava sha256sum /data/vault.key)"
+      - if: failure()
+        run: docker compose logs

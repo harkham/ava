@@ -1,0 +1,59 @@
+# Ava with Docker, from the published image. In an empty folder with this file:
+#   docker compose up -d          then http://localhost:3000
+#   docker compose logs ava       the first sign-in code
+# Your values go in a .env file next to it (see docs/installation.md, “With Docker”). On a server with a domain:
+#   HIVE_URL=https://ava.example.org
+#   docker compose --profile https up -d
+name: ava
+
+services:
+  ava:
+    image: ghcr.io/harkham/ava:${AVA_VERSION:-latest}
+    restart: unless-stopped
+    # Ends the processes left behind by the local MCP servers.
+    init: true
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # The only address the interface accepts: the one in your browser's address bar.
+      HIVE_URL: ${HIVE_URL:-http://localhost:3000}
+      # Set by the image: a .env written for “npm run dev” must not change them.
+      HOST: 0.0.0.0
+      PORT: "8080"
+      DATA_DIR: /data
+    ports:
+      # Only this machine: from outside, go through HTTPS (below, or your own proxy).
+      - "${AVA_LISTEN:-127.0.0.1:3000}:8080"
+    volumes:
+      - data:/data
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 2s
+
+  # Optional (--profile https): the certificate and HTTPS for your domain, which must point to this server. Ports 80 and
+  # 443 must be free and open.
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    command: ["caddy", "reverse-proxy", "--from", "${HIVE_URL:-https://localhost}", "--to", "ava:8080"]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - certificates:/data
+    depends_on: [ava]
+
+volumes:
+  # Everything Ava knows: the database, the agents, the shared folder and the vault key.
+  data:
+    name: ava-data
+  certificates:
+    name: ava-certificates

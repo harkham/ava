@@ -41,5 +41,17 @@ jobs:
           before=$(docker compose exec -T ava stat -c %i /data/hive.db)
           docker compose up --detach --wait --wait-timeout 60 --pull never --force-recreate
           test "$before" = "$(docker compose exec -T ava stat -c %i /data/hive.db)"
+      - name: A release can gather its images under one name (the command of release.yml, on a throwaway registry)
+        env:
+          IMAGE: localhost:5000/ava
+          VERSION: 0.0.1
+        run: |
+          docker run --detach --publish 5000:5000 registry:3
+          docker build -f deploy/Dockerfile -t "$IMAGE:$VERSION-amd64" --provenance=false .
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://localhost:5000/v2/
+          docker push "$IMAGE:$VERSION-amd64"
+          docker buildx imagetools create --tag "$IMAGE:$VERSION" --tag "$IMAGE:${VERSION%.*}" --tag "$IMAGE:latest" \
+            "$IMAGE:$VERSION-amd64"
+          docker pull "$IMAGE:latest"
       - if: failure()
         run: docker compose logs

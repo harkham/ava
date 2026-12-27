@@ -1,0 +1,6 @@
+# Ava's generic base. Not applied alone: a configuration (see deploy/example/) builds on it and adds your domain, your
+# namespace and your protections.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - hive.yaml

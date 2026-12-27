@@ -1,0 +1,166 @@
+# Ava in a Kubernetes cluster (designed for k3s: Traefik, local-path storage, cert-manager, local registry): the generic
+# base, with nothing specific to one installation. Your configuration (domain, namespace, protections, extra access)
+# completes it, outside this repository: see deploy/README.md and the example in deploy/example/.
+# deploy/deploy.sh replaces IMAGE_TAG with the version it has just built.
+# Secret to create once (deploy/README.md): hive-env with HIVE_VAULT_KEY (and, if you want, ANTHROPIC_API_KEY).
+apiVersion: v1
+kind: Service
+metadata:
+  name: hive
+spec:
+  selector:
+    app: hive
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+# The database (hive.db), the vault key if it is not in the Secret, the MCP registry cache, the npx cache.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hive-data
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hive
+spec:
+  replicas: 1
+  # A single SQLite database on an RWO volume: the old version stops before the new one starts.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: hive
+  template:
+    metadata:
+      labels:
+        app: hive
+    spec:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: hive
+          image: localhost:5000/hive:IMAGE_TAG
+          ports:
+            - containerPort: 8080
+          env:
+            - { name: HOST, value: "0.0.0.0" }
+            - { name: PORT, value: "8080" }
+            - { name: DATA_DIR, value: /data }
+            - { name: HOME, value: /data/home }
+            - { name: HIVE_URL, value: https://hive.example.org }
+            - { name: FUSEAU, value: Europe/Paris }
+          envFrom:
+            - secretRef:
+                name: hive-env
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 20m
+              memory: 128Mi
+            limits:
+              # The MCP servers started by Ava (npx) are extra Node processes.
+              memory: 1Gi
+          # When stopping, keep answering for a few seconds: Traefik takes a moment to learn that this
+          # container is going away, and without this wait the requests on their way would get a 502 error.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: hive-data
+---
+# Ingress: only Traefik (the one from k3s, in kube-system). Egress: DNS, HTTPS to the internet (Claude API, MCP registry,
+# npm, GitHub, Google), SMTP to the internet (465 and 587: sending emails, Mail pack) and SSH to the internet (22: the
+# Servers pack). Any other access (a cluster service for an MCP server, an SSH server on the local network or on another
+# port…) is added in your configuration.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hive
+spec:
+  podSelector:
+    matchLabels:
+      app: hive
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: 8080
+          protocol: TCP
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]
+      ports:
+        - { port: 443, protocol: TCP }
+        - { port: 465, protocol: TCP }
+        - { port: 587, protocol: TCP }
+        - { port: 22, protocol: TCP }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hive
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [hive.example.org]
+      secretName: hive-tls
+  rules:
+    - host: hive.example.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: hive
+                port:
+                  number: 80

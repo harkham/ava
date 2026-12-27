@@ -1,0 +1,13 @@
+{
+  "name": "Mail",
+  "description": "Writes and sends emails from your accounts: it drafts from your instructions or sends your text as is, and attaches the files it is given (a PDF letter made by a previous step, a file from the shared folder).",
+  "harness": "modele",
+  "task": "Send the requested email.",
+  "tools": [
+    { "key": "pack:mail:mail_envoyer", "access": "validation" },
+    { "key": "pack:mail:mail_comptes", "access": "lecture" },
+    { "key": "pack:fichiers-travail:fichiers_disponibles", "access": "lecture" },
+    { "key": "pack:fichiers-travail:fichier_lire", "access": "lecture" },
+    { "key": "pack:fichiers-travail:pdf_creer", "access": "lecture" }
+  ]
+}

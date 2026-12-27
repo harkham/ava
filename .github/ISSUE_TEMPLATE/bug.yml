@@ -1,0 +1,33 @@
+name: Bug
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public: leave out keys, tokens and personal content, including in screenshots and logs.
+        For a security problem, use [a private report](https://github.com/harkham/ava/security/advisories/new) instead.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens
+      description: What you did, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Ava
+      description: At the bottom of the menu, for example v0.3.1.
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Your setup
+      description: How Ava runs (npm, Kubernetes…), and the browser or phone if the problem is on screen.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Messages from the terminal
+      render: text

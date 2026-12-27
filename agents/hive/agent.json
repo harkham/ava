@@ -1,0 +1,6 @@
+{
+  "name": "Ava",
+  "description": "Your main assistant, on the Chat page: answers your questions with the notebook and the web, and hands tasks to your other agents.",
+  "harness": "chat",
+  "task": "Introduce yourself in a few lines: what you can do and which agents you can hand tasks to."
+}

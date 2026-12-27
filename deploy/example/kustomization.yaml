@@ -1,0 +1,37 @@
+# Example of a configuration for Ava. Copy this folder to your server, outside the repository (it will contain your
+# domain), adapt it, then give its path to deploy/deploy.sh (HIVE_OVERLAY). When deploying, it is copied to deploy/local,
+# next to the base: “../base” then means deploy/base. See deploy/README.md.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# The namespace (to create once: kubectl create namespace hive), and the same one for the Secret hive-env.
+namespace: hive
+resources:
+  - ../base
+patches:
+  # Your domain: the public address and the certificate.
+  - target: { kind: Ingress, name: hive }
+    patch: |-
+      - op: replace
+        path: /spec/tls/0/hosts/0
+        value: hive.my-domain.org
+      - op: replace
+        path: /spec/rules/0/host
+        value: hive.my-domain.org
+      # Ava has her own sign-in. Another one in front of her (here a Traefik middleware of yours) is possible: then let
+      # /hooks/ through (deploy/README.md).
+      # - op: add
+      #   path: /metadata/annotations/traefik.ingress.kubernetes.io~1router.middlewares
+      #   value: hive-auth@kubernetescrd
+  # The same address for Ava (OAuth callbacks from Google and the MCP servers).
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: hive
+      spec:
+        template:
+          spec:
+            containers:
+              - name: hive
+                env:
+                  - { name: HIVE_URL, value: https://hive.my-domain.org }

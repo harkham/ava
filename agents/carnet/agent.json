@@ -1,0 +1,6 @@
+{
+  "name": "Notebook",
+  "description": "Looks after the notebook: answers from what is written in it, adds the information it is given and suggests tidying it up (duplicates, outdated notes).",
+  "harness": "modele",
+  "task": "Read through the notebook and suggest some tidying up: duplicates to merge, outdated or contradictory notes. Delete only what is clearly useless."
+}

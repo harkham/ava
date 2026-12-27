@@ -1,0 +1,51 @@
+// The settings of Ava herself, shared by all your devices (hive_settings table): when to stay quiet, how long to keep
+// the detail of the logs, and the model the agents follow.
+import { z } from 'zod';
+import { db, parseJson } from './db.ts';
+import { isLanguage, type Language } from './language.ts';
+
+const Hour = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected time format: HH:MM');
+export const NotificationPrefs = z.object({
+  /** During these hours (Paris time), only what is urgent is sent; the rest arrives in a single summary at the end. */
+  quiet: z.object({ from: Hour, to: Hour }).nullable(),
+  /** The same message coming back within 6 hours (a failure at every due time) is sent only once. */
+  group: z.boolean(),
+});
+export type NotificationPrefs = z.infer<typeof NotificationPrefs>;
+
+function read<T>(key: string, fallback: T): T {
+  const row = db().prepare('SELECT value FROM hive_settings WHERE key = ?').get(key) as { value: string } | undefined;
+  return parseJson<T>(row?.value) ?? fallback;
+}
+function write(key: string, value: unknown): void {
+  db().prepare('INSERT INTO hive_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').run(key, JSON.stringify(value));
+}
+
+export const notificationPrefs = (): NotificationPrefs => read('notifications', { quiet: null, group: true });
+export const saveNotificationPrefs = (prefs: NotificationPrefs): void => write('notifications', prefs);
+
+/** The detail of the logs is erased after this number of days (null, at first: everything is kept). */
+export const journalDays = (): number | null => read<{ days: number | null }>('journaux', { days: null }).days;
+/** The general model chosen in Settings (null: no choice yet, see providers.ts). */
+export const chosenModel = (): string | null => read<string | null>('modele', null);
+export const saveChosenModel = (model: string): void => write('modele', model);
+
+/**
+ * The chosen language (null: never chosen, and Ava says nothing about it to the agents). To change it: changeLanguage
+ * (registry.ts).
+ */
+export function chosenLanguage(): Language | null {
+  const choice = read<unknown>('langue', null);
+  return isLanguage(choice) ? choice : null;
+}
+/**
+ * The language Ava speaks: the chosen one or, for an installation older than the move to English, French (migration 32 noted
+ * it). Null: a new installation where no one has chosen yet.
+ */
+export function knownLanguage(): Language | null {
+  const before = read<unknown>('langue_d_origine', null);
+  return chosenLanguage() ?? (isLanguage(before) ? before : null);
+}
+export const saveLanguage = (language: Language): void => write('langue', language);
+
+export const saveJournalDays = (days: number | null): void => write('journaux', { days });

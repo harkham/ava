@@ -1,0 +1,801 @@
+# How Ava works
+
+The [README](../README.md) presents Ava, and the [installation guide](installation.md) covers setting her up. This
+document goes through the features one by one, with their rules, their limits and where their code lives.
+
+Tools, a few identifiers and stored values have French names.
+[Development](development.md#names-that-stay-in-french) lists them.
+
+- [Agents and their runs](#agents-and-their-runs)
+- [Tool access levels](#tool-access-levels)
+- [Scenarios](#scenarios)
+- [The chat](#the-chat)
+- [The notebook](#the-notebook)
+- [Tools](#tools)
+- [Settings](#settings)
+- [On your phone](#on-your-phone)
+- [Signing in and the vault](#signing-in-and-the-vault)
+- [Logs and long conversations](#logs-and-long-conversations)
+- [Claude or OpenAI](#claude-or-openai)
+- [Writing a harness](#writing-a-harness)
+- [Debugging a harness](#debugging-a-harness)
+
+## Agents and their runs
+
+```mermaid
+flowchart LR
+    D["<b>Trigger</b><br/>button · schedule · new content<br/>chat · scenario · webhook · terminal"] --> H["<b>Harness</b><br/>harnesses/…/harness.ts<br/>prepares the prompt, sends the request,<br/>runs the tools, starts again"]
+    H -- "request" --> C(("Claude or OpenAI"))
+    C -- "answer, or<br/>tool calls" --> H
+    H --> L["<b>read</b><br/>runs right away"]
+    H --> E["<b>write</b><br/>runs, except in simulation"]
+    H --> V["<b>with your approval</b><br/>put on hold in “Approvals”"]
+```
+
+Everything that happens is written in the log of the run, turn by turn. Its page shows the most recent first, in two
+modes: “Progress” (what the agent says and decides; each series of tool calls fits on one line that counts them and can be
+expanded) and “Full detail” (the requests sent to the model, its answers, each tool).
+
+### A harness is code, an agent is data
+
+```mermaid
+flowchart RL
+    subgraph agentData["data/agents · data"]
+        CA["<b>carnet/</b>, <b>courrier/</b><br/>agent.json · instructions.md"]
+        HI["<b>hive/</b><br/>agent.json · instructions.md"]
+        NA["<b>agents created on the site</b>"]
+    end
+    subgraph depot["repository · versioned code"]
+        M["<b>harnesses/modele/harness.ts</b><br/>the standard loop"]
+        CH["<b>harnesses/chat/harness.ts</b><br/>the chat loop"]
+    end
+    CA --> M
+    NA --> M
+    HI --> CH
+```
+
+- **A harness** (`harnesses/<id>/harness.ts`): the `run(ctx)` loop and the basic tools. It is code, in the repository: you
+  read it, change it (on your machine) and step through it with a debugger. It is shared by all the agents that use it:
+  changing it changes how they all behave.
+- **An agent** (`data/agents/<id>/`): `agent.json` (name, description, harness) and `instructions.md` (its role, read
+  again at each run). You create it from the site (**New agent**) and it works right away, without a restart or a
+  deployment. Its name, description and role can be changed on its page, in production too. Its tools, model and schedule
+  are set in its tabs.
+- **At first start** (no `data/agents`), the agents included with Ava (`agents/` in the repository: Ava, Notebook and
+  Mail) are copied there, with the tools they declare. A new version that brings one adds it once; after that, they are
+  agents like any other (one that you delete does not come back: the list of those already offered is in
+  `data/agents/.agents-livres.json`).
+
+### Page, memory and instructions
+
+The Overview brings together the launch form, the next scheduled run, the monthly cost and the latest runs. The
+`code` address of an agent opens Instructions. The agent's History and the one in the menu use
+`GET /api/history`. Filters apply in the database before pagination by decreasing identifier, in pages of 50. The
+counters of the day open the matching filter.
+
+Saving the role keeps the replaced text in `role_versions`. Restoring a version or using a correction prepares a draft.
+The server compares the initial text with the role on disk before replacing the file. If someone else changed it in the
+meantime, you are asked to reload the page. Deleting the agent deletes its versions.
+
+In the private feedback note, two “To improve” remarks or two reasons for declining that are identical, apart from case,
+spaces and final punctuation, produce a suggestion. Deleting it from the notebook or adding it to the instructions
+removes it from the suggestions. Detecting this never calls the model.
+
+The harnesses included show the model the agent's twelve latest decisions, or those of the conversation and the tasks it
+handed over in the case of the chat. Only the date, number, agent, tool and outcome (executed, declined or failed) are
+given. The raw result and the parameters of the tool are left out. See `src/core/memory.ts`.
+
+### Navigation and search
+
+The Agents page remembers the choice of cards or list on this device (`hive-agents-view`). Its local filter combines how
+the agent starts with its name, identifier, description and model. An agent counts as scheduled if it has a schedule and
+scheduling is turned on. The box at the top gives priority to pending decisions, then to a missing key, the next run or
+access to the chat. The sun or moon changes the theme for all of Ava.
+
+Global search (⌘ K or Ctrl K, the magnifying glass on a phone, More in the mobile chat) uses `POST /api/search` with
+an Ava session. The search terms stay out of the URL. The arrow keys and Enter open a result, and Esc closes the window.
+It searches the names and descriptions of agents, the names and goals of scenarios, then the agent identifier, the task
+and the final text of reports. It returns at most six agents, six scenarios and twelve reports, the most recent first.
+`#42` goes straight to the report of run 42.
+
+Migration 27 creates a local SQLite FTS5 index of existing reports and keeps it up to date with SQL triggers. Each word
+typed can be the start of a word. Only successful runs with a result are indexed, without simulations and chat messages.
+Search does not read log events, attachments or the vault.
+
+### Today, the calendar and spending
+
+![The dashboard with pending decisions, incidents and the next runs.](today.jpg)
+
+**Today** is made of blocks. “Customize” moves them up or down, changes their column or hides them. The layout stays on
+the device (`hive-accueil`, `web/src/widgets.ts`), and a block added by a new version appears by itself. “Live” reads the
+current runs every 3 seconds (`GET /api/activity`): tasks handed over appear under the agent that gave them, the steps of
+a scenario under its name, along with the last action of each one, never its content.
+
+If a backup folder is chosen and there has been no good backup for two days, an alert appears above the blocks. It cannot
+be hidden: it goes away after the next good backup, or if you stop backups.
+
+**Since your last visit** goes by the last time the block was visible on this device. The first visit covers 24 hours.
+The block shows the five latest runs that finished or were interrupted, without simulations, chat, tasks handed over and
+individual steps of scenarios. Pending requests stay visible even if they are older than the visit. The summary uses
+extracts from reports and recorded statuses, without calling the model.
+
+**Favorites** (the star on an agent or a scenario) are in the database, so they are the same on all your devices.
+
+![The month's calendar: each day, the agents that worked, their errors, and what is scheduled.](calendar.jpg)
+
+**The calendar** shows one month: past runs, without the chat and tasks handed over, then what active schedules plan.
+Select a day to see the times and open each run. A schedule “Only when there is something new” is a check: it does not
+necessarily start the agent.
+
+![The Spending page: each agent's month against its cap, one bar per day, then a summary of each agent.](spending.jpg)
+
+**Spending** (`src/core/activity.ts`) shows each agent's month against its cap, then the spending over 7, 30 or 90 days.
+It is counted in the `FUSEAU` time zone, with one bar per day, or per week over 90 days. A table compares the agents: cost
+per run, average duration, and “Without errors”, the share of runs that did not end in error.
+
+### The page of a run
+
+From its page, you can:
+- run a simple task again with the current tools, or simulate it;
+- compare answers on the data from the log, in the [lab](#the-lab);
+- see what changed since the previous report;
+- discuss the result with Ava;
+- leave feedback, which the agent will read every time.
+
+**What changes from one report to the next**: “Since the previous report” compares the final answer with the previous one
+from the same agent for the same task (or the same step of the same scenario), line by line and without Claude. Formatting
+does not count (`src/core/compare.ts`).
+
+### When an agent works
+
+- **On demand**: the Run button on its page, with its usual task or another one, for real or in simulation.
+- **On a schedule, or only when there is something new**: with the option “Only when there is something new” (Settings
+  tab), Ava herself calls one of the agent's read tools each time the schedule comes up (for example a tool that lists the
+  latest transactions, with `{"limit": 1}`), without a model and so at no cost. She keeps a fingerprint of the result and
+  only starts the agent if it changed, giving it the new result. The first result is the reference. A failed check starts
+  nothing and shows in the settings. Something new that arrives while the agent is working is picked up at the next check
+  (`src/core/watch.ts`).
+
+  The option **When new items arrive** also applies to scenarios. Give the path of the list (`data.items`, or empty for a
+  list at the root) and the path of a stable identifier (`id`, `url`). An optional condition tests a field: equal to a
+  value, contains a text, is empty, or passes a numeric threshold. For example, an empty `category` keeps the transactions
+  without a category. The first reading sets the reference. After that, only items whose identifier was not in the
+  previous selection are passed on, even if the order of the list changed. An item that leaves and comes back counts
+  again. The reference keeps the fingerprints of the identifiers, up to 5,000 items. The text passed on is limited to
+  6,000 characters. Changing the filter resets the reference.
+- **From outside** (webhook, the “External call” line of its settings): `POST /hooks/<agent>` with its API key in the
+  `Authorization: Bearer <key>` header (a phone shortcut, a form, another service). The agent receives its usual task, and
+  what was sent (text or JSON, 64 KB at most) as data, never as its task. The response only gives the run number. There is
+  one key per agent, shown only when it is created (Ava keeps just its fingerprint), and a new key replaces the old one. An
+  unknown agent, a missing key and a wrong key all give the same 401 (`src/api-hooks.ts`). If you put authentication in
+  front of Ava, `/hooks/` must get through without it ([deploy/README.md](../deploy/README.md)).
+- **For another agent**: Ava (the chat) hands tasks to several agents at the same time (two for the same agent still run
+  one after the other), and a step of a scenario is a run of its agent.
+
+### Reports for Dots
+
+A one-off message is prepared in the browser, below the final answer of a successful run, except for the chat and
+simulations. You can edit it before copying it. “Open Dots” opens ChatGPT without attaching the text. Your changes stay
+local and affect neither the original report nor future exports.
+
+The agent's page shows the state of the export below the launch form. “Set up” or “Manage” opens the setting directly.
+After an attempt, the block links to the log of the run and, if it succeeded, to the Google Doc. The latest failure also
+appears in Today.
+
+The recurring export is set per agent in Settings → Reports for Dots. It is off by default, and also works without Dots.
+Ava creates the document, even if the agent's Drive tools are off. The model gets no extra rights. The setting turns on
+neither the agent's schedule nor the follow-up in Dots.
+
+1. Choose a dedicated Drive folder that can be written to, within the limit set in Tools. Avoid a folder that the agent
+   itself watches, because each new report could trigger the next one. The people and apps with access to the folder will
+   be able to read the reports.
+2. When it starts, a real run triggered by the schedule or by new content records the authorization in force. Manual
+   launches (including “Check now”), conversations, webhooks, calls from other agents and scenario steps are excluded.
+   Ava does not go back to old runs.
+3. The run must succeed, have a non-empty text and have no approval pending, for itself or its subtasks. Ava checks the
+   account, the folder and the authorization again before sending. Changing the destination or turning the export off
+   before it is sent cancels the one being prepared.
+4. The document contains the agent identifier, the number and date of the run, and the whole final answer. Ava adds
+   neither the task, nor the log, nor the files. The answer itself can contain private data. The folder keeps its usual
+   permissions. Turning the export off or deleting the agent leaves the documents in Drive.
+5. The log and the settings show the result of the export. If there is a problem, Today shows an alert without the private
+   detail of the error. The status of the run does not depend on the export. Ava does not try again, even after a late
+   approval. If the response is uncertain, check Drive before exporting the report by hand.
+
+The follow-up instructions suggested in the interface contain the folder link and the prefix of the titles. The
+permissions of the Google Drive app in ChatGPT are independent of the limit Ava applies to her own tools. A successful
+export confirms that the document was created. Whether your dot can read it is checked in its own conversation.
+
+The code is in `src/core/report-exports.ts`, `src/tools/google-drive.ts` and `web/src/pages/Dots.tsx`. The `GET`, `PUT`
+and `DELETE` routes on `/api/agents/:id/reports` require an Ava session.
+
+### The library, and creating from the chat
+
+![The library: agents ready to install, with their suggested schedule, their cap and what needs to be connected.](library.jpg)
+
+The **Library** (`src/core/templates.ts`) offers:
+- **seven agents**: morning briefing, weekly review, sports coach, finances, paperwork, infrastructure and personal news
+  watch;
+- **five scenarios**: today's job applications, a news watch filed in the notebook, a morning update, a write and review
+  loop, and a new document received.
+
+Installing an agent creates it with its role, the tools available here, its schedule and its cap, but with **scheduling
+turned off** and the protection against outside content turned on. A template that depends on an MCP server (Runalyze,
+Actual Budget) takes the read tools of yours if it is installed; otherwise the page says what is missing. A scenario opens
+in the editor, with the agents Ava recognized already chosen. “Duplicate” does the same with one of your own scenarios:
+the copy is turned off.
+
+**The briefing and the weekly review** read the other agents with the `rapports` pack (`rapports_recents`,
+`rapport_lire`), read-only. Turning on this pack for an agent lets it read all reports, except the chat and simulations.
+The latest briefing appears in Today.
+
+**From the chat**, describe the agent or the scenario you want. Ava looks at what exists (`hive_outils`), then makes a
+proposal (`creer_agent`, `creer_scenario`): the request arrives in “Approvals” with the role, the tools and their level,
+the schedule and the cap. Nothing exists before you approve. Once accepted, the proposed schedule is active, as the
+request says. MCP tools that write are set to “with your approval”.
+
+### Safeguards of a run
+
+- **A spending cap** (the agent's Settings tab, in dollars per month): beyond it, the agent stops working until the 1st
+  of the next month. It is checked before each request to the model (a run in progress stops too, going over by one request
+  at most) and each time the schedule comes up (no run is then created), with one notification per agent per month
+  (`src/core/budget.ts`). The month's amount, at the bottom of the menu, leads to “Spending”: what each agent has cost
+  since the 1st, against its cap.
+- **An agent can ask you a question** (`demander` tool, Notifications pack): you receive it as a notification and in
+  “Approvals”, with the answers it suggests. It waits (4 hours at most), then carries on with your answer, or carefully
+  without it. This only happens when it holds no one up: in the chat or for a task handed over, it asks its question in its
+  answer. A restart ends the wait (`src/core/questions.ts`).
+- **An agent says when it could not do its task** (`tache_non_faite` tool, given to every run except the chat): the run
+  ends in **Error**, with its reason, and keeps its report. It counts as failed, a scheduled launch notifies you, a
+  scenario step takes the error branch, and the agent that handed over the task receives the error with the report.
+  Without this tool, an agent that politely explained its failure ended as “Done”.
+- **Protection against prompt injection** (the “Protection” line of the agent's settings): an email, a web page or a
+  document can contain sentences that pretend to come from you. Once a protected agent has read outside content (web page,
+  document, MCP tool, SSH server, attachment, external call, task handed over, another agent's answer), its `ecriture`
+  tools wait for your approval until the end of the run. Its reads stay direct, and so do notifying you and asking you a
+  question. It does not judge the text that was read: it prevents that text from triggering an action by itself
+  (`src/core/tools.ts`).
+  - **It follows the tasks handed over**: an agent that receives a task from a protected agent that has read outside
+    content is protected for that run, whatever its own setting. A mention (`@spending …`) passes on your own words, so
+    the agent's own setting applies.
+  - **In the chat, it lasts as long as the conversation**, since the history goes out again with each message. A new
+    conversation starts afresh. Ava does not know what older conversations had read, so they count as having read
+    outside content.
+  - **It is on for Ava**, for agents from the library and for those created from the chat. It is off for the others, and
+    stays off for an Ava whose settings were saved before it became the default: that choice is yours.
+  - **Its limit**: each step of a scenario follows the setting of its own agent.
+- **Simulating with the current tools** starts a new task, according to the access levels below.
+
+### The lab
+
+Open **Lab · Simulate** in a run, or **Compare** on an agent's page. You can choose up to three variants of the model and
+the instructions, rate the trials, open a series again and apply instructions after confirming. The permanent model is
+chosen in the agent's settings.
+
+From a run or the chat, `#/laboratory/<number>` opens the initial request from the log. Ava keeps its history, its
+attachments, the context of the trigger or the scenario, the notebook and the original date. She adds the recorded results
+of the tools and the observations from the web. For a file read by a tool, only the recorded summary is available. The
+comparison is about the answer given these observations. It runs neither the harness, nor the tools, nor the pending
+actions. A run whose technical log was deleted can no longer be compared.
+
+Each variant receives its instructions and its model for a single, billed call. The chosen provider can therefore receive
+the documents of the conversation. A series contains one to three trials, run in order so that the monthly cap is
+checked again after each answer. They count in the spending and stay in the History as simulations. The ratings from 1 to 5
+and the roles tested are linked to the trials in `trials`. Applying a role goes through the same confirmation and version
+handling as the editor. See `src/core/laboratory.ts`.
+
+## Tool access levels
+
+| Access | Normal run | In simulation |
+|---|---|---|
+| `lecture` (read) | runs | runs |
+| `ecriture` (write) | runs | does not run: Claude receives “[simulation]” |
+| `validation` (with your approval) | put on hold in “Approvals”, runs if you accept | does not run |
+
+**Turning on a tool authorizes it**: by default it runs (`lecture` or `ecriture`, depending on what it does) without
+asking you anything. “With your approval” (`validation`) is a choice, tool by tool, in the agent's Tools tab.
+
+A pending request is shown with a readable sentence when the tool provides one (“Delete note no. 3 ‘Old address’:
+outdated”), and your decision is added to the log of the run that made it.
+
+You set the level of each tool in the agent's Tools tab, including those declared in its harness: the code gives the
+starting level, which stays visible once you have changed it. A tool that writes, set to `lecture`, also writes in
+simulation. There are two exceptions. `web_search` and `web_fetch` are run by the model's own API: Ava can neither
+simulate them nor hold them back. And a task handed to another agent (`agent_…`) cannot be “with your approval”: if it was
+accepted later, there would be no one left to receive its answer.
+
+## Scenarios
+
+A scenario (Scenarios menu) is a complete program that you compose: a goal (the main instruction), steps, and what follows
+each one (`src/core/scenario-graph.ts`, `src/core/scenarios.ts`).
+
+- **A step** is an agent with its instructions (empty: its usual task), or a **question for you** (“Ask”: you receive it
+  as a notification and answer in “Approvals” or on the page of the run, where you can see the result of the previous step;
+  your answer chooses what comes next, and the next step receives it as an instruction from you).
+- **Next**: a step that succeeds, that fails, or either way, leads to one or more steps, or to the end. Several next steps
+  start **at the same time**. A step that follows several others waits for all of them (a branch that was not taken does
+  not block it). If the same agent is in two branches at the same time, the second waits until it has finished.
+- **Named outcomes** (“Something new”, “Nothing new”): the agent chooses its own with a tool it only receives at that
+  point. If it does not choose, the default next step applies; if there is none, the step fails.
+- **Going back** (a link to an earlier step) makes a loop, with a maximum number of rounds: the step that runs again
+  receives the result of the one that sent it back. When no rounds are left, the agent knows it. If it sends back again
+  anyway, the scenario stops as failed (nothing is done in its place, such as sending a letter it judged to be bad).
+- **For each**: the step runs once per item of the list given by the previous step (list tool, 20 items at most), then
+  the answers are gathered for what follows.
+
+Each step receives the goal, its instructions and the results of the steps that lead to it, presented as data. It is a
+normal run of its agent: it can ask you a question, and its “with your approval” actions arrive in “Approvals”. The
+scenario only waits for them if the step has the option “Wait for my decisions”, 12 hours at most: what follows then
+receives your decisions, and an accepted action that fails makes the step fail.
+
+A scenario starts by hand, in simulation, on a schedule, or as follows:
+
+- **Only when there is something new**: each time the schedule comes up, Ava calls the read tool of an agent you choose,
+  without Claude, and only starts the scenario if the result changed. The rules are the same as for an agent (the first
+  result is the reference, nothing is lost if the scenario was already running, `src/core/scenario-watch.ts`). For a new
+  file, use `drive_chercher`. For a new email, use the read tool of an email MCP server, because Ava's `mail` pack only
+  sends.
+- **From outside**: `POST /hooks/scenarios/<number>` with the scenario's key (“External call”, below the editor). The
+  rules are the same as for an agent. What is new, or the body of the call, is given to the first steps as data, and stays
+  readable on the page of the run (“What triggered it”).
+
+How it runs:
+
+- **End and failure**: a failure with no next step planned stops the scenario, which says why and notifies you if it was
+  started by the schedule. (Stopping a scenario is different: it never follows the “if it fails” link.) A finished
+  scenario sends you its final result (the “Finished scenarios” topic: “Monthly review: finished”, followed by the start
+  of what the last step returned).
+- **Safeguards**: a cap in dollars per run, checked before each model request of each step and of the tasks they hand
+  over (in simulation too), and 30 step runs at most. A scenario never runs twice at the same time, and it is frozen when
+  it starts.
+- **Resume from the failed step**: a run that failed, was stopped or was cut off can be resumed (on its page), within the
+  same run. The steps that succeeded keep their result (neither run nor paid for again), as does a failure handled by its
+  “if it fails” link. The failed step and everything that depends on it start again from scratch. Before you click, the
+  page says what starts again and what is kept. Actions still pending from a step that starts again are declined (the step
+  will redo them, so no email is sent twice). Steps keep the task they had at launch. The cap is read again from the
+  scenario (if you raised it, it applies at once) and counts the whole run, including earlier attempts.
+- **The editor**: a list (which works everywhere) or the diagram (React Flow), where you draw the links, set them with a
+  click and move the steps. The page of a run shows the same diagram, colored by the state of each step, and what
+  happened.
+
+## The chat
+
+The Chat page talks to **Ava**, an agent like the others, with the “chat” harness (`harnesses/chat/harness.ts`): her harness
+can be read and changed, and her role can be edited on her page.
+
+- **She answers herself** when she can, with the notebook and the web.
+- **She hands the rest** to your agents. Each agent is a tool for her (`agent_depenses`…, provided by `agentTools()` in
+  `src/tools/agents.ts`), described by its description (`agent.json`): that is what lets her choose. An agent created on
+  the site appears right away, and an agent does not hand tasks to itself. Ava can call on several agents, then sum up.
+- **Suggestions**: “Get an update”, “See the schedule” and “Track costs” prepare a message that you can edit before
+  sending it.
+- **Everything is recorded**: each message is a run of Ava, and each task handed over is a run of the agent concerned,
+  linked to the first one and visible in the History. While she works, the chat shows what she is doing (“Searching the
+  web…”, “Handing a task to Spending”), then her answer as it is being written: the server reads it as a stream
+  (`src/core/anthropic.ts`, `src/core/openai.ts`), and the browser receives the pieces live through
+  `GET /api/conversations/:id/stream` (SSE). After a disconnection, the state is read again before reconnecting.
+- **Conversations** searches titles, requests and answers, with archives kept separate. The search terms travel in the
+  body of the POST. Pinning, titles and archiving are shared between devices. “Create an agent” and “Create a scenario”
+  prepare a message you can edit in the conversation. When you send it, the harness has the usual history and goes through
+  the creation tools, which need your approval.
+- **Starting with a mention** such as `@carnet Sort my ideas` hands the text directly to the chosen agent. It sees
+  neither the previous messages nor the files of the conversation. The chat keeps the request and the answer. Files
+  attached to a mention are refused before anything is sent to the provider.
+- **The rules hold**: the agent called keeps its tools and access levels (its sensitive actions arrive in “Approvals”),
+  and only sees its own notes from the notebook. Ava only receives its final answer. A simulation is passed on, and chains
+  of tasks are limited to two levels.
+- **Pending actions are decided in the conversation**: those of Ava and of the agents she handed a task to appear below
+  her answer, as in the “Approvals” page (preview of an email, exact parameters, accept, or decline with a reason). Once
+  decided, a line says what happened. Ava learns the outcome with the next message.
+- **The conversation is kept** in the API's format (including thinking and tool results) and sent again with each message,
+  using the prompt cache: what was already sent costs little from one message to the next.
+- **Dictation**: the microphone button dictates your message (in Chrome, on a computer or on Android). The text is added
+  to what you wrote, and nothing leaves until you press Send. Chrome sends the sound to its recognition service (Google).
+  The button does not appear in browsers without dictation (Firefox).
+- **Ava's personality** (Settings → Ava → Personality): two free texts, one for writing and one for speaking. Ready-made
+  styles (Direct, Warm, Deadpan, Butler) fill in the text with one click, and you can edit it. If it is empty, the tone
+  comes from her role. The written personality is added to her role in the system prompt (by voice, Ava follows the
+  instruction attached to the message instead), and the spoken personality is added to that instruction, where it has the
+  last word. Both are kept on the server (in the state of the Ava agent, `personnalite`) and apply to all devices.
+- **Attachments**: drop them on the page or choose them with the paperclip (JPEG, PNG, GIF and WebP images, PDFs, text
+  files such as txt, md, csv and json; 10 files and 20 MB per message at most). They are sent once to the provider's Files
+  API, and the message refers to them by their `file_id` (`ctx.attachments` in the harness): the conversation only keeps
+  that reference, and later messages can still refer to them. Ava keeps a copy in her database (so in the backups too), to
+  send it to the other provider if the conversation continues there. Everything is deleted along with the conversation,
+  here and at the provider. Ava reads them herself: a task handed to another agent only contains the text of the task, not
+  the files.
+- **Discussing a report**: on the page of a finished run (a review you were notified about, for example), “Discuss” opens
+  a conversation with Ava, who has the report in front of her (attached to the message as a document,
+  `ctx.conversation.about` in the harness) and can ask the agent that wrote it for more detail.
+
+Answers are displayed in Markdown by a small in-house engine that never produces raw HTML: an answer can copy content from
+the web, and nothing must be able to run in the interface.
+
+### Voice conversation
+
+<p align="center">
+  <img src="voice.jpg" alt="The voice conversation on a phone: Ava listens to the question and her cells light up in purple, she thinks while handing the question to Spending, then she answers out loud, in blue, with her answer as a subtitle." width="840">
+</p>
+
+The button next to the microphone opens a full-screen layer on top of the chat, with a honeycomb and Ava's cell in the
+center.
+
+- **You speak**: the cells around her light up word by word, in purple. Your sentence is displayed, then sent by itself
+  when you pause.
+- **She thinks**: the cells fill in one after the other.
+- **She speaks**: waves leave the cluster, in blue, and her answer is shown as a subtitle while it is read. Then she
+  listens to you again. Touching the cell interrupts her.
+
+The answer is short, as in speech: one sentence if possible, the answer first (“You have spent 47 euros on groceries since
+Monday.”), without details unless you ask. This comes from the instruction added to your message (`VOICE_NOTE` in
+`src/api-chat.ts`). If she hands the question to an agent, she only asks for what she needs to answer. To answer faster,
+Ava thinks with low effort by voice (writing keeps the effort set for the agent). The chat keeps the whole exchange.
+
+To finish, say “stop” (or “done”, “I'm done”, “that's all”, “thanks, that's all”, “goodbye”, with or without “Ava”):
+said on its own, it is not sent to Ava, who answers “See you later” and closes. A longer sentence (“finish my shopping
+list”) goes to her as usual. The word works while she is listening, not while she is speaking (the microphone is then off).
+Three silences in a row, “End”, Esc or putting the app in the background also stop everything.
+
+**The voice that reads**: Google's **Chirp 3 HD** voices in Ava's language (Aoede by default), if a key is saved in
+Settings → Ava → Voice (see [how to create it](installation.md#voice)). Ava passes each sentence to Google
+(`src/api-voice.ts`) and the browser plays the sound, preparing the next sentence while the current one is read. The text
+that is read goes to Google. Without a key, or if Google does not answer, the device's own voice takes over (the browser's
+speech synthesis). The voice and the speed are chosen in Settings, for each device (`web/src/voice.tsx`); by default, it is
+Google's first voice.
+
+## The notebook
+
+![The notebook: pinned notes, read in full, and the others, read by their title, each with the agents that read it.](notebook.jpg)
+
+Your free-form memory: preferences, rules, practical information. Each note is read either by all agents (including those
+created later) or only by those you tick: your bank is the business of the spending agent, not of the email agent. An
+agent never receives a note that is not meant for it, neither in its prompt nor by searching. This is also a protection:
+an agent that reads outside content (a malicious email) cannot give away what it has never seen. The “Read by…” filter of
+the Notebook page shows exactly what an agent reads.
+
+The `carnet_*` tools let agents search, read and add what they learn, for themselves or for everyone (choosing other
+agents remains your decision). Notes written by an agent are marked as such.
+
+The standard harness puts the notebook in the system prompt, without letting the prompt grow with it:
+
+- **pinned notes** are there in full: your rules apply to every run without the agent having to think of looking for them.
+  A note you write is pinned by default; a note written by an agent is not;
+- **the others** only appear by title (the 100 most recent): the agent reads those that concern its task with
+  `carnet_lire`;
+- beyond 20,000 characters of pinned notes (about 5,000 tokens), the oldest move to the list of titles. The Notebook page
+  shows how much the pinned notes weigh.
+
+This prompt is sent at every turn of the loop. The harness caches it (`cache_control`), so from the second turn on it is
+read from the cache for a fraction of the price. The log of each turn shows how many tokens come from the cache. A harness
+that would rather have the agent search than be given everything only has to remove `ctx.notes.forPrompt()` from its loop.
+
+**Your feedback**: below the result of a finished run, “Your feedback” (“Good” or “To improve”, and what the agent should
+remember: “too long, three lines at most”). The first one creates a feedback note for that agent, pinned and read by it
+alone. The following ones add a dated line to it, with the run number. The agent therefore reads it in full at every run
+(the standard and chat harnesses put the notebook in their prompt).
+
+**Declining in “Approvals”** can also say why (“Decline”, then an optional reason). For any agent, the reason is added to
+the same note, with the tool that was declined (`Rejected (mail_envoyer): not at the weekend`), and appears in the log of
+the run. The line does not repeat the summary of the action, which the agent wrote. Without a reason, nothing changes.
+
+You read this note, rewrite it or shorten it in the notebook like any other. Its number is kept in the state of the agent
+(`retours_note`), so a renamed note still receives later feedback. If you delete it, the next feedback creates a new one.
+An agent that has the notebook tools can also edit it, and it counts towards the 20,000 characters of pinned notes
+(`addFeedback`, `src/core/notes.ts`).
+
+**The shared folder** (Notebook → Files) holds files your agents can read. See [Files](#files).
+
+## Tools
+
+![The Tools tab of an agent: the tools of its harness and those added from the interface, each with its access level.](tools.jpg)
+
+Besides the tools declared in its harness, an agent receives those you turn on for it in the interface (the agent's Tools
+tab), with an access level for each tool. They are grouped by source: each source unfolds, says how many of its tools are
+on, and lets you turn them all on and set their level at once. If a tool that was turned on has disappeared, you can
+replace it or remove its setting there.
+
+**The built-in packs** (`src/tools/packs.ts`) are code from the repository: `carnet`, `web`, `notifications`, `mail`,
+`fichiers-travail`, `serveurs`, `google-drive` and `rapports` (the reports of the other agents).
+
+**MCP servers** (Model Context Protocol) are installed from the Tools page. Ava is the MCP client: their calls go through
+`ctx.runTools`, and so through the log, simulation and approval. An MCP tool that is turned on runs: as `lecture` if the
+server says it is read-only (it then runs in simulation too), as `ecriture` otherwise. The server itself declares these
+annotations. There are two kinds of servers: remote (an address, with a token or an OAuth connection if needed) or a
+program started by Ava (`npx -y package@version`). In the configuration of a server, `{{secret:NAME}}` is replaced with the
+secret from the vault when connecting, and `{{data}}` with Ava's data folder.
+
+**OAuth connection**: for a remote service that asks for your authorization rather than a fixed token (many servers of the
+registry). On the server's card, in the Tools page:
+
+1. enter the ID and the secret of the application given by the service. If it asks for a redirect address, give it
+   `HIVE_URL` + `/api/oauth/mcp/callback`. Without an ID, Ava tries to register by herself, if the service allows it;
+2. “Connect with OAuth” opens the service's consent page, which then returns to Ava.
+
+The MCP SDK handles the protocol (discovery, PKCE, code exchange, renewal). `src/core/mcp-oauth.ts` tells it where to put
+things: the application and the tokens in the vault (`mcp.<id>.oauth.*`, deleted with the server), the verifier in memory,
+for a single use and 10 minutes at most. Tokens renew themselves. A connection that would need your consent (for a
+scheduled agent, for example) fails with a message instead of redirecting.
+
+### Checking connections
+
+At startup and then every hour, Ava renews a Google Drive access token and checks the metadata of the authorized folder.
+The Test button runs this check again. For an MCP server, Refresh reloads the list of tools. The other services show their
+configuration. These checks never start a task again by themselves.
+
+In the chat, ask “Which agents failed?” or “Check Drive now”. The `hive_diagnostic` tool returns the same summary, without
+raw logs, tokens or the contents of documents.
+
+### The catalog
+
+- **A verified selection**: Actual Budget, GitHub (official server), Files (a working folder for your agents) and a demo
+  server to test the installation.
+- **The whole official MCP registry**, about 80,000 servers, to search, filter and sort. Ava keeps a local copy, updated
+  every night, so that everything answers instantly.
+- **Adding by hand**, for any server.
+
+> [!WARNING]
+> The registry is an open directory: anyone can publish there, including fake servers that route your tokens through a
+> third party. To help you sort them out:
+>
+> - **the publisher is shown as verified by the registry**: `notion.com` (proven by the domain) or `github.com/firebase`
+>   (proven by the GitHub account);
+> - **popularity is taken from the source**, since the registry gives none: npm downloads of the week, and GitHub stars of
+>   the repository if you put a GitHub token in the vault under the name `github.token` (a fine-grained token without any
+>   permission is enough). It measures the package or the repository, not necessarily the MCP server;
+> - **a badge marks entries that install exactly the same package** as another publisher.
+
+### Web
+
+The **Web** pack gives an agent `web_search` (searching) and `web_fetch` (reading a page or a PDF). These tools are run by
+the model's own API: Ava only declares them (`defineServerTool`), calls no site and has nothing to open in her
+NetworkPolicy. The result arrives in the model's answer, with citations: the chat adds the sources at the end of the
+answer. Ava (the chat) has the web from the start. For another agent, turn on the pack in its Tools tab.
+
+- **Cost**: 1 cent per search, plus the tokens read (counted in the cost of the run). At most 5 searches and 10 pages per
+  request, and 20,000 tokens per page.
+- **Depending on the model**: Opus, Sonnet and Fable use the versions with dynamic filtering (Claude sorts the results
+  before reading them), and Haiku the basic versions. OpenAI only has one tool for both: turning on either one lets it
+  search **and** read. The limit is then 15 actions per request (5 or 10 with a single tool), with no token limit per page.
+- **Caution**: with Claude, `web_fetch` only reads addresses already present in the conversation. OpenAI chooses the pages
+  it opens itself. A page can contain malicious instructions: for an agent that reads the web, set the tools that change or
+  send something to “with your approval”.
+
+### Email
+
+The Mail pack (`mail_envoyer` tool) sends from your accounts, set up in Tools → Mail (several addresses are possible, with
+“Send a test”). Creating a Google or SMTP account is described in the [installation guide](installation.md#email).
+
+- **The Mail agent**, included with Ava, has its form in the Overview tab: the sending account, the recipients, the
+  subject, instructions (it writes) or your exact text, the files to attach and “Approve before sending”. The agent cannot
+  change what you set in the form: the tool refuses another account, other recipients (no more, no fewer, no Bcc), another
+  subject and, with an exact text, another text. A run of the Mail agent is redone with the form (“New email”). The tool
+  can also be turned on for any other agent.
+- **Attachments**: a file by its name (a file of the run, see below, or a path in the shared folder), or a file the agent
+  writes on the spot (`report.csv`…), 10 MB per email at most.
+- **Your approval**: the tool asks for it by default (you see the recipients, subject, text and attachments in
+  “Approvals”). The agent can be set to send directly, and this can be changed for one launch (the Mail agent's form) or
+  for one step of a scenario (“Its emails, at this step”), but never by the agent. It is never set to “read”: nothing is
+  sent in simulation.
+- **Limits**: at most N emails per 24 hours and per account (20 by default), and the list of the latest ones sent
+  (`src/core/mail.ts`, `src/tools/mail.ts`).
+- **Network**: a Google account goes through HTTPS (443), like Drive. An SMTP account goes through port 465 (SSL/TLS) or
+  587 (STARTTLS). On your machine, there is nothing to do. Behind a firewall, these ports must be allowed out: on
+  Kubernetes, the NetworkPolicy of `deploy/base/hive.yaml` already opens them; elsewhere, open them towards your SMTP
+  server. Some hosting providers block outgoing email: “Send a test” tells you right away.
+
+### Files
+
+An agent writes a file (`fichier_ecrire`) or a PDF (`pdf_creer`, from Markdown: a letter, a report), reads those it
+received (`fichiers_disponibles`, `fichier_lire`: text, PDFs and images, which Claude reads itself) and can put a copy in
+the shared folder when you ask (`fichier_deposer`). These tools are in the “Working files” pack, in Tools
+(`src/tools/work-files.ts`).
+
+- **Temporary and isolated**: a run sees its own files, those dropped when it was started and, in a scenario, those from
+  the current round of the steps linked upstream by links that were taken (Letter → Ask → Mail), and nothing else. They
+  are deleted at the end of the run or the scenario, unless a pending approval may still need them (an email accepted later
+  keeps its attachment). A scenario that failed, was stopped or was cut off keeps them for 24 hours, so that it can be
+  resumed without redoing the step that produced them. An hourly task then deletes them (after that, resuming is refused if
+  a step that is kept had to provide some). What must remain is put elsewhere by the scenario: an email, Drive, the shared
+  folder (`src/core/run-files.ts`). The files of a run are listed on its page and can be downloaded as long as they exist.
+- **The shared folder** (`data/fichiers`, Notebook → Files) is the one of the Files MCP server: any agent that has its
+  tools sees it. You add, download and delete files from the interface. An agent never overwrites a file there, and no path
+  leads out of it (neither `..` nor a symbolic link to the outside; `src/core/shared-files.ts`).
+- **PDFs** are made in JavaScript (pdfkit, standard fonts): there is nothing to install on the server, it comes with
+  `npm ci`. These fonts cover Western European languages; the few missing characters (→, emoji) are replaced
+  (`src/core/pdf.ts`).
+
+### Google Drive
+
+Ava talks directly to the Google API, with your own OAuth client ([how to create it](installation.md#google-drive)): your
+files do not go through any third party. The permissions requested are reading your whole Drive, and creating files (Ava can
+only edit those she created). The tools are `drive_chercher`, `drive_lister`, `drive_lire` (Docs, Sheets, text files, Word
+`.docx` as text, PDFs), `drive_creer_document` and `drive_tableur_ajouter`.
+
+- **Spreadsheets**: `drive_tableur_ajouter` adds to a Google Sheets file found by its title in the folder, created at the
+  first call with its columns (bold and frozen). Values are written as they are (`RAW`): a text from the web that starts
+  with “=” stays text, never a formula. The Google Sheets API must be enabled in the project.
+- **PDFs** (5 MB at most) are sent as they are to the model, which reads the text and the images of the pages. In the chat,
+  a PDF stays in the conversation and is sent again with each message (read from the cache if you answer within 5 minutes).
+  The log only keeps its size, not its content.
+- **Restricting to a folder**: in Tools → Google Drive, paste the link to a folder. The tools then only see that folder and
+  its subfolders: `drive_lister` starts from it, `drive_chercher` only searches inside it, `drive_lire` refuses a file that
+  is not in it (by going up its parent folders), and `drive_creer_document` creates its documents there. Ava enforces the
+  limit, whatever the agent asks: the Google authorization itself still covers the whole Drive. The folder is stored in the
+  vault (`google.folder_id`). “Remove the limit” gives back the whole Drive.
+- **The same client is used for Google email accounts** (Tools → Mail, “Add a Google account”): each address has its own
+  authorization, limited to sending (`gmail.send`: Ava can neither read nor delete your email) and separate from Drive's
+  (disconnecting one does not disconnect the other). If an address is used for both Drive and sending, Ava never revokes it
+  when you remove one of the two, because Google might remove both at once. In that case, remove the access from your
+  Google account.
+
+### SSH servers
+
+The **Servers** pack (`serveurs_liste`, `serveur_commande`) can be turned on for any agent. Servers are declared in
+**Tools → Servers**, by opening the line of the pack (`src/core/servers.ts`, `src/tools/servers.ts`,
+`src/api-servers.ts`).
+
+- **Keys**: Ava creates one key pair per server (the private key goes in the vault). The public key is added, preceded by
+  `restrict`, to the `~/.ssh/authorized_keys` of a **dedicated user** on the server, never your own account. The server's
+  host key is remembered at the first connection, then required.
+- **Mode**: **with your approval** (each command reaches you as a question, with its reason, and the agent waits for your
+  answer; this is not possible in the chat or for a task handed over, where the command is refused) or **automatic**.
+- **Access**: **limited** (the dedicated user has no special rights) or **full** (passwordless sudo, through a file
+  `/etc/sudoers.d/<user>` whose command is given on the server's card: the agent administers the whole server). The agent
+  sees it in `serveurs_liste`. “Test the connection” checks that `sudo -n` works (full access), or reports that it works
+  although the access is said to be limited.
+
+> [!WARNING]
+> With full access in automatic mode, only give the Servers pack to agents that read neither the web nor your email: a
+> malicious text could steer them.
+
+## Settings
+
+The Settings page has five groups, each with its own address (`#/settings/appearance`, `ava`, `notifications`, `data`,
+`security`): a notification about a failed backup opens the right one directly. The theme, the palette and the voice apply
+to the device where you choose them, and the rest to all of Ava. The “System” theme follows the device, even if it changes
+while Ava is open. A failed or late backup unfolds by itself, with the remedy when Google cut off access.
+
+**The language** (Ava group): English or French, for all of Ava. The change is immediate: the interface, errors,
+notifications, what the models read, and the agents included that you have not edited. What is already written stays in its
+language. The rules, and how to add a language, are in [languages.md](languages.md).
+
+The Settings tab of an agent has the same layout, in five groups (`#/agents/<agent>/settings/work`, `model`,
+`security`, `reports`, `profile`). The model, the thinking effort and the protection are changed directly on their line,
+without a Save button. The rest unfolds.
+
+## On your phone
+
+Ava is an installable app (PWA). In **Settings → Notifications**, the “On this device” switch subscribes the device to
+notifications, topic by topic:
+
+- **Actions to approve**: a single notification, updated (“3 actions are waiting for your decision”). Touching it opens
+  “Approvals”.
+- **Ava's answers**, only when you are not in the conversation (the Chat page reports that it is on screen; an answer that
+  arrives in front of you is not notified).
+- **Errors from scheduled agents** (schedule or new content), since no one was there to see them.
+- **Messages from agents**: the `notifier` tool (Notifications pack, to turn on for an agent) lets it notify you itself.
+- **Finished scenarios**: a finished scenario, with the start of its final result. Touching it opens its run. A device
+  subscribed before this topic existed must tick it in Settings.
+
+The **Notifications** page keeps the last 200 sent, even when no device is subscribed to the topic or the phone does not
+display them. The menu counts those you have not seen yet. On a phone, look at the bell in the thin bar at the top (in the
+Chat, in the conversation bar). Each one says what Ava knows about its delivery: sent (the push service accepted it; Ava
+cannot see whether the phone displayed it), failed, or no device subscribed. The test notification of a device is not
+listed there.
+
+**Quiet hours** (Settings, off at first): between the two times you choose, only decisions to make and messages an agent
+marks as urgent (`notifier`, `urgent` parameter) are sent. The rest is kept, then sent as a single notification at the end.
+**Group repeats** (on at first): the same error or the same agent message that comes back within 6 hours is not sent again,
+and the Notifications page counts how many times it came back. That page can be filtered by topic.
+
+**On the home screen**, the icon shows the number of pending decisions, if the phone allows it.
+
+**How it works**: Web Push, the browser standard. The phone subscribes to the push service of its browser (Google for
+Chrome). Ava sends each notification there, encrypted end to end with the keys of the subscription and signed with her
+VAPID key pair (created at first use, stored in the vault). Google passes it on without being able to read it. Only the
+server's outgoing HTTPS is needed. The service worker (`web/public/sw.js`) displays the notification and opens the right
+page. The triggers are in `src/core/notifications.ts`: they listen to the log of runs rather than being scattered through
+the code.
+
+## Signing in and the vault
+
+- **Everything is protected by default**: every route requires a session, except the sign-in page, the files of the
+  interface and its manifest, `/healthz`, the public page `/privacy` and `POST /hooks/<agent>` or
+  `/hooks/scenarios/<number>` (which have their API key). A route added later is protected automatically, and a test checks
+  this route by route (`src/api-auth.ts`, `test/login.test.ts`).
+- **The password**: at least 12 characters. Ava only keeps its scrypt hash. A session lasts 30 days and is extended at each
+  visit.
+- **The cookie** is `HttpOnly`, `SameSite=Lax`, and `Secure` when `HIVE_URL` uses https. Requests that change something must
+  come from `HIVE_URL` (they are refused from another site's page).
+- **Attempts are limited by address**: after 5 errors in 15 minutes, there is a 5 s wait, which then doubles with each
+  error (15 minutes at most). No one is ever locked out because of someone else. Ava uses the address added by the reverse
+  proxy in front of her (Traefik).
+- **The vault**: secrets (Claude and OpenAI API keys, MCP server tokens, Google credentials, SSH keys, SMTP passwords) are
+  encrypted with AES-256-GCM in the database. The API and the interface only return their names, and Claude never sees them.
+  The encryption key comes from `HIVE_VAULT_KEY`, or from `data/vault.key`, created with the first secret.
+
+## Logs and long conversations
+
+- **How long logs are kept** (Settings → Models and data → Log detail): at first, everything is kept. If you set a period,
+  Ava deletes the technical detail of older runs (requests, answers, tool calls and results) every night at 4:30, for good.
+  The run, its report, its cost and the steps of its history remain. A run with an action still waiting for your approval
+  keeps everything (`src/core/retention.ts`). The database file does not shrink: the space is reused.
+- **Long conversations**: each message sends the history to the model again. Beyond 120,000 characters, old tool results are
+  shortened in what is sent, except those of the last three exchanges. Your messages and the answers stay whole, and the
+  chat always displays everything (`src/core/history.ts`).
+
+## Claude or OpenAI
+
+In Settings → Models and data, there is one key per provider, and the **general model**, which all agents follow. An agent
+can have its own (its Settings → Model). Ava refuses a model whose provider has no key. As long as nothing is chosen, it is
+Opus, or GPT-6.2 Sol if the only key is OpenAI's (`src/core/providers.ts`).
+
+- **A single format**: the harnesses, the history and the log use the format of the Claude API. For OpenAI (Responses API),
+  `src/core/openai-translation.ts` translates the request and the response. The log shows the request before its translation.
+- **Switching in the middle of a conversation**: the text, the tool calls and the attachments follow. Thinking and web
+  search results can only be read by the provider that produced them, so they are left out. A file attached before Ava kept
+  copies has to be attached again for OpenAI.
+- **Nothing is kept at OpenAI** between two requests (`store: false`), except attached images and PDFs, deleted with the
+  conversation. A text file goes directly into the message.
+- **Costs** are estimated at each provider's public prices (`src/core/cost.ts`), including the higher price of long
+  requests: beyond 272,000 tokens read for OpenAI, and beyond 100,000 for Haiku (five times the price). An unknown model
+  is counted at the price of OpenAI's most expensive one, or of Opus for Claude.
+- **A new model**: one line in `src/core/cost.ts`, and it appears in the lists.
+- **What only exists with Claude**: the fallback model when a request is refused.
+
+## Writing a harness
+
+The heart of a harness, simplified (the complete standard one also handles thinking, refusals and pauses):
+
+```ts
+export default defineHarness({
+  name: 'Standard',
+  description: 'The standard loop…',
+  tools: [...notebookTools],
+  defaults: { effort: 'medium', task: 'Do your usual work.' },
+
+  async run(ctx) {
+    const system = `${ctx.instructions()}\n\n${ctx.notes.forPrompt()}`;
+    const messages: BetaMessageParam[] = [{ role: 'user', content: ctx.task }];
+
+    for (let turn = 1; turn <= 15; turn++) {
+      const response = await ctx.claude({ model: ctx.settings.model, max_tokens: 16000, system, messages, tools: ctx.toolDefinitions() });
+      messages.push({ role: 'assistant', content: response.content });
+      if (response.stop_reason !== 'tool_use') return textOf(response);
+      messages.push({ role: 'user', content: await ctx.runTools(response.content) });
+    }
+    throw new Error('Too many turns.');
+  },
+});
+```
+
+What the platform provides to the harness:
+
+| `ctx.…` | Role |
+|---|---|
+| `claude(params)` | calls the model, in the format of the Claude API (translated for OpenAI), with the request and the response recorded in the log |
+| `toolDefinitions()` | the agent's tools, in the API's format |
+| `conversation` | in the chat: the history of the conversation, and `save()` to keep it (otherwise `null`) |
+| `runTools(content)` | runs the model's tool calls, according to their access level |
+| `notes` | the notebook: the notes the agent reads (for all agents, or meant for it) |
+| `state` | small values kept from one run to the next (such as the last email processed) |
+| `task`, `settings` | the task requested, and the model and effort chosen in the interface |
+| `log()`, `signal` | a note in the log, and cancellation with the “Stop” button |
+
+> [!TIP]
+> For a custom loop, `npm run new-harness -- spending "Spending"` copies the standard one into `harnesses/spending/`,
+> which you adapt freely. Then choose it when you create the agent on the site. A new harness is code: it reaches
+> production through a deployment.
+
+## Debugging a harness
+
+- **In the interface**: the log of a run is divided into turns. Each one shows the exact request (system prompt, history,
+  tools), the response with the summary of the thinking, the tools called and their results. The lab replays the request
+  with the recorded observations.
+- **In the terminal**: `npm run agent -- carnet "What do you know about me?"` displays the log live (`--detail` to see
+  everything, `--simulation` to write nothing).
+- **Step by step**: `npm run agent:debug -- carnet "…"` waits for a debugger on port 9229 (WebStorm: Run → Attach to
+  Node.js/Chrome). Node 24 runs TypeScript directly: breakpoints go in the `.ts` files.
+- **Editing from the interface**: Instructions tab → Advanced → Edit. The role (`instructions.md`) can be edited
+  everywhere, because it is data. The harness code can only be edited on your machine (`npm run dev`): in production, it
+  comes from the repository.

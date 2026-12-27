@@ -1,0 +1,242 @@
+# Installing Ava
+
+- [Run Ava on your machine](#run-ava-on-your-machine)
+- [Signing in](#signing-in)
+- [First settings](#first-settings)
+- [Connect your services](#connect-your-services)
+- [On a server](#on-a-server)
+- [Backups](#backups)
+- [Updating](#updating)
+- [Configuration](#configuration)
+- [Coming from Hive](#coming-from-hive)
+
+## Run Ava on your machine
+
+You need:
+- Node 24 and git;
+- a Claude API key (created in the [Claude console](https://platform.claude.com)) or an OpenAI one (on
+  [platform.openai.com](https://platform.openai.com/api-keys); a ChatGPT subscription is not enough).
+
+```bash
+git clone https://github.com/harkham/ava.git
+cd ava
+npm ci
+npm run dev
+```
+
+The interface opens on http://localhost:5173 and the API runs on port 3000. Data goes into `data/`.
+
+## Signing in
+
+The first time, Ava asks you to choose her language, English or French, and a password of at least 12 characters. To do
+so she needs the **first sign-in code**, printed in the terminal:
+
+```
+[sign-in] No password yet. First sign-in code: ABCD-EFGH-JKLM (it changes at every restart).
+```
+
+It says that there is no password yet, gives the code, and warns that it changes at every restart. Only someone with
+access to the server can therefore choose the password.
+
+- A session lasts 30 days.
+- Settings → Security lets you change the password or sign out your other devices.
+- **Forgotten password**: run `npm run forgot-password` where the data is. On Kubernetes, that is
+  `kubectl -n <namespace> exec deploy/hive -- node src/forgot-password.ts`. A new code then appears in the logs.
+
+## First settings
+
+1. **The API key**: paste it in Settings → Models and data, on its provider's line. Ava checks it with a free call, then
+   encrypts it in the vault. You can also put it in `.env` (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, see
+   `.env.example`), but the one in Settings takes precedence. With both keys, you choose the general model in the same
+   place.
+2. **Talk to Ava** in the Chat page.
+3. **Create an agent** from Agents → New agent, with:
+   - a name;
+   - a description, which tells Ava when to hand it a task;
+   - a harness (the standard one, to begin with);
+   - a role.
+
+   Then, on its page, set its tools (Tools tab), its schedule and its model (Settings tab).
+4. **Write in the notebook** what your agents should know: your preferences, your rules, practical information.
+
+## Connect your services
+
+All of this is optional. Add each service when you need it.
+
+### Google Drive
+
+Ava talks directly to the Google API with your own OAuth client: your files do not go through any third party.
+
+1. In the Google Cloud console, enable the Google Drive API for a project. Also enable the Google Sheets API for
+   spreadsheets, and the Gmail API to send email from a Google account.
+2. Configure the OAuth consent screen (type “External”) and add your address as a test user.
+3. Create an OAuth client ID of type “Web application”, with the redirect URI shown in Ava (`HIVE_URL` +
+   `/api/oauth/google/callback`).
+4. Paste the ID and the secret in Tools → Google Drive, then click “Connect Google Drive”.
+5. Move the app to production: in testing, Google cuts access every 7 days. Google first asks you to fill in the
+   Branding tab:
+   - home page: `HIVE_URL/`;
+   - privacy policy: `HIVE_URL/privacy`, a public page of Ava that says what she does with Google data;
+   - authorized domain: the one in `HIVE_URL`.
+
+   Then go to Audience → “Publish app”. For personal use, the “Google hasn't verified this app” screen is expected:
+   click “Advanced”, then continue.
+
+To restrict agents to one folder, paste the link to that folder in Tools → Google Drive.
+
+### Email
+
+Sending accounts are set up in Tools → Mail.
+- **A Google account** takes one click, with the OAuth client created above and the Gmail API enabled. There is no
+  password, and the authorization only covers sending: Ava can neither read nor delete your email.
+- **An SMTP account** needs its server (port 465 or 587), its username and its password, which is stored in the vault.
+  Gmail over SMTP requires an app password.
+
+“Send a test” checks right away that the account works. By default, each email waits for your approval in “Approvals”.
+
+### Voice
+
+Ava reads her answers with Google's **Chirp 3 HD** voices, in her language:
+1. in the Google Cloud console, enable the Cloud Text-to-Speech API. Billing must be enabled, but the first million
+   characters each month are free;
+2. create an API key restricted to that API;
+3. paste it in Settings → Ava → Voice.
+
+Without a key, one of the device's own voices reads the answers.
+
+### Notifications on your phone
+
+Notifications require Ava to be served over HTTPS, so installed [on a server](#on-a-server). On Android, open Ava in
+Chrome and choose “Install” (or menu ⋮, “Add to Home screen”). Then, in Settings → Notifications, turn on “On this
+device” and tick the topics you want.
+
+### Your SSH servers
+
+In Tools → Servers, add a server: Ava creates its key, which you install for a dedicated user on that server (never your
+personal account). You choose its access (limited, or full with passwordless sudo) and whether each command waits for
+your approval. Agents that have the Servers pack can then run commands there.
+
+## On a server
+
+Schedules, notifications and webhooks need Ava to run all the time, on a server.
+
+### With Kubernetes (k3s)
+
+This is the installation with tooling. The details are in [deploy/README.md](../deploy/README.md).
+
+1. **Prepare the server** once: k3s, Docker, a local registry, cert-manager, your domain, and ports 80 and 443.
+2. **Once only**, create:
+   - the namespace;
+   - your configuration, starting from `deploy/example/` (domain, optional authentication);
+   - the Secret that holds the vault key.
+3. **Run `deploy/deploy.sh`** from your machine. It builds the image on the server, then deploys Ava. Give it your server
+   and your configuration in `deploy/config.env`, copied from `deploy/config.env.example`.
+4. **Choose the password** with the code printed in the pod's logs.
+5. **Redo the settings**: the server's vault is not the one on your machine.
+
+For each new version, run `deploy/deploy.sh` again.
+
+### Without Kubernetes
+
+```bash
+git clone https://github.com/harkham/ava.git && cd ava
+npm ci
+npm run build
+HIVE_URL=https://ava.example.org npm start
+```
+
+`npm start` serves the API and the built interface on `127.0.0.1:3000` (see `PORT` and `HOST`). Ava does not provide two
+things, which are up to you:
+- **an HTTPS reverse proxy** for your domain, in front of Ava: the Google connection, phone notifications and the secure
+  cookie need it;
+- **a service** that keeps the process running.
+
+> [!IMPORTANT]
+> Keep a copy of the vault key (`HIVE_VAULT_KEY`, or the file `data/vault.key`) somewhere other than the server: without
+> it, secrets and backups are lost. On Kubernetes, it is in the `hive-env` Secret
+> (`kubectl -n <namespace> get secret hive-env -o jsonpath='{.data.HIVE_VAULT_KEY}' | base64 -d`).
+
+## Backups
+
+In Settings → Models and data → Backup, paste the link to a folder in your Google Drive (Ava must be connected to
+Drive). Every night at 3:00, and when you click “Back up now”, Ava sends a file there named
+`hive-sauvegarde-YYYY-MM-DD_HHhMM.enc` (`src/core/backup.ts`).
+
+- **What is kept**:
+  - a consistent copy of the database, taken without stopping Ava: settings, notebook, conversations, history and vault;
+  - the agents (`data/agents/`);
+  - the shared folder (`data/fichiers/`).
+
+  Caches are left out.
+- **Encryption**: AES-256-GCM, with a key derived from the vault key, so Google cannot read the backup.
+- **Rotation**: Ava keeps the last 7 backups, then the most recent one of each week for 4 weeks.
+- **If it fails**: after a network failure or a Google outage, Ava tries again up to five times, until about 6:50. You get
+  a notification if the last attempt fails, or at once if Google refuses access. If there is no good backup for two days,
+  Today shows an alert that cannot be hidden.
+- **Test restore**: on the 1st of the month at 5:00, or with “Test the restore”, Ava downloads the latest backup,
+  restores it into a temporary folder, checks the database, the agents and every secret in the vault, then deletes it
+  all. Your Ava is not changed. You get a notification if the test fails.
+
+### Restoring
+
+1. Download the backup from Drive, then run
+   `HIVE_VAULT_KEY=… npm run restore -- hive-sauvegarde-….enc ./data-restored`. Replace the dots with the key, or write
+   `HIVE_VAULT_KEY=$(cat data/vault.key)`. The command checks the database and the vault, and leaves you a folder with
+   `hive.db`, `agents/` and `fichiers/`. To look at it first, start Ava on it: `DATA_DIR=./data-restored`, with the same
+   key. Its scheduled agents would run, so keep that trial short.
+2. Stop Ava and replace, in her data folder:
+   - `hive.db`, also deleting `hive.db-wal` and `hive.db-shm`;
+   - `agents/`;
+   - `fichiers/`.
+
+   Then start her again with the same vault key. On Kubernetes:
+   - run `kubectl -n <namespace> scale deploy/hive --replicas=0`;
+   - replace the files in the `hive-data` volume, for example with a temporary pod that mounts it and `kubectl cp`;
+   - start again with `--replicas=1`. The `hive-env` Secret must keep the same `HIVE_VAULT_KEY`.
+
+## Updating
+
+- **On your machine**: `git pull && npm ci`, then run `npm run dev` again.
+- **On Kubernetes**: run `deploy/deploy.sh` again.
+- **Without Kubernetes**: `git pull && npm ci && npm run build`, then restart `npm start`.
+
+The database updates itself at startup. The sidebar and the settings show the released version and the commit it was built
+from.
+
+## Configuration
+
+Settings are entered in the interface. A few environment variables complete them, in `.env` (see `.env.example`) or in
+the environment of the process:
+
+| Variable | Role | Default |
+|---|---|---|
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | Claude and OpenAI API keys, if they are not entered in Settings | (none) |
+| `HIVE_VAULT_KEY` | vault key, 32 bytes in base64 (`openssl rand -base64 32`) | `data/vault.key` |
+| `HIVE_URL` | public address of the interface: OAuth redirects, `Secure` cookie over https, the only origin accepted for changes | `http://localhost:5173` |
+| `PORT`, `HOST` | where the API listens | `3000`, `127.0.0.1` |
+| `DATA_DIR` | data folder | `./data` |
+| `FUSEAU` | time zone of the schedules | `Europe/Paris` |
+| `HIVE_PUSH_CONTACT` | contact (`mailto:` or `https:`) given to the service that delivers phone notifications | a neutral address that says nothing about you |
+| `HIVE_EDITION_CODE` | `1`: harness code can be edited from the interface (Instructions → Advanced). `npm run dev` sets it; in production, the code comes from the repository | (off) |
+
+What `data/` contains:
+- `hive.db`, `agents/` and `fichiers/`: your data, your agents and the shared folder, included in backups;
+- `vault.key`: keep a copy elsewhere if the key is not in `HIVE_VAULT_KEY` (backups do not include it);
+- `registre-mcp.db`: the cache of the MCP registry, rebuilt every night.
+
+## Coming from Hive
+
+Ava used to be called Hive and takes over your installation. Keep the data folder and the vault key. The `hive.db`
+database, the `HIVE_*` variables, the sessions, the chat's `hive` identifier and the Kubernetes resources keep their
+names for compatibility. The first start updates the chat agent's original name and opening sentence. Its other
+instructions and your conversations stay as they are.
+
+To update your clone, run `git remote set-url origin https://github.com/harkham/ava.git`, or use the SSH address
+`git@github.com:harkham/ava.git`.
+
+The history of the repository started over at version 0.3.2, so `git pull` fails on an older clone. Run this once, then
+update as usual. It drops the changes you made to the code. `data/` and your `.env` stay as they are:
+
+```bash
+git fetch origin && git checkout main && git reset --hard origin/main
+```

@@ -1,0 +1,8 @@
+node_modules/
+data/
+web/dist/
+.env
+.DS_Store
+# What describes your own installation: notes, and the values deploy/deploy.sh reads.
+private/
+deploy/config.env

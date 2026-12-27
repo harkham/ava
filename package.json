@@ -1,0 +1,69 @@
+{
+  "name": "ava",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Self-hosted AI agent platform: visible, editable harnesses, triggers, memory and approvals.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "HIVE_EDITION_CODE=1 node --disable-warning=ExperimentalWarning --watch-path=src --watch-path=harnesses --watch-path=languages src/server.ts",
+    "dev:web": "vite --config web/vite.config.ts",
+    "build": "vite build --config web/vite.config.ts",
+    "start": "node --disable-warning=ExperimentalWarning src/server.ts",
+    "agent": "node --disable-warning=ExperimentalWarning src/cli.ts",
+    "forgot-password": "node --disable-warning=ExperimentalWarning src/forgot-password.ts",
+    "agent:debug": "node --disable-warning=ExperimentalWarning --inspect-brk src/cli.ts",
+    "new-harness": "node --disable-warning=ExperimentalWarning scripts/new-harness.ts",
+    "preview": "node --disable-warning=ExperimentalWarning scripts/preview.ts",
+    "restore": "node --disable-warning=ExperimentalWarning scripts/restore-backup.ts",
+    "test:interface": "node --disable-warning=ExperimentalWarning scripts/screenshots.ts --test-interface",
+    "screenshots": "node --disable-warning=ExperimentalWarning scripts/screenshots.ts",
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p web",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.ts\"",
+    "check": "npm run typecheck && npm test",
+    "prepare": "node -e \"if (require('node:fs').existsSync('.git') && require('node:fs').existsSync('node_modules/husky')) import('husky').then(m => m.default())\""
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.15.0",
+    "@fastify/static": "^11.0.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "croner": "^11.0.1",
+    "fastify": "^5.12.8",
+    "nodemailer": "^10.3.1",
+    "openai": "^7.82.1",
+    "pdfkit": "^0.20.2",
+    "ssh2": "^1.17.0",
+    "web-push": "3.6.7",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@fontsource-variable/archivo": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@types/node": "^24.19.4",
+    "@types/pdfkit": "^0.17.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/ssh2": "^1.15.6",
+    "@types/web-push": "3.6.4",
+    "@vitejs/plugin-react": "^6.3.0",
+    "@xyflow/react": "^12.10.1",
+    "concurrently": "^10.0.7",
+    "highlight.js": "^11.12.0",
+    "husky": "^9.1.7",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  },
+  "version": "0.3.2",
+  "commitlint": {
+    "extends": [
+      "@commitlint/config-conventional"
+    ]
+  }
+}

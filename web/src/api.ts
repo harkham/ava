@@ -1,0 +1,940 @@
+// Access to the server's API and types of the data exchanged.
+import { t, type Language } from './language';
+
+export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+export type RunStatus = 'en_cours' | 'termine' | 'erreur' | 'annule' | 'interrompu';
+
+export interface WatchFilter {
+  list: string;
+  key: string;
+  field: string;
+  op: 'all' | 'equals' | 'contains' | 'empty' | 'above';
+  value: string;
+}
+export interface Settings {
+  enabled: boolean;
+  schedule: string | null;
+  /** The model used: its own, otherwise the general model. */
+  model: string;
+  /** Its own model (null: it follows the general model). */
+  ownModel: string | null;
+  effort: Effort;
+  task: string;
+  /** Only when there is something new: the tool Ava calls at each due time, and its parameters. */
+  watch: { tool: string; input: Record<string, unknown>; filter?: WatchFilter } | null;
+  /** Spending cap in dollars per month (null: no cap). */
+  monthlyBudget: number | null;
+  /** After reading outside content, its writes wait for your approval. */
+  guarded: boolean;
+}
+
+/** The last check of the watched tool (see src/core/watch.ts). */
+export interface WatchState {
+  seen: string | null;
+  checkedAt: string;
+  outcome: 'reference' | 'rien' | 'lance' | 'occupe' | 'plafond' | 'erreur';
+  message?: string;
+  runId?: number;
+}
+export interface WatchInfo {
+  state: WatchState | null;
+  /** The read-only tools enabled for the agent, which Ava can call on her own. */
+  tools: Array<{ name: string; description: string; params: Array<{ name: string; description: string }> }>;
+}
+
+export interface Run {
+  id: number;
+  agent_id: string;
+  trigger: string;
+  task: string;
+  dry_run: number;
+  status: RunStatus;
+  result: string | null;
+  error: string | null;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_tokens: number;
+  cache_write_tokens: number;
+  cost_usd: number;
+  started_at: string;
+  ended_at: string | null;
+  conversation_id: number | null;
+  parent_run_id: number | null;
+  /** The scenario run it is a step of, the step's id, and the item processed (for each). */
+  scenario_run_id: number | null;
+  scenario_step: string | null;
+  scenario_item: number | null;
+}
+
+// ---- Scenarios (src/core/scenarios.ts, src/core/scenario-graph.ts)
+/** The end of the scenario, as the destination of a link. */
+export const END = '#fin';
+export interface ScenarioStep {
+  id: string;
+  /** agent (by default) or demander (a question for you). */
+  kind?: 'agent' | 'demander';
+  agent: string;
+  /** Empty: the agent's usual task. The question, for an “Ask me” step. */
+  task: string;
+  /** For each: once per item of the list given by the previous step. */
+  forEach?: boolean;
+  /** Its actions “with your approval”: the scenario waits for your decisions before going on. */
+  waitApprovals?: boolean;
+  /** Its emails for this step: with your approval or directly (missing: the agent's setting). */
+  mailValidation?: 'avec_accord' | 'direct';
+  position?: { x: number; y: number };
+}
+export interface ScenarioLink {
+  from: string;
+  /** A step, or END. */
+  to: string;
+  when: 'termine' | 'erreur' | 'toujours' | 'choix';
+  choice?: string;
+  /** A loop back (to a step already passed): the maximum number of rounds. */
+  max?: number;
+}
+export interface ScenarioInput {
+  name: string;
+  goal: string;
+  steps: ScenarioStep[];
+  links: ScenarioLink[];
+  /** Cap in dollars for one run (null: no cap). */
+  maxCost: number | null;
+  enabled: boolean;
+  schedule: string | null;
+  /** Only when there is something new: an agent's read-only tool, called at each due time. */
+  watch: ({ agent: string } & NonNullable<Settings['watch']>) | null;
+}
+export type StepStatus = 'attente' | 'en_cours' | 'termine' | 'erreur' | 'annule' | 'ignoree';
+export interface StepState {
+  status: StepStatus;
+  runIds: number[];
+  choice: string | null;
+  list: string[] | null;
+  result: string | null;
+  message: string | null;
+  items: { total: number; done: number; failed: number } | null;
+  questionId: number | null;
+  attachRunId: number | null;
+  back: { from: string; turn: number; max: number; result: string | null } | null;
+}
+/** What resuming a failed, stopped or interrupted run would do. */
+export interface ResumePlan {
+  refusal: string | null;
+  redo: string[];
+  kept: string[];
+  pendingApprovals: number;
+  filesUntil: string | null;
+}
+
+export interface ScenarioRun {
+  id: number;
+  scenario_id: number | null;
+  name: string;
+  goal: string;
+  steps: ScenarioStep[];
+  links: ScenarioLink[];
+  trigger: 'manuel' | 'planifie' | 'nouveaute' | 'webhook';
+  /** What triggered it (what is new, or the body of the external call). Missing in lists. */
+  extra?: string | null;
+  dry_run: number;
+  status: RunStatus;
+  error: string | null;
+  max_cost: number | null;
+  /** null: a run from before links existed (the page works it out from the runs of the steps). Missing in lists. */
+  state?: { steps: Record<string, StepState>; trace: Array<{ at: string; step: string | null; text: string }> } | null;
+  started_at: string;
+  ended_at: string | null;
+}
+export interface Scenario extends ScenarioInput {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  runningRunId: number | null;
+  lastRun: ScenarioRun | null;
+  nextRun: string | null;
+}
+export type StepRun = Run & { waiting: { approvals: number; questions: number } };
+
+export interface AgentSummary {
+  id: string;
+  name: string;
+  description: string;
+  /** The chosen harness (harnesses/<id>/harness.ts) and its name. */
+  harness: string | null;
+  harnessName: string | null;
+  error?: string;
+  settings?: Settings;
+  /** What it has cost since the 1st of the month. */
+  spentMonth?: number;
+  running?: boolean;
+  lastRun?: Run | null;
+  nextRun?: string | null;
+}
+
+export interface ToolInfo {
+  name: string;
+  description: string;
+  input_schema: unknown;
+  access: 'lecture' | 'ecriture' | 'validation';
+}
+
+export interface Harness {
+  id: string;
+  name: string;
+  description: string;
+  error?: string;
+}
+
+export interface AgentDetail extends AgentSummary {
+  files: string[];
+  tools: ToolInfo[];
+  state: Array<{ key: string; value: unknown; updated_at: string }>;
+}
+
+export interface RunEvent {
+  id: number;
+  run_id: number;
+  at: string;
+  type: string;
+  title: string;
+  data: unknown;
+}
+
+export interface Note {
+  id: number;
+  /** 'global': read by all agents. 'agents': only by those in `agents`. */
+  scope: 'global' | 'agents';
+  agents: string[];
+  title: string;
+  content: string;
+  author: string;
+  /** Pinned: the agents read it in full on every run. Otherwise, they only see its title. */
+  pinned: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type NoteInput = Pick<Note, 'title' | 'content' | 'scope' | 'agents' | 'pinned'>;
+
+/** Signing in to Ava: signed in or not, password already chosen, and the number of devices signed in. */
+export interface AuthState {
+  connected: boolean;
+  passwordSet: boolean;
+  /** Ava's language, for all devices; null: never chosen. */
+  language: Language | null;
+  sessions?: number;
+}
+
+/** An agent's API key (webhook): it is never sent back after it is created. */
+export interface HookInfo {
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+/** A question an agent asks you during a run: it waits for your answer. */
+export interface Question {
+  id: number;
+  run_id: number;
+  agent_id: string;
+  /** A question from an “Ask me” step: its scenario run, and the name of the scenario. */
+  scenario_run_id: number | null;
+  scenario_name: string | null;
+  /** For an “Ask me” step: the result of the step it judges. */
+  context: string | null;
+  question: string;
+  choices: string[];
+  answer: string | null;
+  status: 'en_attente' | 'repondue' | 'expiree' | 'annulee';
+  created_at: string;
+  answered_at: string | null;
+}
+
+export interface Approval {
+  id: number;
+  run_id: number | null;
+  agent_id: string;
+  tool: string;
+  input: unknown;
+  summary: string | null;
+  status: 'en_attente' | 'acceptee' | 'refusee' | 'echec';
+  result: string | null;
+  created_at: string;
+  decided_at: string | null;
+}
+
+export type SearchResult = {
+  kind: 'agent' | 'scenario' | 'report';
+  id: string | number;
+  title: string;
+  detail: string;
+};
+
+export interface Overview {
+  runsToday: number;
+  errorsToday: number;
+  costMonth: number;
+  pendingApprovals: number;
+  pendingQuestions: number;
+  unreadNotifications: number;
+  models: string[];
+  sourceEditing: boolean;
+  timezone: string;
+  /** The key the general model depends on, and the name of its provider. */
+  apiKey: 'interface' | 'environnement' | 'aucune';
+  provider: string;
+  generalModel: string;
+}
+
+async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const response = await fetch(url, {
+    method,
+    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => ({}));
+  // Session closed or expired: the app goes back to the sign-in screen (App.tsx).
+  if (response.status === 401 && (data as { code?: string }).code === 'connexion_requise') window.dispatchEvent(new Event('hive:signed-out'));
+  if (!response.ok) throw new Error((data as { error?: string }).error ?? t('Error {status}', { status: response.status }));
+  return data as T;
+}
+
+export interface RoleHistory {
+  role: string;
+  versions: { id: number; content: string; replaced_at: string }[];
+  suggestions: { text: string; count: number }[];
+}
+export interface Variant { model: string; role: string }
+export interface Laboratory extends Variant {
+  run: Run;
+  trials: (Run & Variant & { batch: number; variant: number; rating: number | null })[];
+}
+export interface News {
+  at: string;
+  runs: { id: number; agent_id: string; preview: string; status: RunStatus; ended_at: string }[];
+  scenarios: { id: number; name: string; status: RunStatus; ended_at: string }[];
+  pending: { id: number; agent_id: string; tool: string; summary: string | null }[];
+}
+
+export const api = {
+  news: (since: string) => request<News>('GET', '/api/news?since=' + encodeURIComponent(since)),
+  history: (filters: Record<string, string>) =>
+    request<{ runs: Run[]; agents: string[]; more: boolean }>('GET', '/api/history?' + new URLSearchParams(filters)),
+  decisions: (id: string) => request<Pick<Approval, 'id' | 'tool' | 'status' | 'decided_at' | 'run_id'>[]>('GET', `/api/agents/${id}/decisions`),
+  versions: (id: string) => request<RoleHistory>('GET', `/api/agents/${id}/versions`),
+  laboratory: (id: number) => request<Laboratory>('GET', `/api/runs/${id}/laboratory`),
+  simulate: (id: number, variants: Variant[]) => request<number[]>('POST', `/api/runs/${id}/laboratory`, variants),
+  rate: (id: number, rating: number | null) => request('PUT', `/api/trials/${id}/rating`, { rating }),
+  authState: () => request<AuthState>('GET', '/api/auth/status'),
+  login: (password: string) => request<{ connected: boolean }>('POST', '/api/auth/login', { password }),
+  firstLogin: (code: string, password: string, language: Language) =>
+    request<{ connected: boolean }>('POST', '/api/auth/first-login', { code, password, language }),
+  logout: () => request<{ connected: boolean }>('POST', '/api/auth/logout'),
+  changePassword: (current: string, next: string) => request<{ sessions: number }>('POST', '/api/auth/password', { current, next }),
+  logoutOthers: () => request<{ sessions: number }>('POST', '/api/auth/logout-others'),
+  search: (query: string) => request<SearchResult[]>('POST', '/api/search', { query }),
+  diagnostic: () => request<Diagnostic>('GET', '/api/diagnostic'),
+  checkDrive: () => request<Diagnostic>('POST', '/api/diagnostic/drive'),
+  overview: () => request<Overview>('GET', '/api/overview'),
+  agents: () => request<AgentSummary[]>('GET', '/api/agents'),
+  agent: (id: string) => request<AgentDetail>('GET', `/api/agents/${id}`),
+  harnesses: () => request<{ harnesses: Harness[]; roleTemplate: string }>('GET', '/api/harnesses'),
+  createAgent: (agent: { id: string; name: string; description: string; harness: string; instructions: string }) =>
+    request<AgentSummary>('POST', '/api/agents', agent),
+  updateAgent: (id: string, patch: { name?: string; description?: string }) => request<AgentSummary>('PUT', `/api/agents/${id}`, patch),
+  deleteAgent: (id: string) => request<{ ok: boolean }>('DELETE', `/api/agents/${id}`),
+  file: (id: string, name: string) =>
+    request<{ name: string; content: string; editable: boolean }>('GET', `/api/agents/${id}/files/${encodeURIComponent(name)}`),
+  saveFile: (id: string, name: string, content: string, expected?: string) =>
+    request<{ ok: boolean; restart: boolean }>('PUT', `/api/agents/${id}/files/${encodeURIComponent(name)}`, { content, expected }),
+  saveSettings: (id: string, settings: Partial<Settings>) => request<Settings>('PUT', `/api/agents/${id}/settings`, settings),
+  watch: (id: string) => request<WatchInfo>('GET', `/api/agents/${id}/watch`),
+  checkWatch: (id: string) => request<WatchState>('POST', `/api/agents/${id}/watch/check`),
+  previewSchedule: (expression: string) =>
+    request<{ next: string[] } | { error: string }>('GET', `/api/schedule/preview?expression=${encodeURIComponent(expression)}`),
+  startRun: (id: string, task: string, dryRun: boolean, extra: LaunchExtra = {}) =>
+    request<{ runId: number }>('POST', `/api/agents/${id}/runs`, { task, dryRun, ...extra }),
+  runFiles: (runId: number) => request<RunFile[]>('GET', `/api/runs/${runId}/files`),
+  scenarioRunFiles: (id: number) => request<Array<Omit<RunFile, 'received'> & { step: string | null }>>('GET', `/api/scenario-runs/${id}/files`),
+  sharedFiles: () => request<SharedFile[]>('GET', '/api/files'),
+  uploadSharedFile: (path: string, data: string) => request<SharedFile[]>('POST', '/api/files', { path, data }),
+  deleteSharedFile: (path: string) => request<SharedFile[]>('DELETE', `/api/files?path=${encodeURIComponent(path)}`),
+  runs: (agent?: string, limit = 50) => request<Run[]>('GET', `/api/runs?limit=${limit}${agent ? `&agent=${agent}` : ''}`),
+  run: (id: number, after = 0) => request<{ run: Run; events: RunEvent[] }>('GET', `/api/runs/${id}?after=${after}`),
+  cancelRun: (id: number) => request<{ cancelled: boolean }>('POST', `/api/runs/${id}/cancel`),
+  addFeedback: (id: number, opinion: 'bien' | 'a_corriger', text: string) => request<Note>('POST', `/api/runs/${id}/feedback`, { opinion, text }),
+  notes: (agent?: string) => request<Note[]>('GET', '/api/notes' + (agent ? '?agent=' + agent : '')),
+  createNote: (note: NoteInput) => request<Note>('POST', '/api/notes', note),
+  updateNote: (id: number, note: Partial<NoteInput>) => request<Note>('PUT', `/api/notes/${id}`, note),
+  deleteNote: (id: number) => request<{ ok: boolean }>('DELETE', `/api/notes/${id}`),
+  adoptNote: (id: number) => request<Note>('POST', `/api/notes/${id}/adopt`),
+  approvals: (status?: Approval['status']) => request<Approval[]>('GET', `/api/approvals${status ? `?status=${status}` : ''}`),
+  accept: (id: number) => request<{ ok: boolean }>('POST', `/api/approvals/${id}/accept`),
+  reject: (id: number, reason?: string) => request<{ ok: boolean }>('POST', `/api/approvals/${id}/reject`, reason ? { reason } : undefined),
+  hook: (id: string) => request<{ hook: HookInfo | null }>('GET', `/api/agents/${id}/hook`),
+  createHook: (id: string) => request<{ token: string; hook: HookInfo }>('POST', `/api/agents/${id}/hook`),
+  deleteHook: (id: string) => request<{ hook: null }>('DELETE', `/api/agents/${id}/hook`),
+  reports: (id: string) => request<ReportStatus>('GET', `/api/agents/${id}/reports`),
+  enableReports: (id: string, account: string, link: string) =>
+    request<ReportStatus>('PUT', `/api/agents/${id}/reports`, { account, link }),
+  disableReports: (id: string) => request<{ ok: boolean }>('DELETE', `/api/agents/${id}/reports`),
+  questions: (status?: Question['status']) => request<Question[]>('GET', `/api/questions${status ? `?status=${status}` : ''}`),
+  answer: (id: number, response: string) => request<Question>('POST', `/api/questions/${id}/answer`, { answer: response }),
+  scenarios: () => request<Scenario[]>('GET', '/api/scenarios'),
+  scenario: (id: number) => request<Scenario & { runs: ScenarioRun[]; watchState: WatchState | null }>('GET', `/api/scenarios/${id}`),
+  checkScenarioWatch: (id: number) => request<WatchState>('POST', `/api/scenarios/${id}/watch/check`),
+  scenarioHook: (id: number) => request<{ hook: HookInfo | null }>('GET', `/api/scenarios/${id}/hook`),
+  createScenarioHook: (id: number) => request<{ token: string; hook: HookInfo }>('POST', `/api/scenarios/${id}/hook`),
+  deleteScenarioHook: (id: number) => request<{ hook: null }>('DELETE', `/api/scenarios/${id}/hook`),
+  createScenario: (scenario: ScenarioInput) => request<Scenario>('POST', '/api/scenarios', scenario),
+  updateScenario: (id: number, scenario: ScenarioInput) => request<Scenario>('PUT', `/api/scenarios/${id}`, scenario),
+  deleteScenario: (id: number) => request<{ ok: boolean }>('DELETE', `/api/scenarios/${id}`),
+  startScenario: (id: number, dryRun: boolean) => request<{ scenarioRunId: number }>('POST', `/api/scenarios/${id}/runs`, { dryRun }),
+  scenarioRun: (id: number) =>
+    request<{ run: ScenarioRun; cost: number; stepRuns: StepRun[]; questions: Question[]; resume: ResumePlan | null }>('GET', `/api/scenario-runs/${id}`),
+  cancelScenarioRun: (id: number) => request<{ cancelled: boolean }>('POST', `/api/scenario-runs/${id}/cancel`),
+  resumeScenarioRun: (id: number) => request<{ scenarioRunId: number }>('POST', `/api/scenario-runs/${id}/resume`),
+};
+
+// ---- Tools: sources, catalog, MCP, vault, Google
+export type Access = 'lecture' | 'ecriture' | 'validation';
+
+export interface SourceTool {
+  key: string;
+  name: string;
+  description: string;
+  inputSchema: unknown;
+  defaultAccess: Access;
+  /** Levels you can choose (none for a tool run by the API). */
+  choices: Access[];
+  readOnlyHint?: boolean;
+}
+
+export interface ToolSource {
+  id: string;
+  kind: 'integre' | 'mcp';
+  name: string;
+  description: string;
+  ready: boolean;
+  message?: string;
+  error?: string | null;
+  details?: {
+    transport: string;
+    target: string;
+    source: string;
+    toolsAt: string | null;
+    /** Remote servers: their OAuth connection. */
+    oauth?: { configured: boolean; clientId: string | null; connected: boolean; redirectUri: string };
+  };
+  tools: SourceTool[];
+}
+
+export interface InstallField {
+  name: string;
+  label: string;
+  secret: boolean;
+  required: boolean;
+  placeholder?: string;
+  default?: string;
+  format?: string;
+}
+
+export type InstallSpec =
+  | { transport: 'http'; url: string; headers: InstallField[] }
+  | { transport: 'stdio'; command: string; args: string[]; env: InstallField[] };
+
+export interface CatalogEntry {
+  id: string;
+  name: string;
+  description: string;
+  publisher: string;
+  homepage?: string;
+  kind: 'integre' | 'mcp';
+  verified: boolean;
+  install?: InstallSpec;
+  unsupported?: string;
+  notes?: string;
+  installed?: boolean;
+}
+
+export interface InstallRequest {
+  id: string;
+  name: string;
+  description: string;
+  source: string;
+  transport: 'http' | 'stdio';
+  url?: string;
+  command?: string;
+  args: string[];
+  fields: Array<{ kind: 'header' | 'env'; name: string; value: string; secret: boolean; format?: string }>;
+}
+
+export interface ReportStatus {
+  account: string | null;
+  limit: string | null;
+  target: {
+    folderId: string;
+    name: string;
+    sameAccount: boolean;
+    lastRun: number | null;
+    endedAt: string | null;
+    documentId: string | null;
+    error: string | null;
+  } | null;
+}
+
+export interface GoogleStatus {
+  configured: boolean;
+  connected: boolean;
+  account: string | null;
+  /** The folder the Drive tools are limited to (with its subfolders); null: the whole Drive. */
+  folder: { id: string; name: string } | null;
+  redirectUri: string;
+}
+
+export interface AgentTools {
+  /** access: the level written in the code. The one chosen in the interface is in active, key harnais:<nom>. */
+  declared: Array<{ name: string; description: string; access: Access; choices: Access[] }>;
+  active: Array<{ tool_key: string; access: Access }>;
+  sources: ToolSource[];
+}
+
+export const toolsApi = {
+  sources: () => request<ToolSource[]>('GET', '/api/sources'),
+  catalog: () => request<CatalogEntry[]>('GET', '/api/catalog'),
+  install: (body: InstallRequest) => request<{ last_error: string | null; tools: unknown[] }>('POST', '/api/mcp-servers', body),
+  refresh: (id: string) => request<{ tools: number }>('POST', `/api/mcp-servers/${id}/refresh`),
+  remove: (id: string) => request<{ ok: boolean }>('DELETE', `/api/mcp-servers/${id}`),
+  saveOAuthClient: (id: string, clientId: string, clientSecret: string) =>
+    request<unknown>('PUT', `/api/mcp-servers/${id}/oauth/client`, { clientId, clientSecret }),
+  startOAuth: (id: string) => request<{ url?: string; connected?: boolean }>('POST', `/api/mcp-servers/${id}/oauth/start`),
+  disconnectOAuth: (id: string) => request<unknown>('POST', `/api/mcp-servers/${id}/oauth/disconnect`),
+  vault: () => request<Array<{ name: string; updated_at: string }>>('GET', '/api/vault'),
+  setSecret: (name: string, value: string) => request<{ ok: boolean }>('PUT', `/api/vault/${encodeURIComponent(name)}`, { value }),
+  deleteSecret: (name: string) => request<{ ok: boolean }>('DELETE', `/api/vault/${encodeURIComponent(name)}`),
+  agentTools: (id: string) => request<AgentTools>('GET', `/api/agents/${id}/tools`),
+  saveAgentTools: (id: string, tools: Array<{ key: string; access: Access }>) =>
+    request<{ ok: boolean }>('PUT', `/api/agents/${id}/tools`, { tools }),
+  google: () => request<GoogleStatus>('GET', '/api/google/status'),
+  saveGoogleClient: (clientId: string, clientSecret: string) =>
+    request<GoogleStatus>('PUT', '/api/google/client', { clientId, clientSecret }),
+  disconnectGoogle: () => request<GoogleStatus>('POST', '/api/google/disconnect'),
+  setGoogleFolder: (link: string) => request<GoogleStatus>('PUT', '/api/google/folder', { link }),
+  clearGoogleFolder: () => request<GoogleStatus>('DELETE', '/api/google/folder'),
+  mail: () => request<MailView>('GET', '/api/mail'),
+  createMailAccount: (account: MailAccountInput) => request<MailView>('POST', '/api/mail/accounts', account),
+  updateMailAccount: (id: number, account: MailAccountInput) => request<MailView>('PUT', `/api/mail/accounts/${id}`, account),
+  updateGoogleMailAccount: (id: number, account: { label: string; fromName: string | null; dailyLimit: number }) =>
+    request<MailView>('PUT', `/api/mail/accounts/${id}`, account),
+  deleteMailAccount: (id: number) => request<MailView>('DELETE', `/api/mail/accounts/${id}`),
+  testMailAccount: (id: number, a?: string) => request<{ ok: boolean; message: string }>('POST', `/api/mail/accounts/${id}/test`, a ? { a } : {}),
+  servers: () => request<ServersView>('GET', '/api/servers'),
+  createServer: (server: ServerInput) => request<ServersView & { id: number }>('POST', '/api/servers', server),
+  updateServer: (id: number, server: ServerInput) => request<ServersView>('PUT', `/api/servers/${id}`, server),
+  deleteServer: (id: number) => request<ServersView>('DELETE', `/api/servers/${id}`),
+  testServer: (id: number) => request<{ ok: boolean; message: string }>('POST', `/api/servers/${id}/test`),
+};
+
+// ---- Files (src/core/run-files.ts, src/core/shared-files.ts)
+/** What the Mail form adds when starting a run. */
+export interface LaunchExtra {
+  files?: Array<{ name: string; type: string; data: string }>;
+  mailValidation?: 'avec_accord' | 'direct';
+  mailLock?: { account?: string; to?: string[]; cc?: string[]; subject?: string; text?: string };
+}
+export interface RunFile {
+  id: number;
+  run_id: number;
+  name: string;
+  media_type: string;
+  size: number;
+  origin: 'produit' | 'depose';
+  created_at: string;
+  purged_at: string | null;
+  /** Received from a previous step (scenario). */
+  received: boolean;
+}
+export interface SharedFile {
+  path: string;
+  size: number;
+  modified: string;
+}
+
+// ---- Mail (src/core/mail.ts)
+export interface MailAccount {
+  id: number;
+  label: string;
+  from_address: string;
+  from_name: string | null;
+  host: string;
+  port: number;
+  security: 'ssl' | 'starttls';
+  username: string;
+  daily_limit: number;
+  /** smtp, or google (connected through OAuth: no server or password). */
+  provider: 'smtp' | 'google';
+  /** It can send: its password, or for Google its token, is saved. */
+  hasPassword: boolean;
+  sentLastDay: number;
+}
+export interface MailAccountInput {
+  label: string;
+  fromAddress: string;
+  fromName: string | null;
+  host: string;
+  port: number;
+  security: 'ssl' | 'starttls';
+  username: string;
+  /** Missing when editing: the saved password stays. */
+  password?: string;
+  dailyLimit: number;
+}
+export interface MailView {
+  accounts: MailAccount[];
+  /** The Google OAuth client is saved (Tools → Google Drive): a Google account can be added. */
+  googleReady: boolean;
+  /** A remark after an action (e.g. a Google authorization left in place). */
+  notice?: string;
+  recent: Array<{ id: number; account: string; to: string[]; subject: string; attachments: string[]; sent_at: string; run_id: number | null }>;
+}
+
+// ---- Index of the MCP registry
+export type BrowseSort = 'popularite' | 'telechargements' | 'recents' | 'nom';
+export interface BrowseItem extends CatalogEntry {
+  stars: number | null;
+  downloads: number | null;
+  publishedAt: string | null;
+  samePackage: number;
+}
+export interface RegistrySync {
+  running: boolean;
+  phase: 'copie' | 'popularite' | null;
+  seen: number;
+  lastSuccessAt: string | null;
+  lastError: string | null;
+  count: number;
+  starsAvailable: boolean;
+}
+
+export const registryApi = {
+  browse: (p: { q: string; sort: BrowseSort; kind: string; offset: number }) =>
+    request<{ total: number; items: BrowseItem[]; sync: RegistrySync }>(
+      'GET',
+      `/api/registry/browse?${new URLSearchParams({ q: p.q, sort: p.sort, kind: p.kind, offset: String(p.offset) })}`,
+    ),
+  status: () => request<RegistrySync>('GET', '/api/registry/status'),
+  sync: () => request<RegistrySync>('POST', '/api/registry/sync'),
+};
+
+// ---- Settings
+export interface ApiKeyStatus {
+  source: 'interface' | 'environnement' | 'aucune';
+  updatedAt: string | null;
+}
+export type Provider = 'anthropic' | 'openai';
+export interface GeneralModel {
+  model: string;
+  /** The agents that have their own model. */
+  exceptions: Array<{ id: string; name: string; model: string }>;
+}
+export const settingsApi = {
+  apiKeys: () => request<Record<Provider, ApiKeyStatus>>('GET', '/api/settings/keys'),
+  saveApiKey: (provider: Provider, apiKey: string) => request<ApiKeyStatus>('PUT', `/api/settings/keys/${provider}`, { apiKey }),
+  deleteApiKey: (provider: Provider) => request<ApiKeyStatus>('DELETE', `/api/settings/keys/${provider}`),
+  testApiKey: (provider: Provider) => request<{ ok: boolean }>('POST', `/api/settings/keys/${provider}/test`),
+  model: () => request<GeneralModel>('GET', '/api/settings/model'),
+  saveModel: (model: string) => request<GeneralModel>('PUT', '/api/settings/model', { model }),
+  saveLanguage: (language: Language) => request<{ language: Language }>('PUT', '/api/settings/language', { language }),
+};
+
+// ---- The Google key for the Chirp 3 HD voices (Settings → Voice): for all devices, never shown again.
+export const voiceApi = {
+  googleKey: () => request<{ configured: boolean }>('GET', '/api/voice/google'),
+  saveGoogleKey: (apiKey: string) => request<{ configured: boolean; voices: number }>('PUT', '/api/voice/google', { apiKey }),
+  deleteGoogleKey: () => request<{ configured: boolean }>('DELETE', '/api/voice/google'),
+};
+
+// ---- Chat
+export interface Conversation {
+  pinned: number;
+  archived: number;
+  id: number;
+  agent_id: string;
+  title: string;
+  about_run_id: number | null;
+  created_at: string;
+  updated_at: string;
+}
+/** A chat message: what you wrote, and the agent's reply (a run). */
+export interface ChatMessage {
+  runId: number;
+  message: string;
+  /** The files attached to your message. */
+  attachments: Array<{ name: string; kind: 'image' | 'document'; size: number }>;
+  status: RunStatus;
+  reply: string | null;
+  /** The reply being written, while it is working (reply stays empty until the end). */
+  partial: string | null;
+  error: string | null;
+  startedAt: string;
+  endedAt: string | null;
+  /** Tasks handed over included. */
+  costUsd: number;
+  /** What it is doing, while it is working. */
+  activity: string[];
+  delegations: Array<{ runId: number; agentId: string; agentName: string; status: RunStatus }>;
+  /** The actions put in “Approvals” by Ava or the agents she handed a task over to, decided or not. */
+  approvals: Array<Approval & { agentName: string }>;
+}
+/** The report a conversation opened with “Discuss” is about. */
+export interface ConversationAbout {
+  runId: number;
+  agentId: string;
+  agentName: string;
+  task: string;
+  startedAt: string;
+}
+export interface ConversationDetail {
+  conversation: Conversation;
+  agent: { id: string; name: string };
+  about: ConversationAbout | null;
+  messages: ChatMessage[];
+  busy: boolean;
+}
+/** A file attached to a message, in base64 (the server sends it to the Files API). */
+export interface ChatFile {
+  name: string;
+  type: string;
+  data: string;
+}
+export const chatApi = {
+  find: (query: string, archived: boolean, offset: number) =>
+    request<Conversation[]>('POST', '/api/conversations/search', { query, archived, offset }),
+  edit: (id: number, patch: { title?: string; pinned?: boolean; archived?: boolean }) =>
+    request<Conversation>('PATCH', `/api/conversations/${id}`, patch),
+  conversations: () => request<Conversation[]>('GET', '/api/conversations'),
+  // visible: the page is on screen (a reply that arrives needs no notification).
+  conversation: (id: number, visible = false) =>
+    request<ConversationDetail>('GET', `/api/conversations/${id}${visible ? '?visible=1' : ''}`),
+  // aboutRunId: the conversation starts from a report (“Discuss”), attached to the message.
+  // voice: dictated in a voice conversation (Ava replies in short sentences, read aloud).
+  start: (message: string, files: ChatFile[] = [], aboutRunId?: number, voice = false) =>
+    request<{ id: number; runId: number }>('POST', '/api/conversations', { message, files, aboutRunId, voice }),
+  send: (id: number, message: string, files: ChatFile[] = [], voice = false) =>
+    request<{ runId: number }>('POST', `/api/conversations/${id}/messages`, { message, files, voice }),
+  remove: (id: number) => request<{ ok: boolean }>('DELETE', `/api/conversations/${id}`),
+  // Ava's personality (Settings): when empty, the tone is that of her role.
+  personality: () => request<Personality>('GET', '/api/chat/personality'),
+  savePersonality: (personality: Personality) => request<Personality>('PUT', '/api/chat/personality', personality),
+};
+export interface Personality {
+  ecrit: string;
+  oral: string;
+}
+
+// ---- Spending of the month, per agent
+export interface CostsView {
+  since: string;
+  total: number;
+  agents: Array<{ id: string; name: string; spent: number; runs: number; budget: number | null }>;
+}
+export const costsApi = { month: () => request<CostsView>('GET', '/api/costs') };
+
+// ---- Backup to Google Drive
+export interface BackupView {
+  folder: { id: string; name: string } | null;
+  last: { at: string; ok: boolean; name?: string; size?: number; deleted?: number; error?: string; retryAt?: string } | null;
+  /** The last good one, kept when a later one fails. */
+  lastOk: { at: string; size?: number } | null;
+  /** No good backup for two days. */
+  overdue: boolean;
+  /** The last test restore. */
+  check: {
+    at: string;
+    ok: boolean;
+    name?: string;
+    content?: { agents: number; notes: number; conversations: number; runs: number; secrets: number };
+    error?: string;
+  } | null;
+  next: string | null;
+  googleConnected: boolean;
+}
+export const backupApi = {
+  state: () => request<BackupView>('GET', '/api/backup'),
+  setFolder: (link: string) => request<BackupView>('PUT', '/api/backup/folder', { link }),
+  clearFolder: () => request<BackupView>('DELETE', '/api/backup/folder'),
+  run: () => request<BackupView>('POST', '/api/backup/run'),
+  verify: () => request<BackupView>('POST', '/api/backup/check'),
+};
+
+// ---- Notifications
+export type PushTopic = 'validation' | 'chat' | 'erreur' | 'agent' | 'scenario';
+export interface PushDevice {
+  id: string;
+  label: string;
+  topics: PushTopic[];
+  created_at: string;
+  last_success_at: string | null;
+  last_error: string | null;
+}
+/** A notification sent by Ava (Notifications page). */
+export interface SentNotification {
+  id: number;
+  topic: PushTopic;
+  title: string;
+  body: string;
+  url: string;
+  /** Devices whose push service accepted the notification. */
+  sent: number;
+  failed: number;
+  /** 1: held during quiet hours; 2: arrived in the summary at the end of quiet hours. */
+  held: number;
+  /** How many times the same one came back, without being sent again. */
+  repeats: number;
+  created_at: string;
+  read_at: string | null;
+}
+export interface PushInfo {
+  publicKey: string;
+  topics: Array<{ id: PushTopic; label: string }>;
+  devices: PushDevice[];
+}
+export const pushApi = {
+  info: () => request<PushInfo>('GET', '/api/push'),
+  register: (subscription: PushSubscriptionJSON, label: string, topics?: PushTopic[]) =>
+    request<PushDevice>('POST', '/api/push/devices', { subscription, label, topics }),
+  setTopics: (id: string, topics: PushTopic[]) => request<{ ok: boolean }>('PUT', `/api/push/devices/${id}`, { topics }),
+  remove: (id: string) => request<{ ok: boolean }>('DELETE', `/api/push/devices/${id}`),
+  test: (id: string) => request<{ sent: number }>('POST', '/api/push/test', { id }),
+  notifications: () => request<SentNotification[]>('GET', '/api/notifications'),
+  markRead: (until: number) => request<{ ok: boolean }>('POST', '/api/notifications/read', { until }),
+};
+
+// ---- SSH servers (src/api-servers.ts): Tools → Servers, for the Servers pack
+export interface Server {
+  id: number;
+  name: string;
+  host: string;
+  port: number;
+  username: string;
+  mode: 'accord' | 'auto';
+  /** limite: a user without privileges; complet: sudo without a password. */
+  acces: 'limite' | 'complet';
+  public_key: string;
+  host_key: string | null;
+  created_at: string;
+}
+export type ServerInput = Pick<Server, 'name' | 'host' | 'port' | 'username' | 'mode' | 'acces'>;
+export interface ServersView {
+  servers: Server[];
+}
+
+export interface Diagnostic {
+  at: string;
+  costMonth: number;
+  runsToday: number;
+  errorsToday: number;
+  approvals: number;
+  questions: number;
+  /** No good backup for two days: the date of the last good one, if there is one. */
+  backupOverdue: { lastOk: string | null } | null;
+  agents: Array<{
+    id: string;
+    name: string;
+    spent: number;
+    issues: string[];
+    reportProblem: string | null;
+    last: { id: number; status: RunStatus; started_at: string; reason: string | null } | null;
+    next: string | null;
+  }>;
+  connections: Array<{
+    name: string;
+    state: string;
+    problem: boolean;
+    checkedAt: string | null;
+    href: string;
+    mcp?: string;
+    drive?: boolean;
+  }>;
+}
+
+// ---- Activity (src/api-activity.ts): live, calendar, statistics, comparison, favorites, library, shared settings
+export interface LiveRun {
+  id: number;
+  agentId: string;
+  agentName: string;
+  /** The run in progress that handed this task over to it. */
+  parentId: number | null;
+  scenario: { runId: number; name: string } | null;
+  conversationId: number | null;
+  task: string;
+  trigger: string;
+  startedAt: string;
+  doing: string;
+}
+export interface Statistics {
+  days: Array<{ day: string; cost: number; runs: number; errors: number }>;
+  /** seconds: the average duration of a run. */
+  agents: Array<{ id: string; name: string; cost: number; runs: number; errors: number; seconds: number }>;
+}
+export interface CalendarData {
+  past: Array<{ id: number; agentId: string; agentName: string; status: RunStatus; startedAt: string }>;
+  upcoming: Array<{ kind: 'agent' | 'scenario'; id: string; name: string; at: string[] }>;
+}
+export interface Comparison {
+  previous: { id: number; startedAt: string };
+  added: number;
+  removed: number;
+  /** null: too long to be compared line by line. */
+  lines: Array<{ kind: 'commun' | 'ajout' | 'retrait'; text: string }> | null;
+}
+export type FavoriteKind = 'agent' | 'scenario';
+export interface Favorite {
+  kind: FavoriteKind;
+  id: string;
+}
+export interface AgentTemplate {
+  id: string;
+  name: string;
+  description: string;
+  role: string;
+  task: string;
+  schedule: string | null;
+  monthlyBudget: number | null;
+  /** The number of tools enabled on creation. */
+  tools: number;
+  /** What still has to be connected for it to be useful. */
+  missing: string[];
+  installed: boolean;
+  similar: { id: string; name: string } | null;
+}
+export interface ScenarioTemplate extends Omit<ScenarioInput, 'enabled' | 'watch'> {
+  id: string;
+  description: string;
+  missing: string[];
+}
+export interface NotificationPrefs {
+  quiet: { from: string; to: string } | null;
+  group: boolean;
+}
+export interface JournalInfo {
+  days: number | null;
+  events: number;
+  bytes: number;
+}
+export const activityApi = {
+  live: () => request<LiveRun[]>('GET', '/api/activity'),
+  statistics: (days: number) => request<Statistics>('GET', `/api/statistics?days=${days}`),
+  calendar: (start: Date, end: Date) =>
+    request<CalendarData>('GET', `/api/calendar?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`),
+  comparison: (runId: number) => request<{ comparison: Comparison | null }>('GET', `/api/runs/${runId}/comparison`),
+  favorites: () => request<Favorite[]>('GET', '/api/favorites'),
+  setFavorite: (kind: FavoriteKind, id: string, on: boolean) =>
+    request<Favorite[]>(on ? 'PUT' : 'DELETE', `/api/favorites/${kind}/${encodeURIComponent(id)}`),
+  templates: () => request<{ agents: AgentTemplate[]; scenarios: ScenarioTemplate[] }>('GET', '/api/templates'),
+  installAgent: (id: string) => request<{ id: string }>('POST', `/api/templates/agents/${id}`),
+  notificationPrefs: () => request<NotificationPrefs & { quietNow: boolean }>('GET', '/api/settings/notifications'),
+  saveNotificationPrefs: (prefs: NotificationPrefs) => request<NotificationPrefs & { quietNow: boolean }>('PUT', '/api/settings/notifications', prefs),
+  journals: () => request<JournalInfo>('GET', '/api/settings/journals'),
+  saveJournals: (days: number | null) => request<JournalInfo>('PUT', '/api/settings/journals', { days }),
+};

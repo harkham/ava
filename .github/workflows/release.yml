@@ -72,10 +72,8 @@ jobs:
       - run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # 0.5.1 is also 0.5 and latest.
+      # 0.5.1 is also 0.5 and latest. No annotations: buildx refuses them on images in Docker's format, which is what
+      # `docker build` makes. The label of each image is enough to link it to the repository.
       - run: |
           docker buildx imagetools create --tag "$IMAGE:$VERSION" --tag "$IMAGE:${VERSION%.*}" --tag "$IMAGE:latest" \
-            --annotation "index:org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
-            --annotation "index:org.opencontainers.image.version=$VERSION" \
-            --annotation "index:org.opencontainers.image.description=A self-hosted platform for Claude agents" \
             "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"

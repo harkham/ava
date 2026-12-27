@@ -1,5 +1,5 @@
 // Small tools shared by the pages: navigation, data loading, formatting, common components.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import hljs from 'highlight.js/lib/core';
 import typescript from 'highlight.js/lib/languages/typescript';
 import json from 'highlight.js/lib/languages/json';
@@ -223,6 +223,7 @@ const ICONS = {
   up: 'M6 14.5 12 8.5l6 6',
   close: 'M6.5 6.5l11 11 M17.5 6.5l-11 11',
   menu: 'M4.5 7h15 M4.5 12h15 M4.5 17h15',
+  info: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17z M12 11.2v5 M12 7.8v.2',
   bell: 'M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14z M10 21h4',
   down: 'M6 9.5 12 15.5l6-6',
 } as const;
@@ -465,14 +466,90 @@ export function SettingsGroups({ groups, section, path }: { groups: SettingsGrou
 }
 
 /**
+ * An “i” next to a name: the explanation opens on hover, on keyboard focus or on a tap (a phone has no hover), and closes
+ * with Escape or a tap elsewhere. The popover attribute draws it above the page: the card of the settings cuts off
+ * whatever sticks out of it.
+ */
+export function InfoTip({ name, children }: { name: string; children: ReactNode }) {
+  const id = useId();
+  const root = useRef<HTMLSpanElement>(null);
+  const tip = useRef<HTMLDivElement>(null);
+  const hovering = useRef(false);
+  const timer = useRef(0);
+  const [open, setOpen] = useState(false);
+
+  // A short delay: crossing the “i” opens nothing, and the mouse has time to reach the text.
+  const hover = (event: PointerEvent, inside: boolean) => {
+    if (event.pointerType !== 'mouse') return;
+    hovering.current = inside;
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setOpen(inside), 150);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  useLayoutEffect(() => {
+    const box = tip.current;
+    if (!open || !box || !root.current) return;
+    box.showPopover?.();
+    const margin = 12;
+    const anchor = root.current.getBoundingClientRect();
+    const left = anchor.left + anchor.width / 2 - box.offsetWidth / 2;
+    const below = anchor.bottom + 8;
+    const fits = below + box.offsetHeight <= innerHeight - margin;
+    box.style.left = `${Math.max(margin, Math.min(left, innerWidth - margin - box.offsetWidth))}px`;
+    box.style.top = `${fits ? below : Math.max(margin, anchor.top - 8 - box.offsetHeight)}px`;
+
+    const close = () => setOpen(false);
+    const outside = (event: Event) => {
+      if (!root.current?.contains(event.target as Node)) close();
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close();
+    };
+    // It does not follow the page: scrolling closes it.
+    document.addEventListener('scroll', outside, true);
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    addEventListener('resize', close);
+    return () => {
+      document.removeEventListener('scroll', outside, true);
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+      removeEventListener('resize', close);
+      box.hidePopover?.();
+    };
+  }, [open]);
+
+  return (
+    <span className="info-tip" ref={root} onPointerEnter={(e) => hover(e, true)} onPointerLeave={(e) => hover(e, false)}>
+      <button
+        type="button"
+        aria-label={t('About “{name}”', { name })}
+        aria-describedby={id}
+        onClick={() => setOpen(hovering.current || !open)}
+        onFocus={(e) => e.currentTarget.matches(':focus-visible') && setOpen(true)}
+        onBlur={() => !hovering.current && setOpen(false)}
+      >
+        <Icon name="info" size={17} />
+      </button>
+      <div className="info-tip-text" id={id} role="tooltip" popover="manual" ref={tip}>
+        {children}
+      </div>
+    </span>
+  );
+}
+
+/**
  * A setting: its name, its current state, and on the right a way to change it (control). Without control, the row
- * unfolds to show children; with it, children stays visible below.
+ * unfolds to show children; with it, children stays visible below. The tip needs a control: without one, the row is
+ * already a button.
  */
 export function Setting({
   id,
   name,
   info,
   state = 'neutre',
+  tip,
   control,
   defaultOpen = false,
   children,
@@ -480,6 +557,7 @@ export function Setting({
   id: string;
   name: string;
   info: ReactNode;
+  tip?: ReactNode;
   state?: RowState;
   control?: ReactNode;
   defaultOpen?: boolean;
@@ -488,7 +566,10 @@ export function Setting({
   const [open, setOpen] = useState(defaultOpen);
   const text = (
     <span className="setting-text">
-      <strong>{name}</strong>
+      <strong>
+        {name}
+        {control && tip && <InfoTip name={name}>{tip}</InfoTip>}
+      </strong>
       <span className={state}>{info}</span>
     </span>
   );

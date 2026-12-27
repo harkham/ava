@@ -44,6 +44,38 @@ export async function checkInterface({ send, evaluate, address, conversation, re
         fs.writeFileSync(path.join(process.env.HIVE_SCREENSHOTS_TEST, name + '-' + width + '.png'), Buffer.from(image.data, 'base64'));
       }
     };
+    // The “i” of the protection: closed at first, opened by a real tap or by the mouse, whole on the screen, then closed.
+    const infoTip = async (name: string) => {
+      const tip = 'document.querySelector(".info-tip-text")';
+      await wait('!!' + tip);
+      assert.equal(await evaluate(tip + '.matches(":popover-open")'), false, name + ' opens by itself at ' + width);
+      await evaluate('document.querySelector(".info-tip > button").scrollIntoView({ block: "center" })');
+      await pause(200);
+      const { x, y } = JSON.parse(await evaluate('(() => { const r = document.querySelector(".info-tip > button").getBoundingClientRect(); return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 }) })()'));
+      if (mobile) {
+        await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      } else await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+      await wait(tip + '.matches(":popover-open")');
+      const outside = `(() => { const r = ${tip}.getBoundingClientRect(); return r.width < 200 || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight })()`;
+      assert.equal(await evaluate(outside), false, name + ' is cut off at ' + width);
+      await inspect(name);
+      if (mobile) {
+        await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 8, y: 80 }] });
+        await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      } else await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 });
+      await wait('!' + tip + '.matches(":popover-open")');
+      if (mobile) return;
+      // With the keyboard: it opens when Tab reaches it, and Escape closes it.
+      const press = async (key: string, code: number) => {
+        for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code });
+      };
+      await evaluate('document.querySelector("[aria-controls=agent-cap]").focus()');
+      await press('Tab', 9);
+      await wait(tip + '.matches(":popover-open")');
+      await press('Escape', 27);
+      await wait('!' + tip + '.matches(":popover-open")');
+    };
     await send('Emulation.setDeviceMetricsOverride', { width, height: mobile ? 844 : 960, deviceScaleFactor: 1, mobile });
     await evaluate(`localStorage.setItem('hive-theme','${mobile ? 'light' : 'dark'}')`);
     await send('Page.navigate', { url: address + '/?test=' + width + '#/agents/news' });
@@ -79,6 +111,7 @@ export async function checkInterface({ send, evaluate, address, conversation, re
       choix${width}.value='items'; choix${width}.dispatchEvent(new Event('change',{bubbles:true}))`);
     await wait('!!document.querySelector(".field-pair")');
     await inspect('watch');
+    await infoTip('protection-tip');
     await page('#/today', '.widget-nouveautes .today-row');
     await inspect('today');
     // An address from before version 0.3, as in an old notification.
@@ -121,6 +154,9 @@ export async function checkInterface({ send, evaluate, address, conversation, re
     };
     await language('fr', 'Aujourd’hui');
     await inspect('french');
+    await page('#/agents/news', '.agent-tabs button:nth-child(3)');
+    await evaluate('document.querySelector(".agent-tabs button:nth-child(3)").click()');
+    await infoTip('protection-tip-french');
     await language('en', 'Today');
     console.log('Walkthrough checked at ' + width + ' px.');
   }

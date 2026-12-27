@@ -542,7 +542,19 @@ function GuardRow({ agent, onSaved }: { agent: AgentDetail; onSaved: () => void 
     <Setting
       id="agent-guard"
       name={t('Protection')}
-      info={t('An email, a web page or a document can hide malicious instructions. As soon as it has read one, its writes, and those of the agents it hands a task to, wait for your approval in “Approvals” until the end of the run; its reads stay direct')}
+      info={t('Asks for your approval once the agent has read outside content')}
+      tip={
+        <>
+          <p>{t('An email, a web page or a document can hide a false instruction, such as “delete the notes”, that the agent could take for yours.')}</p>
+          <p>{t('With this setting, as soon as the agent has read outside content:')}</p>
+          <ul>
+            <li>{t('it keeps reading and answering as usual;')}</li>
+            <li>{t('whatever it wants to change waits for your approval in “Approvals”;')}</li>
+            <li>{t('the agents it hands a task to are protected too.')}</li>
+          </ul>
+          <p>{t('This lasts until the end of the run or, in the chat, of the conversation.')}</p>
+        </>
+      }
       control={
         <Toggle
           label={t('Ask for my approval after external content')}

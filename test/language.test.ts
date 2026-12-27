@@ -168,7 +168,9 @@ test('an Ava from before the move to English, whose language was never chosen, s
     const folder = fs.mkdtempSync(path.join(dir, 'base-'));
     launch(folder, `
       const { db } = await import('./src/core/db.ts');
-      db().exec("DELETE FROM hive_settings; ALTER TABLE conversations DROP COLUMN exposed; PRAGMA user_version = 31");
+      db().exec("DELETE FROM hive_settings; ALTER TABLE conversations DROP COLUMN exposed");
+      for (const column of ['can_send', 'can_read', 'can_calendar', 'imap_host', 'imap_port']) db().exec("ALTER TABLE mail_accounts DROP COLUMN " + column);
+      db().exec("PRAGMA user_version = 31");
       if (${used}) db().exec("INSERT INTO runs (agent_id, status, trigger, task, dry_run, started_at) VALUES ('carnet', 'termine', 'manuel', 'x', 0, '2026-01-01')");`);
     return folder;
   };

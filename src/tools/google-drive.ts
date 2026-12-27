@@ -5,6 +5,7 @@
 import crypto from 'node:crypto';
 import { config } from '../config.ts';
 import { docxText } from '../core/docx.ts';
+import type { Right } from '../core/google-accounts.ts';
 import { deleteSecret, getSecret, setSecret } from '../core/vault.ts';
 import { defineTool, ToolContent, z } from '../sdk.ts';
 import { t, tn } from '../core/language.ts';
@@ -15,9 +16,12 @@ const SCOPES = [
   'openid',
   'email',
 ];
-/** Sending emails (Tools → Mail): sending only; Ava can neither read nor delete emails. */
-export const GMAIL_SEND = 'https://www.googleapis.com/auth/gmail.send';
-const MAIL_SCOPES = [GMAIL_SEND, 'openid', 'email'];
+/** What a mail or calendar account can be allowed to do (Tools → Mail, Tools → Google Calendar): never change or delete. */
+const RIGHT_SCOPES: Record<Right, string> = {
+  send: 'https://www.googleapis.com/auth/gmail.send',
+  read: 'https://www.googleapis.com/auth/gmail.readonly',
+  calendar: 'https://www.googleapis.com/auth/calendar.readonly',
+};
 const KEYS = {
   clientId: 'google.client_id',
   clientSecret: 'google.client_secret',
@@ -94,37 +98,45 @@ export function saveGoogleClient(clientId: string, clientSecret: string): void {
 }
 
 // ---- OAuth: anti-forgery state kept in memory for a few minutes, with what the connection authorizes.
-// Drive and email sending share the OAuth client and the redirect address; each mail account has its own authorization,
-// limited to sending, and a “mail” callback never touches the Drive connection.
+// Drive and the mail accounts share the OAuth client and the redirect address; each mail account has its own
+// authorization, limited to the rights you ticked, and a “mail” callback never touches the Drive connection.
 type Purpose = 'drive' | 'mail';
-const pendingStates = new Map<string, { expires: number; purpose: Purpose }>();
+const pendingStates = new Map<string, { expires: number; purpose: Purpose; rights: Right[]; known: boolean }>();
 
-/** loginHint: the address to suggest on Google's side (“Reconnect” for a mail account). */
-export function authorizationUrl(purpose: Purpose = 'drive', loginHint?: string): string {
+/**
+ * loginHint: the address to suggest on Google's side, for an account that already exists (“Reconnect”). rights: what is
+ * asked for a mail account.
+ */
+export function authorizationUrl(purpose: Purpose = 'drive', loginHint?: string, rights: Right[] = ['send']): string {
   const clientId = getSecret(KEYS.clientId);
   if (!clientId) throw new Error(t('First save the Google OAuth client ID (Tools → Google Drive).'));
   const state = crypto.randomBytes(16).toString('hex');
-  pendingStates.set(state, { expires: Date.now() + 10 * 60_000, purpose });
+  pendingStates.set(state, { expires: Date.now() + 10 * 60_000, purpose, rights, known: !!loginHint });
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri(),
     response_type: 'code',
-    scope: (purpose === 'mail' ? MAIL_SCOPES : SCOPES).join(' '),
+    scope: (purpose === 'mail' ? [...rights.map((right) => RIGHT_SCOPES[right]), 'openid', 'email'] : SCOPES).join(' '),
     access_type: 'offline',
     state,
     // To receive a refresh_token on each connection. For mail, choose the address (several can be added), and without
-    // the permissions already granted to Drive: the token of a mail account can only send.
+    // the permissions already granted to Drive: the token of a mail account can only do what was asked here.
     ...(purpose === 'mail' ? { prompt: 'consent select_account' } : { prompt: 'consent', include_granted_scopes: 'true' }),
     ...(loginHint ? { login_hint: loginHint } : {}),
   });
   return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
 }
 
-/** An authorization to send emails: the address of the Google account and its refresh token. */
+/** The authorization of a mail account: the address of the Google account, its refresh token and its rights. */
 export interface MailGrant {
   purpose: 'mail';
   email: string;
   refreshToken: string;
+  granted: Right[];
+  /** Asked for, but unticked on Google's screen. */
+  missing: Right[];
+  /** Started from an account that already exists (“Reconnect”), and not to add one. */
+  known: boolean;
 }
 
 export async function handleCallback(code: string, state: string): Promise<{ purpose: 'drive' } | MailGrant> {
@@ -134,13 +146,19 @@ export async function handleCallback(code: string, state: string): Promise<{ pur
   const tokens = await tokenRequest({ grant_type: 'authorization_code', code, redirect_uri: redirectUri() });
   if (!tokens.refresh_token) throw new Error(t('Google did not return a refresh token: start the connection again.'));
   if (pending.purpose === 'mail') {
-    // Google's screen lets you untick sending: without it, the account would be useless.
-    if (!(tokens.scope ?? '').split(' ').includes(GMAIL_SEND)) {
-      throw new Error(t('Google did not grant permission to send emails: start again and check “Send email on your behalf”.'));
+    // Google's screen lets you untick each right: with none left, the account would be useless.
+    const scopes = (tokens.scope ?? '').split(' ');
+    const granted = pending.rights.filter((right) => scopes.includes(RIGHT_SCOPES[right]));
+    if (granted.length === 0) {
+      throw new Error(
+        pending.rights.join() === 'send'
+          ? t('Google did not grant permission to send emails: start again and check “Send email on your behalf”.')
+          : t('Google did not grant any permission: start again and check the boxes on its screen.'),
+      );
     }
     const email = await userEmail(tokens.access_token);
     if (!email) throw new Error(t('Google did not give the account’s address: start the connection again.'));
-    return { purpose: 'mail', email, refreshToken: tokens.refresh_token };
+    return { purpose: 'mail', email, refreshToken: tokens.refresh_token, granted, missing: pending.rights.filter((right) => !granted.includes(right)), known: pending.known };
   }
   // The account and its tokens change together, even if Google does not return the address.
   const email = await userEmail(tokens.access_token);

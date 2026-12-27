@@ -80,8 +80,8 @@ previous one, leave feedback the agent will read next time, or try other models 
 ### And also
 
 - **A notebook**: the shared memory of your agents. You choose who reads each note.
-- **Tools**: web, email, Google Drive, files and PDFs, SSH servers, and any MCP server, including the whole official
-  registry.
+- **Tools**: web, email (sending and reading), Google Calendar, Google Drive, files and PDFs, SSH servers, and any MCP
+  server, including the whole official registry.
 - **Your phone**: Ava installs as an app (PWA), with notifications by topic and quiet hours.
 - **A calendar and a spending page**: what ran, what comes next, and what each agent costs.
 
@@ -111,8 +111,8 @@ Without Docker, with Node 24 and git: `git clone https://github.com/harkham/ava.
 the folder.
 
 Schedules, webhooks and phone notifications need Ava to run all the time, on a server with HTTPS. The
-[installation guide](docs/installation.md) covers that, along with Google Drive, email, voice, backups, updates and
-environment variables.
+[installation guide](docs/installation.md) covers that, along with Google Drive, email, calendar, voice, backups,
+updates and environment variables.
 
 ## Security and data
 

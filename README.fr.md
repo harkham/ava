@@ -81,8 +81,8 @@ laboratoire.
 ### Et aussi
 
 - **Un carnet** : la mémoire commune de tes agents. Tu choisis qui lit chaque note.
-- **Des outils** : le web, le mail, Google Drive, les fichiers et les PDF, les serveurs SSH, et n'importe quel serveur
-  MCP, dont tout le registre officiel.
+- **Des outils** : le web, le mail (envoi et lecture), Google Agenda, Google Drive, les fichiers et les PDF, les serveurs
+  SSH, et n'importe quel serveur MCP, dont tout le registre officiel.
 - **Ton téléphone** : Ava s'installe comme une app (PWA), avec des notifications par sujet et des heures de silence.
 - **Un calendrier et une page de dépenses** : ce qui a tourné, ce qui est prévu, et ce que coûte chaque agent.
 
@@ -110,8 +110,8 @@ Sans Docker, avec Node 24 et git : `git clone https://github.com/harkham/ava.git
 dossier.
 
 Les horaires, les webhooks et les notifications du téléphone demandent qu'Ava tourne en continu, sur un serveur en HTTPS.
-Le [guide d'installation](docs/installation.md) l'explique, avec Google Drive, le mail, la voix, les sauvegardes, les
-mises à jour et les variables d'environnement.
+Le [guide d'installation](docs/installation.md) l'explique, avec Google Drive, le mail, l'agenda, la voix, les sauvegardes,
+les mises à jour et les variables d'environnement.
 
 ## Sécurité et données
 

@@ -4615,7 +4615,11 @@ button.small-button {
   padding: 8px 0;
   border-top: 1px solid var(--line);
 }
-.mail-form {
+.mail-form,
+.google-rights {
+  margin: 0;
+}
+.google-rights p {
   margin: 0;
 }
 .mail-recent {

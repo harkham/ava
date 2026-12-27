@@ -5,6 +5,7 @@ import type { AnyTool } from '../core/types.ts';
 import { notebookTools } from './notebook.ts';
 import { googleDriveTools, googleStatus } from './google-drive.ts';
 import { listMailAccounts } from '../core/mail.ts';
+import { calendarTools } from './calendar.ts';
 import { listDevices } from '../core/push.ts';
 import { mailTools } from './mail.ts';
 import { workFileTools } from './work-files.ts';
@@ -55,12 +56,22 @@ export const packs: Pack[] = [
     id: 'mail',
     name: 'Mail##tool pack',
     description:
-      'Send emails from your accounts (Google or SMTP), with attachments: a file from the run (a letter as a PDF), from the shared folder, or written on the spot. With your approval by default.',
+      'Send emails from your accounts (Google or SMTP), with attachments, with your approval by default. Search and read the emails of the accounts you allow, without changing anything.',
     tools: mailTools,
     status: () => {
-      const accounts = listMailAccounts().length;
+      const accounts = listMailAccounts().filter((a) => a.rights.send || a.rights.read).length;
       if (accounts === 0) return { ready: false, message: t('Add a mail account') };
       return { ready: true, message: tn(accounts, '{n} account', '{n} accounts') };
+    },
+  },
+  {
+    id: 'agenda',
+    name: 'Google Calendar',
+    description: 'Read the events of your Google Calendar: the day, the week, a search. Nothing is created or changed.',
+    tools: calendarTools,
+    status: () => {
+      const accounts = listMailAccounts().filter((a) => a.rights.calendar).length;
+      return accounts > 0 ? { ready: true, message: tn(accounts, '{n} account', '{n} accounts') } : { ready: false, message: t('Connect a Google account') };
     },
   },
   {

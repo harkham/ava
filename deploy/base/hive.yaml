@@ -97,9 +97,9 @@ spec:
             claimName: hive-data
 ---
 # Ingress: only Traefik (the one from k3s, in kube-system). Egress: DNS, HTTPS to the internet (Claude API, MCP registry,
-# npm, GitHub, Google), SMTP to the internet (465 and 587: sending emails, Mail pack) and SSH to the internet (22: the
-# Servers pack). Any other access (a cluster service for an MCP server, an SSH server on the local network or on another
-# port…) is added in your configuration.
+# npm, GitHub, Google), SMTP and IMAP to the internet (465, 587 and 993: sending and reading emails, Mail pack) and SSH to
+# the internet (22: the Servers pack). Any other access (a cluster service for an MCP server, an SSH server on the local
+# network or on another port…) is added in your configuration.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -139,6 +139,7 @@ spec:
         - { port: 443, protocol: TCP }
         - { port: 465, protocol: TCP }
         - { port: 587, protocol: TCP }
+        - { port: 993, protocol: TCP }
         - { port: 22, protocol: TCP }
 ---
 apiVersion: networking.k8s.io/v1

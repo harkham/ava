@@ -554,21 +554,26 @@ export const driveSheetAppend = defineTool({
 export const googleDriveTools = [driveSearch, driveList, driveRead, driveCreateDocument, driveSheetAppend];
 
 /** Forces a renewal even if the short-lived token is still valid. Reads only the metadata of the allowed folder. */
-export async function probeDrive(): Promise<string | null> {
+export async function probeDrive(): Promise<{ message: string; lost: boolean } | null> {
+  // lost: only you can restore access. Otherwise, the next check may succeed.
+  const lost = (message: string) => ({ message, lost: true });
+  const later = (message: string) => ({ message, lost: false });
   const refresh = getSecret(KEYS.refreshToken);
-  if (!refresh) return t('Not connected');
+  if (!refresh) return lost(t('Not connected'));
   try {
     const token = await googleAccessToken(refresh);
     const folder = encodeURIComponent(allowedFolder()?.id ?? 'root');
     const response = await fetch(DRIVE + '/files/' + folder + '?fields=id,trashed&supportsAllDrives=true', {
       headers: { authorization: `Bearer ${token.value}` }, signal: AbortSignal.timeout(10_000),
     });
-    if (response.status === 401) return t('Access refused · reconnect Drive');
-    if ([403, 404].includes(response.status)) return t('Check the folder’s permissions');
-    if (!response.ok) return t('Drive unavailable · try again');
+    if (response.status === 401) return lost(t('Access refused · reconnect Drive'));
+    // Google also answers 403 when it limits the requests.
+    if (response.status === 403 && /rateLimit/i.test(await response.text())) return later(t('Drive unavailable · try again'));
+    if ([403, 404].includes(response.status)) return lost(t('Check the folder’s permissions'));
+    if (!response.ok) return later(t('Drive unavailable · try again'));
     const file = await response.json() as { id?: string; trashed?: boolean };
-    return file.id && !file.trashed ? null : t('Folder not accessible');
+    return file.id && !file.trashed ? null : lost(t('Folder not accessible'));
   } catch (error) {
-    return (error as { code?: string })?.code === 'invalid_grant' ? t('Access expired or revoked · reconnect Drive') : t('Check failed · try again');
+    return (error as { code?: string })?.code === 'invalid_grant' ? lost(t('Access expired or revoked · reconnect Drive')) : later(t('Check failed · try again'));
   }
 }

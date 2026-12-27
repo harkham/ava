@@ -8,6 +8,7 @@ import { useFavorites } from '../favorites';
 import { AgentEmblem, ago, dateTime, ErrorBox, Icon, StatusBadge, usd, useData } from '../lib';
 import { LiveTree } from '../Live';
 import { Markdown } from '../markdown';
+import { PauseCards } from '../pauses';
 import { defaultLayout, loadLayout, moveWidget, saveLayout, WIDGETS, type Layout, type WidgetId } from '../widgets';
 import { form, locale, t, tr } from '../language';
 
@@ -33,12 +34,12 @@ export function TodayPage() {
   };
 
   if (!data) return error ? <ErrorBox message={error} /> : <p>{t('Reading the activity…')}</p>;
-  const decisions = data.approvals + data.questions;
+  const decisions = data.approvals + data.questions + data.improvements.filter((i) => i.status === 'proposed').length;
   const content: Record<WidgetId, () => ReactNode> = {
     nouveautes: () => <SinceVisit diagnostic={data} />,
     direct: () => <Direct data={data} />,
     examiner: () => <ToExamine data={data} decisions={decisions} />,
-    briefing: () => <Briefing data={data} />,
+    briefing: () => <DailyMessage />,
     dernieres: () => <LastRuns data={data} />,
     favoris: () => <FavoriteList data={data} />,
     consommation: () => <Spending />,
@@ -102,6 +103,7 @@ export function TodayPage() {
           </span>
         </a>
       )}
+      <PauseCards data={data} />
       <NewVersion update={data.update} onHidden={reload} />
       {editing && (
         <div className="widget-editor">
@@ -209,29 +211,26 @@ function ToExamine({ data, decisions }: { data: Diagnostic; decisions: number })
   );
 }
 
-/** The latest report from the Briefing agent, if it is installed. */
-function Briefing({ data }: { data: Diagnostic }) {
-  const agent = data.agents.find((a) => a.id === 'briefing');
-  const { data: runs } = useData(() => (agent ? api.runs('briefing', 10) : Promise.resolve([])), [!!agent], 60_000);
-  if (!agent) {
-    return (
-      <p className="muted">
-        {tr('Every morning, a summary of your agents’ reports, here. <a>Install the Briefing agent</a>', { a: (x) => <a href="#/library">{x}</a> })}
-      </p>
-    );
-  }
-  const last = runs?.find((r) => r.status === 'termine' && !r.dry_run && !r.conversation_id && r.result?.trim());
-  if (!last) {
-    return (
-      <p className="muted">
-        {t('No briefing yet.')} {agent.next ? <>{t('The first one arrives {next}.', { next: ago(agent.next) })}</> : <a href="#/agents/briefing/settings">{t('Enable its schedule')}</a>}
-      </p>
-    );
-  }
+/** The message of the day in short: the text of the Briefing agent if there is one, otherwise who has something new. */
+function DailyMessage() {
+  const { data, error } = useData(activityApi.daily, [], 60_000);
+  if (!data) return error ? <ErrorBox message={error} /> : <p className="muted">{t('Reading…')}</p>;
+  const fresh = data.news.filter((n) => !n.unchanged || n.error);
   return (
     <>
-      <div className="widget-report"><Markdown text={last.result!} /></div>
-      <p className="muted small">{dateTime(last.started_at)} · <a href={`#/runs/${last.id}`}>{t('Read in full')}</a> · <a href={`#/chat/report/${last.id}`}>{t('Discuss it')}</a></p>
+      {data.briefing ? (
+        <div className="widget-report"><Markdown text={data.briefing.text} /></div>
+      ) : fresh.length > 0 ? (
+        fresh.slice(0, 4).map((n) => (
+          <a className="today-row" key={n.agentId} href={`#/runs/${n.runId}`}>
+            <div><strong>{n.agentName}</strong><small className="news-preview">{n.error ?? n.highlights[0]}</small></div>
+            <StatusBadge status={n.status} />
+          </a>
+        ))
+      ) : (
+        <p className="muted">{t('Nothing new since {since}.', { since: dateTime(data.since) })}</p>
+      )}
+      <p className="muted small"><a href="#/daily">{t('Read it, decide and answer')}</a></p>
     </>
   );
 }
@@ -368,7 +367,7 @@ function SinceVisit({ diagnostic }: { diagnostic: Diagnostic }) {
       {items.length === 0 && <p className="muted">{t('No new finished runs.')}</p>}
       {items.slice(0, 5).map(r => (
         <a key={r.href} className="today-row" href={r.href}>
-          <div><strong>{r.title}</strong> · {ago(r.ended_at)}<small className="news-preview">{r.preview}</small></div>
+          <div><strong>{r.title}</strong> · {ago(r.ended_at)}<small className="news-preview">{r.preview.replace(/[*_`#]/g, '')}</small></div>
           <StatusBadge status={r.status} />
         </a>
       ))}

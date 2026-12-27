@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, activityApi, type Run, type RunEvent } from '../api';
 import { progressItems, wordsOf, summarizeDetails } from '../progress';
 import { reportPrompt } from '../dots';
+import { Feedback } from '../improvements';
 import { DotPrompt } from './Dots';
 import { Markdown } from '../markdown';
 import { dateTime, duration, ErrorBox, fileSize, Fold, go, Icon, Json, StatusBadge, tokens, usd, useData } from '../lib';
@@ -58,9 +59,6 @@ export function RunPage({ id }: { id: number }) {
   if (error && !run) return <ErrorBox message={error} />;
   if (!run) return <p className="muted">{t('Loading…')}</p>;
   const agent = agents?.find((a) => a.id === run.agent_id);
-  // Your feedback goes into the notebook, which the template and chat harnesses put in their prompt. An agent deleted
-  // since then no longer receives any.
-  const feedbackPossible = run.status !== 'en_cours' && agent !== undefined;
 
   const chooseMode = (choice: Mode) => {
     setMode(choice);
@@ -69,6 +67,8 @@ export function RunPage({ id }: { id: number }) {
 
   const start = events.find(e => e.type === 'debut')?.data as { sourceId?: number; extra?: string } | undefined;
   const source = start?.sourceId;
+  // An agent deleted since then no longer receives any feedback; a trial is judged from the original run.
+  const feedbackPossible = (run.status === 'termine' || run.status === 'erreur') && agent !== undefined && !source;
   const contextual = !!(start?.extra || run.parent_run_id || run.trigger === 'chat' || source);
 
   const relaunch = async (dryRun: boolean) => {
@@ -188,7 +188,7 @@ export function RunPage({ id }: { id: number }) {
         </section>
       )}
       <RunFiles runId={run.id} status={run.status} />
-      {feedbackPossible && <Feedback key={run.id} runId={run.id} agentName={agent.name} />}
+      {feedbackPossible && <Feedback key={run.id} run={run} agentName={agent.name} />}
 
       <div className="journal-head">
         <h2 className="section-title">{t('Log')}</h2>
@@ -206,70 +206,6 @@ export function RunPage({ id }: { id: number }) {
 }
 
 /** The files of the run: can be downloaded until they are deleted (at the end of the run). */
-/**
- * Your feedback on the run: added to the agent's feedback note in the notebook (pinned, read by that agent only), which
- * it reads again at each run. What you type stays here, safe from the refresh of the run every 10 seconds.
- */
-function Feedback({ runId, agentName }: { runId: number; agentName: string }) {
-  const [opinion, setOpinion] = useState<'bien' | 'a_corriger'>();
-  const [text, setExactText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const [added, setAdded] = useState<string>();
-
-  async function send() {
-    if (!opinion) return;
-    setBusy(true);
-    setError(undefined);
-    try {
-      setAdded((await api.addFeedback(runId, opinion, text)).title);
-      setOpinion(undefined);
-      setExactText('');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
-    setBusy(false);
-  }
-
-  return (
-    <section className="feedback">
-      <h2 className="section-title">{t('Your feedback')}</h2>
-      <p className="muted small">
-        {t('What {agentName} should remember from now on. Your feedback is added to its feedback note in the notebook, pinned: it reads it on every run, and you can rewrite it.', { agentName })}
-      </p>
-      <div className="visibility" role="radiogroup" aria-label={t('Your opinion')}>
-        <label className="check">
-          <input type="radio" name="feedback-opinion" checked={opinion === 'bien'} onChange={() => setOpinion('bien')} />
-          <span>{t('Good')}</span>
-        </label>
-        <label className="check">
-          <input type="radio" name="feedback-opinion" checked={opinion === 'a_corriger'} onChange={() => setOpinion('a_corriger')} />
-          <span>{t('To improve')}</span>
-        </label>
-      </div>
-      <textarea
-        rows={3}
-        maxLength={1000}
-        value={text}
-        onChange={(e) => setExactText(e.target.value)}
-        aria-label={t('What it should remember')}
-        placeholder={opinion === 'bien' ? t('e.g. This format is perfect, keep it.') : t('e.g. Too long: three lines at most. No temporary contracts.')}
-      />
-      <ErrorBox message={error} />
-      <div className="row">
-        <button className="primary" disabled={busy || !opinion || !text.trim()} onClick={send}>
-          {t('Add to the notebook')}
-        </button>
-        {added && (
-          <span className="muted small">
-            {tr('Added to the note <a>“{added}”</a>.', { added, a: (x) => <a href="#/notebook">{x}</a> })}
-          </span>
-        )}
-      </div>
-    </section>
-  );
-}
-
 function RunFiles({ runId, status }: { runId: number; status: string }) {
   const { data: files } = useData(() => api.runFiles(runId), [runId, status]);
   if (!files || files.length === 0) return null;

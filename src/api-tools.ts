@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { config } from './config.ts';
-import { lastDriveCheck } from './core/diagnostic.ts';
+import { lastDriveCheck } from './core/connections.ts';
 import { curated } from './core/catalog.ts';
 import { closeClient, deleteMcpServer, getMcpServer, ID_PATTERN, refreshTools, saveMcpServer } from './core/mcp.ts';
 import { disconnectOAuth, finishOAuth, oauthStatus, saveOAuthClient, startOAuth } from './core/mcp-oauth.ts';

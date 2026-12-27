@@ -88,7 +88,10 @@ src/
     notes.ts, state.ts, approvals.ts, questions.ts, settings.ts, scheduler.ts, watch.ts, budget.ts
     conversations.ts  chat conversations
     memory.ts         decisions, suggestions and versions of the instructions
+    connections.ts, pauses.ts  checking connections without a model; pausing agents and catching up
     laboratory.ts     comparing answers from a log
+    improvements.ts   the changes an agent proposes to its instructions, tried in the lab before you decide
+    daily.ts          the message of the day: what it says, and when it is sent
     attachments.ts    files attached to the chat, sent to the provider's Files API, with a copy here
     activity.ts       what is running, what ran over a period, costs day by day
     compare.ts        what changes from one report to the next

@@ -10,6 +10,8 @@ export const NotificationPrefs = z.object({
   quiet: z.object({ from: Hour, to: Hour }).nullable(),
   /** The same message coming back within 6 hours (a failure at every due time) is sent only once. */
   group: z.boolean(),
+  /** When the message of the day arrives (daily.ts), null: never. */
+  daily: Hour.nullable(),
 });
 export type NotificationPrefs = z.infer<typeof NotificationPrefs>;
 
@@ -21,8 +23,17 @@ function write(key: string, value: unknown): void {
   db().prepare('INSERT INTO hive_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').run(key, JSON.stringify(value));
 }
 
-export const notificationPrefs = (): NotificationPrefs => read('notifications', { quiet: null, group: true });
+export const notificationPrefs = (): NotificationPrefs => ({ quiet: null, group: true, daily: '07:30', ...read<Partial<NotificationPrefs>>('notifications', {}) });
 export const saveNotificationPrefs = (prefs: NotificationPrefs): void => write('notifications', prefs);
+
+/** The message of the day (daily.ts): the last day dealt with, when the last one went out, and since when it counts. */
+export interface DailyState {
+  day: string;
+  at: string | null;
+  since: string | null;
+}
+export const dailyState = (): DailyState | null => read<DailyState | null>('daily', null);
+export const saveDailyState = (state: DailyState): void => write('daily', state);
 
 /** The detail of the logs is erased after this number of days (null, at first: everything is kept). */
 export const journalDays = (): number | null => read<{ days: number | null }>('journaux', { days: null }).days;

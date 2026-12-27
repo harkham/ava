@@ -205,6 +205,24 @@ export async function refreshTools(id: string): Promise<McpTool[]> {
   }
 }
 
+/**
+ * Does the server answer? With the connection the agents use, kept if it works and opened again once if it does not. The
+ * error is kept for the interface, as when the tools are refreshed.
+ */
+export async function pingServer(id: string): Promise<void> {
+  const ask = async () => void (await (await getClient(id)).listTools(undefined, { timeout: 20_000 }));
+  try {
+    await ask().catch(async () => {
+      await closeClient(id);
+      await ask();
+    });
+    db().prepare('UPDATE mcp_servers SET last_error = NULL WHERE id = ?').run(id);
+  } catch (error) {
+    db().prepare('UPDATE mcp_servers SET last_error = ? WHERE id = ?').run(error instanceof Error ? error.message : String(error), id);
+    throw error;
+  }
+}
+
 /** Calls a tool and turns its result into text for Claude. An error reported by the server is thrown. */
 export async function callMcpTool(id: string, name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<string> {
   let client = await getClient(id);

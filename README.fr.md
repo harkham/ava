@@ -58,6 +58,25 @@ Un agent se lance à la demande, selon un horaire, à l'appel d'un webhook, ou *
 vérifie elle-même sans appeler de modèle, donc sans coût. Chaque agent peut avoir son modèle et un plafond de dépenses
 par mois. La bibliothèque propose des agents prêts à installer, comme un briefing du matin ou un bilan de la semaine.
 
+Un agent n'échoue pas en silence. Si un service dont il a besoin est coupé, Ava le met en pause avant qu'il ne tourne pour
+rien, t'envoie une seule notification avec un bouton pour reconnecter, puis lui fait rattraper ce qu'il a manqué.
+
+### Des agents qui s'améliorent, avec ton accord
+
+![Un changement proposé, en anglais : la ligne ajoutée aux instructions de l'agent, les boutons pour décider, puis ses réponses avant et après.](docs/improvement.jpg)
+
+Dis ce qui ne va pas dans un rapport : l'agent propose un changement de ses instructions, essayé sur des exécutions
+passées. Tu vois les réponses avant et après, puis tu acceptes ou non. Après trois échecs de suite, il cherche la cause
+tout seul.
+
+### Une fois par jour, l'essentiel
+
+![Le message du jour, en anglais : une question, un changement proposé et deux suppressions à décider sur place, et un champ pour répondre à Ava.](docs/daily.jpg)
+
+Chaque matin, Ava envoie un seul message : ce qui est nouveau, ce qui attend ta décision et ce qui est prévu. Tu décides
+sur place et tu lui réponds en bas de la page. Il est écrit sans appeler de modèle, donc sans coût. Si elle n'a rien à
+dire, elle se tait.
+
 ### Tu gardes la main
 
 ![La page À valider, en anglais : un agent attend une réponse, et deux suppressions de notes attendent un accord, une par une ou ensemble.](docs/approvals.jpg)
@@ -71,8 +90,8 @@ travail s'acceptent ensemble, après avoir vu la liste. La simulation lance un a
 ![La page d'une exécution, en anglais : sa durée, ses tokens, son coût, puis la réponse finale de l'agent.](docs/run.jpg)
 
 Chaque exécution garde sa tâche, sa réponse, sa durée, ses tokens, son coût et un journal tour par tour. Tu peux comparer
-un rapport au précédent, laisser un retour que l'agent relira, ou essayer d'autres modèles sur les mêmes données dans le
-laboratoire.
+un rapport au précédent, dire ce que l'agent devrait mieux faire, ou essayer d'autres modèles sur les mêmes données dans
+le laboratoire.
 
 ### Et aussi
 

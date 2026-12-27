@@ -2,10 +2,10 @@
 // screen do not have the same needs. Without React, so that it can be tested.
 import { t } from './language.ts';
 export const WIDGETS = {
+  briefing: { label: t('Message of the day'), column: 'left' },
   nouveautes: { label: t('Since your last visit'), column: 'left' },
   direct: { label: t('Live'), column: 'left' },
   examiner: { label: t('To review'), column: 'left' },
-  briefing: { label: t('Briefing'), column: 'left' },
   dernieres: { label: t('Last run per agent'), column: 'left' },
   favoris: { label: t('Favorites'), column: 'right' },
   consommation: { label: t('Spending'), column: 'right' },

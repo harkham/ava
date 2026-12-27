@@ -2,7 +2,8 @@
 import fs from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { checkDrive, diagnostic } from './core/diagnostic.ts';
+import { checkDrive } from './core/connections.ts';
+import { diagnostic } from './core/diagnostic.ts';
 import { config } from './config.ts';
 import { countPendingApprovals, listApprovals, originsOf, type Approval } from './core/approvals.ts';
 import { answerQuestion, countPendingQuestions, listQuestions, type Question } from './core/questions.ts';
@@ -11,6 +12,7 @@ import { MODELS } from './core/cost.ts';
 import { setGeneralModel, KEYS, generalModel, checkModel } from './core/providers.ts';
 import { PROVIDERS, providerOf, PROVIDER_NAME } from './core/llm.ts';
 import { db } from './core/db.ts';
+import { applyImprovement, countPendingImprovements, dismissImprovement, improve, improvementView, listImprovements, retryImprovement } from './core/improvements.ts';
 import { laboratory, startTrials } from './core/laboratory.ts';
 import { recentDecisions, saveRole, versions } from './core/memory.ts';
 import { listEvents } from './core/journal.ts';
@@ -35,8 +37,9 @@ import {
   type ReadyAgent,
 } from './core/registry.ts';
 import { acceptApproval, acceptApprovals, cancelRun, isAgentRunning, rejectApproval, rejectApprovals, startRun } from './core/runner.ts';
-import { agentMonthCost, getRun, lastRun, listRuns, historyPage, sinceVisit, monthCosts, monthStart, stats } from './core/runs.ts';
+import { agentMonthCost, getRun, lastRun, listRuns, historyPage, setOpinion, sinceVisit, monthCosts, monthStart, stats } from './core/runs.ts';
 import { disableReports, enableReports, reportStatus } from './core/report-exports.ts';
+import { pauseOf, resumeAgent } from './core/pauses.ts';
 import { nextRunOf, previewSchedule, refreshSchedules } from './core/scheduler.ts';
 import { search } from './core/search.ts';
 import { updateInfo } from './core/updates.ts';
@@ -66,6 +69,7 @@ function summary(agent: LoadedAgent) {
     running: isAgentRunning(agent.id),
     lastRun: lastRun(agent.id) ?? null,
     nextRun: nextRunOf(agent.id),
+    pause: pauseOf(agent.id),
   };
 }
 
@@ -111,6 +115,7 @@ export async function registerApi(app: FastifyInstance): Promise<void> {
     ...stats(),
     pendingApprovals: countPendingApprovals(),
     pendingQuestions: countPendingQuestions(),
+    pendingImprovements: countPendingImprovements(),
     unreadNotifications: countUnreadNotifications(),
     models: MODELS,
     sourceEditing: config.sourceEditing,
@@ -182,7 +187,7 @@ export async function registerApi(app: FastifyInstance): Promise<void> {
   app.delete('/api/agents/:id', async (req) => {
     const { id } = AgentParam.parse(req.params);
     if (id === CHAT_AGENT) throw badRequest(t('Ava is the assistant of the Chat page: it cannot be deleted.'));
-    if (isAgentRunning(id)) throw badRequest(t('This agent is working right now: stop it or wait until it finishes.'));
+    if (isAgentRunning(id, { trials: true })) throw badRequest(t('This agent is working right now: stop it or wait until it finishes.'));
     await deleteAgent(id);
     refreshSchedules();
     return { ok: true };
@@ -247,6 +252,12 @@ export async function registerApi(app: FastifyInstance): Promise<void> {
     const settings = saveSettings(agent, patch);
     refreshSchedules();
     return settings;
+  });
+
+  // A paused agent: it runs now, then follows its schedule again.
+  app.post('/api/agents/:id/resume', async (req) => {
+    resumeAgent(AgentParam.parse(req.params).id);
+    return { ok: true };
   });
 
   app.get('/api/agents/:id/reports', async (req) => {
@@ -410,7 +421,37 @@ export async function registerApi(app: FastifyInstance): Promise<void> {
     if (!run) throw notFound(t('Run #{id} not found', { id }));
     const agent = getAgent(run.agent_id);
     if (!agent) throw notFound(t('The agent {agent_id} no longer exists.', { agent_id: run.agent_id }));
+    setOpinion(id, opinion);
     return addFeedback({ agentId: agent.id, agentName: agent.def?.name ?? agent.id, runId: id, what: opinion === 'bien' ? t('Good') : t('To fix'), text });
+  });
+  // One tap, without a word: the runs you found good are those a change is tried on (improvements.ts).
+  app.put('/api/runs/:id/opinion', async (req) => {
+    const { id } = Id.parse(req.params);
+    const { opinion } = z.object({ opinion: z.enum(['bien', 'a_corriger']).nullable() }).parse(req.body);
+    if (!getRun(id)) throw notFound(t('Run #{id} not found', { id }));
+    setOpinion(id, opinion);
+    return { ok: true };
+  });
+
+  // ---- The changes an agent proposes to its instructions
+  const Remark = z.string().trim().max(1000);
+  app.post('/api/runs/:id/improve', async (req) => {
+    const { comment } = z.object({ comment: Remark.optional() }).parse(req.body ?? {});
+    return { id: improve({ runId: Id.parse(req.params).id, comment }).id };
+  });
+  app.get('/api/improvements', async (req) => {
+    const query = z.object({ run: z.coerce.number().int().positive().optional(), agent: z.string().optional() }).parse(req.query);
+    return listImprovements({ runId: query.run, agentId: query.agent });
+  });
+  app.get('/api/improvements/:id', async (req) => improvementView(Id.parse(req.params).id));
+  app.post('/api/improvements/:id/apply', async (req) => applyImprovement(Id.parse(req.params).id));
+  app.post('/api/improvements/:id/dismiss', async (req) => {
+    dismissImprovement(Id.parse(req.params).id);
+    return { ok: true };
+  });
+  app.post('/api/improvements/:id/retry', async (req) => {
+    const { remark } = z.object({ remark: Remark.min(1) }).parse(req.body);
+    return { id: retryImprovement(Id.parse(req.params).id, remark).id };
   });
 
   // ---- Notebook

@@ -546,6 +546,54 @@ const migrations: string[] = [
   ALTER TABLE mail_accounts ADD COLUMN imap_host TEXT;
   ALTER TABLE mail_accounts ADD COLUMN imap_port INTEGER;
   `,
+  `
+  -- The connections that are cut, and the scheduled agents paused because of them, or after several failures in a row
+  -- (pauses.ts).
+  CREATE TABLE outages (
+    connection TEXT PRIMARY KEY,                -- model:anthropic, google-drive, mail:3, mcp:calendar
+    message    TEXT NOT NULL,
+    lost       INTEGER NOT NULL,                -- 1: access refused, only you can restore it; 0: no answer for now
+    since      TEXT NOT NULL,
+    notified   INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE agent_pauses (
+    agent_id   TEXT PRIMARY KEY,
+    connection TEXT,                            -- null: several failures in a row
+    run_id     INTEGER,                         -- the run that failed, if there is one
+    since      TEXT NOT NULL,
+    missed     INTEGER NOT NULL DEFAULT 0,      -- the due times that went by
+    ignored    INTEGER NOT NULL DEFAULT 0,      -- you asked the agent to work without this connection
+    not_before TEXT                             -- a new try, but not before this time
+  );
+  `,
+  `
+  -- Agents that improve with your agreement (improvements.ts): what you thought of a run (bien, a_corriger), and the
+  -- changes to its instructions an agent proposes, tried on past runs before you decide.
+  ALTER TABLE runs ADD COLUMN opinion TEXT;
+  CREATE TABLE improvements (
+    id          INTEGER PRIMARY KEY,
+    agent_id    TEXT NOT NULL,
+    run_id      INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    previous_id INTEGER REFERENCES improvements(id) ON DELETE SET NULL, -- you asked for another version of this one
+    comment     TEXT,                           -- your remark; null: after a failure, without a remark
+    status      TEXT NOT NULL,                  -- running | proposed | none | failed | applied | dismissed | replaced
+    explanation TEXT,
+    role_before TEXT,
+    role_after  TEXT,
+    trials      TEXT NOT NULL DEFAULT '[]',     -- the runs that tried it (JSON: numbers)
+    cost_usd    REAL NOT NULL DEFAULT 0,
+    error       TEXT,
+    created_at  TEXT NOT NULL,
+    decided_at  TEXT
+  );
+  CREATE INDEX improvements_agent ON improvements(agent_id, status);
+  `,
+  `
+  -- The message of the day (daily.ts). A conversation opened by answering it keeps the text you were reading. The
+  -- devices already subscribed receive it: each one can turn it off in Settings.
+  ALTER TABLE conversations ADD COLUMN about_day TEXT;
+  UPDATE push_devices SET topics = json_insert(topics, '$[#]', 'daily') WHERE json_valid(topics) AND json_array_length(topics) > 0;
+  `,
 ];
 
 let database: DatabaseSync | undefined;

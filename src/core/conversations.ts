@@ -20,14 +20,14 @@ export interface Conversation {
 
 const COLUMNS = 'id, agent_id, title, pinned, archived, about_run_id, created_at, updated_at';
 
-export function createConversation(agentId: string, firstMessage: string, aboutRunId?: number): Conversation {
+export function createConversation(agentId: string, firstMessage: string, about: { runId?: number; day?: string } = {}): Conversation {
   // The title: the beginning of the first message, on one line.
   const line = firstMessage.replace(/\s+/g, ' ').trim();
   const title = line.length > 70 ? `${line.slice(0, 69)}…` : line;
   const at = now();
   const { lastInsertRowid } = db()
-    .prepare('INSERT INTO conversations (agent_id, title, about_run_id, exposed, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?)')
-    .run(agentId, title || t('Conversation'), aboutRunId ?? null, at, at);
+    .prepare('INSERT INTO conversations (agent_id, title, about_run_id, about_day, exposed, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?)')
+    .run(agentId, title || t('Conversation'), about.runId ?? null, about.day ?? null, at, at);
   return getConversation(Number(lastInsertRowid))!;
 }
 
@@ -75,7 +75,7 @@ export function markExposed(id: number): void {
 }
 
 /** The report a conversation is about: the run's task and result, if there is one. */
-export function aboutRun(runId: number | null): ConversationAbout | null {
+function aboutRun(runId: number | null): ConversationAbout | null {
   if (runId === null) return null;
   const run = db().prepare('SELECT id, agent_id, task, result, started_at FROM runs WHERE id = ?').get(runId) as
     | { id: number; agent_id: string; task: string; result: string | null; started_at: string }
@@ -91,16 +91,23 @@ export function aboutRun(runId: number | null): ConversationAbout | null {
   };
 }
 
+/** What a conversation is about: a report, or the message of the day you answered. */
+export function aboutOf(id: number): ConversationAbout | null {
+  const row = db().prepare('SELECT about_run_id, about_day, created_at FROM conversations WHERE id = ?').get(id) as
+    | { about_run_id: number | null; about_day: string | null; created_at: string }
+    | undefined;
+  if (!row?.about_day) return aboutRun(row?.about_run_id ?? null);
+  return { runId: null, agentId: '', agentName: 'Ava', task: '', report: row.about_day, startedAt: row.created_at };
+}
+
 /** What the harness sees of the conversation: the history, and a way to replace it at the end of a reply. */
 export function conversationFor(id: number): ConversationApi {
-  const row = db().prepare('SELECT history, about_run_id FROM conversations WHERE id = ?').get(id) as
-    | { history: string; about_run_id: number | null }
-    | undefined;
+  const row = db().prepare('SELECT history FROM conversations WHERE id = ?').get(id) as { history: string } | undefined;
   if (!row) throw new Error(t('Conversation #{id} not found', { id }));
   return {
     id,
     history: compactHistory(parseJson<BetaMessageParam[]>(row.history) ?? []),
-    about: aboutRun(row.about_run_id),
+    about: aboutOf(id),
     save(messages) {
       db().prepare('UPDATE conversations SET history = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(messages), now(), id);
     },

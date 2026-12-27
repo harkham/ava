@@ -2,6 +2,7 @@
 import { t, type Language } from './language';
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+export type Opinion = 'bien' | 'a_corriger';
 export type RunStatus = 'en_cours' | 'termine' | 'erreur' | 'annule' | 'interrompu';
 
 export interface WatchFilter {
@@ -60,6 +61,8 @@ export interface Run {
   ended_at: string | null;
   conversation_id: number | null;
   parent_run_id: number | null;
+  /** What you thought of it, given in one tap. */
+  opinion: Opinion | null;
 }
 
 export interface AgentSummary {
@@ -76,6 +79,7 @@ export interface AgentSummary {
   running?: boolean;
   lastRun?: Run | null;
   nextRun?: string | null;
+  pause?: Pause | null;
 }
 
 export interface ToolInfo {
@@ -179,6 +183,7 @@ export interface Overview {
   costMonth: number;
   pendingApprovals: number;
   pendingQuestions: number;
+  pendingImprovements: number;
   unreadNotifications: number;
   models: string[];
   sourceEditing: boolean;
@@ -222,6 +227,32 @@ export interface Laboratory extends Variant {
   run: Run;
   trials: (Run & Variant & { batch: number; variant: number; rating: number | null })[];
 }
+/** A change an agent proposes to its instructions (src/core/improvements.ts). */
+export interface ImprovementSummary {
+  id: number;
+  agentId: string;
+  agentName: string;
+  runId: number;
+  status: 'running' | 'proposed' | 'none' | 'failed' | 'applied' | 'dismissed' | 'replaced';
+  /** Your remark; null: it started from a failure. */
+  comment: string | null;
+  explanation: string | null;
+  error: string | null;
+  createdAt: string;
+}
+export interface Improvement extends ImprovementSummary {
+  /** Line by line; null: too long to compare. */
+  changes: Array<{ kind: 'commun' | 'ajout' | 'retrait'; text: string }> | null;
+  roleAfter: string | null;
+  trials: Array<{
+    source: { id: number; task: string; startedAt: string; status: RunStatus; opinion: Opinion | null; result: string | null; error: string | null };
+    trial: { id: number; status: RunStatus; result: string | null; error: string | null };
+  }>;
+  cost: number;
+  decidedAt: string | null;
+  paused: boolean;
+  runError: string | null;
+}
 export interface News {
   at: string;
   runs: { id: number; agent_id: string; preview: string; status: RunStatus; ended_at: string }[];
@@ -260,6 +291,7 @@ export const api = {
   saveFile: (id: string, name: string, content: string, expected?: string) =>
     request<{ ok: boolean; restart: boolean }>('PUT', `/api/agents/${id}/files/${encodeURIComponent(name)}`, { content, expected }),
   saveSettings: (id: string, settings: Partial<Settings>) => request<Settings>('PUT', `/api/agents/${id}/settings`, settings),
+  resume: (id: string) => request<{ ok: boolean }>('POST', `/api/agents/${id}/resume`),
   watch: (id: string) => request<WatchInfo>('GET', `/api/agents/${id}/watch`),
   checkWatch: (id: string) => request<WatchState>('POST', `/api/agents/${id}/watch/check`),
   previewSchedule: (expression: string) =>
@@ -273,7 +305,15 @@ export const api = {
   runs: (agent?: string, limit = 50) => request<Run[]>('GET', `/api/runs?limit=${limit}${agent ? `&agent=${agent}` : ''}`),
   run: (id: number, after = 0) => request<{ run: Run; events: RunEvent[] }>('GET', `/api/runs/${id}?after=${after}`),
   cancelRun: (id: number) => request<{ cancelled: boolean }>('POST', `/api/runs/${id}/cancel`),
-  addFeedback: (id: number, opinion: 'bien' | 'a_corriger', text: string) => request<Note>('POST', `/api/runs/${id}/feedback`, { opinion, text }),
+  setOpinion: (id: number, opinion: Opinion | null) => request<{ ok: boolean }>('PUT', `/api/runs/${id}/opinion`, { opinion }),
+  improve: (runId: number, comment?: string) => request<{ id: number }>('POST', `/api/runs/${runId}/improve`, { comment }),
+  improvements: (filter: { run?: number; agent?: string } = {}) =>
+    request<ImprovementSummary[]>('GET', '/api/improvements' + (filter.run ? `?run=${filter.run}` : filter.agent ? `?agent=${filter.agent}` : '')),
+  improvement: (id: number) => request<Improvement>('GET', `/api/improvements/${id}`),
+  applyImprovement: (id: number) => request<{ resumed: boolean }>('POST', `/api/improvements/${id}/apply`),
+  dismissImprovement: (id: number) => request<{ ok: boolean }>('POST', `/api/improvements/${id}/dismiss`),
+  retryImprovement: (id: number, remark: string) => request<{ id: number }>('POST', `/api/improvements/${id}/retry`, { remark }),
+  addFeedback: (id: number, opinion: Opinion, text: string) => request<Note>('POST', `/api/runs/${id}/feedback`, { opinion, text }),
   notes: (agent?: string) => request<Note[]>('GET', '/api/notes' + (agent ? '?agent=' + agent : '')),
   createNote: (note: NoteInput) => request<Note>('POST', '/api/notes', note),
   updateNote: (id: number, note: Partial<NoteInput>) => request<Note>('PUT', `/api/notes/${id}`, note),
@@ -598,8 +638,9 @@ export interface ChatMessage {
   approvals: Array<Approval & { agentName: string }>;
 }
 /** The report a conversation opened with “Discuss” is about. */
+/** What a conversation is about: a report, or the message of the day (runId null). */
 export interface ConversationAbout {
-  runId: number;
+  runId: number | null;
   agentId: string;
   agentName: string;
   task: string;
@@ -627,10 +668,10 @@ export const chatApi = {
   // visible: the page is on screen (a reply that arrives needs no notification).
   conversation: (id: number, visible = false) =>
     request<ConversationDetail>('GET', `/api/conversations/${id}${visible ? '?visible=1' : ''}`),
-  // aboutRunId: the conversation starts from a report (“Discuss”), attached to the message.
+  // about: the conversation starts from a report (“Discuss”) or answers the message of the day, attached to the message.
   // voice: dictated in a voice conversation (Ava replies in short sentences, read aloud).
-  start: (message: string, files: ChatFile[] = [], aboutRunId?: number, voice = false) =>
-    request<{ id: number; runId: number }>('POST', '/api/conversations', { message, files, aboutRunId, voice }),
+  start: (message: string, files: ChatFile[] = [], about: { runId?: number; day?: boolean } = {}, voice = false) =>
+    request<{ id: number; runId: number }>('POST', '/api/conversations', { message, files, aboutRunId: about.runId, aboutDay: about.day, voice }),
   send: (id: number, message: string, files: ChatFile[] = [], voice = false) =>
     request<{ runId: number }>('POST', `/api/conversations/${id}/messages`, { message, files, voice }),
   remove: (id: number) => request<{ ok: boolean }>('DELETE', `/api/conversations/${id}`),
@@ -679,7 +720,7 @@ export const backupApi = {
 };
 
 // ---- Notifications
-export type PushTopic = 'validation' | 'chat' | 'erreur' | 'agent';
+export type PushTopic = 'daily' | 'validation' | 'chat' | 'erreur' | 'agent';
 export interface PushDevice {
   id: string;
   label: string;
@@ -740,6 +781,17 @@ export interface ServersView {
   servers: Server[];
 }
 
+/** A scheduled agent that stopped on its own (src/core/pauses.ts). */
+export interface Pause {
+  /** The connection that is cut; null: several failures in a row. */
+  connection: string | null;
+  reason: string;
+  since: string;
+  /** The due times that went by. */
+  missed: number;
+  runId: number | null;
+}
+
 export interface Diagnostic {
   at: string;
   costMonth: number;
@@ -750,6 +802,8 @@ export interface Diagnostic {
   /** No good backup for two days: the date of the last good one, if there is one. */
   backupOverdue: { lastOk: string | null } | null;
   update: UpdateInfo;
+  /** The changes that agents propose to their instructions, waiting for you or being written. */
+  improvements: ImprovementSummary[];
   agents: Array<{
     id: string;
     name: string;
@@ -758,7 +812,10 @@ export interface Diagnostic {
     reportProblem: string | null;
     last: { id: number; status: RunStatus; started_at: string; reason: string | null } | null;
     next: string | null;
+    pause: Pause | null;
   }>;
+  /** The connections that are cut, and the agents waiting for them. lost: only you can restore access. */
+  outages: Array<{ connection: string; name: string; message: string; lost: boolean; since: string; agents: Array<{ id: string; name: string; missed: number }> }>;
   connections: Array<{
     name: string;
     state: string;
@@ -821,6 +878,31 @@ export interface AgentTemplate {
 export interface NotificationPrefs {
   quiet: { from: string; to: string } | null;
   group: boolean;
+  /** When the message of the day arrives; null: never. */
+  daily: string | null;
+}
+export interface DailyNews {
+  runId: number;
+  agentId: string;
+  agentName: string;
+  status: RunStatus;
+  at: string;
+  runs: number;
+  highlights: string[];
+  unchanged: boolean;
+  error: string | null;
+}
+/** The message of the day (src/core/daily.ts). */
+export interface Daily {
+  time: string | null;
+  sentAt: string | null;
+  since: string;
+  briefing: { runId: number; text: string; at: string } | null;
+  briefingInstalled: boolean;
+  news: DailyNews[];
+  messages: Array<{ id: number; title: string; body: string; url: string; at: string }>;
+  next: Array<{ agentId: string; agentName: string; at: string }>;
+  spent: number;
 }
 export interface JournalInfo {
   days: number | null;
@@ -828,6 +910,7 @@ export interface JournalInfo {
   bytes: number;
 }
 export const activityApi = {
+  daily: () => request<Daily>('GET', '/api/daily'),
   live: () => request<LiveRun[]>('GET', '/api/activity'),
   statistics: (days: number) => request<Statistics>('GET', `/api/statistics?days=${days}`),
   calendar: (start: Date, end: Date) =>

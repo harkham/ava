@@ -27,6 +27,8 @@ Covered by the automated tests, but not yet, or only partly, tried with the real
 - [ ] **Approvals**: a request from end to end, and one decided from the chat for a task handed over.
 - [ ] **`tache_non_faite`**: an agent that really fails calls it.
 - [ ] **The lab**: the same task with both providers, and their costs.
+- [ ] **A proposed change** with Claude and with OpenAI: a remark on a real report, then the quality of the change, the
+      before and after, and the cost shown.
 - [ ] **Prices** in `src/core/cost.ts`: compare the estimate with the bill.
 
 ### Services
@@ -44,10 +46,14 @@ Covered by the automated tests, but not yet, or only partly, tried with the real
 - [ ] **SSH servers**: a “with your approval” command answered from the phone, and a real task with full access.
 - [ ] **GitHub stars** in the sorting of the catalog, with a real `github.token`.
 - [ ] **Backups**: restore one from a real server in a separate folder.
+- [ ] **A connection that is cut** (Drive access removed at Google, an MCP server stopped): the single notification and its
+      Reconnect button on Android, then the missed work done once after reconnecting.
 
 ### On a phone
 
 - [ ] **Notifications**: “Send a test” with the app installed, the error of a scheduled agent, quiet hours and the icon badge.
+- [ ] **The message of the day**: it arrives at the chosen time after quiet hours, once, with what was held during the night,
+      and touching it opens the page. Decide and answer Ava from there.
 - [ ] **Voice conversation** in Chrome on Android: the microphone permission, an answer that arrives several seconds after
       the tap, and the screen staying on.
 - [ ] Mentions, archives, and resuming the chat stream after sleep.

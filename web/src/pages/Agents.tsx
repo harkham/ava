@@ -8,8 +8,8 @@ import { AgentEmblem, ago, dateTime, EmptyState, ErrorBox, Icon, STATUS, useData
 import { t, tn } from '../language';
 
 function Spotlight({ agents, overview }: { agents: AgentSummary[]; overview: Overview }) {
-  const { pendingApprovals: actions, pendingQuestions: questions } = overview;
-  const pending = actions + questions;
+  const { pendingApprovals: actions, pendingQuestions: questions, pendingImprovements: changes } = overview;
+  const pending = actions + questions + changes;
   const next = agents.filter(a => a.nextRun).sort((a, b) => a.nextRun!.localeCompare(b.nextRun!))[0];
   const missingKey = overview.apiKey === 'aucune';
   let title = t('Chat with Ava');
@@ -17,7 +17,7 @@ function Spotlight({ agents, overview }: { agents: AgentSummary[]; overview: Ove
   let href = '#/chat';
   if (pending) {
     title = tn(pending, '{n} pending decision', '{n} pending decisions');
-    detail = [questions && tn(questions, '{n} question to answer', '{n} questions to answer'), actions && tn(actions, '{n} action to approve', '{n} actions to approve')].filter(Boolean).join('  ·  ');
+    detail = [questions && tn(questions, '{n} question to answer', '{n} questions to answer'), actions && tn(actions, '{n} action to approve', '{n} actions to approve'), changes && tn(changes, '{n} change to review', '{n} changes to review')].filter(Boolean).join('  ·  ');
     href = '#/approvals';
   } else if (missingKey) {
     title = t('Connect {provider}', { provider: overview.provider });
@@ -65,8 +65,8 @@ function AgentCard({ agent, favorites }: { agent: AgentSummary; favorites: Favor
       </span>
       <p className={agent.error ? 'bad-text' : 'muted'} title={description}>{description}</p>
       <span className="agent-mode" title={agent.nextRun ? dateTime(agent.nextRun) : undefined}>
-        <Icon name={planned(agent) ? 'clock' : 'play'} size={15} />
-        {agent.error ? t('Unavailable') : agent.nextRun ? ago(agent.nextRun) : planned(agent) ? t('Scheduled') : t('On demand')}
+        <Icon name={agent.pause ? 'pause' : planned(agent) ? 'clock' : 'play'} size={15} />
+        {agent.error ? t('Unavailable') : agent.pause ? t('Paused') : agent.nextRun ? ago(agent.nextRun) : planned(agent) ? t('Scheduled') : t('On demand')}
       </span>
       {last && status ? (
         <a className={`agent-result ${agent.running ? 'info' : status.tone}`} href={`#/runs/${last.id}`}

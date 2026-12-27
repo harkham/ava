@@ -10,7 +10,9 @@ import { LoginPage } from './pages/Login';
 import { CalendarPage } from './pages/Calendar';
 import { ChatPage } from './pages/Chat';
 import { CostsPage } from './pages/Costs';
+import { DailyPage } from './pages/Daily';
 import { HistoryPage } from './pages/History';
+import { ReconnectPage } from './pauses';
 import { NotesPage } from './pages/Notes';
 import { NotificationsPage } from './pages/Notifications';
 import { SharedFilesPage } from './pages/SharedFiles';
@@ -21,6 +23,7 @@ const LaboratoryPage = lazy(() => import('./pages/Laboratory').then(m => ({ defa
 const RunPage = lazy(() => import('./pages/Run').then(m => ({ default: m.RunPage })));
 const ToolsPage = lazy(() => import('./pages/Tools').then(m => ({ default: m.ToolsPage })));
 const AgentPage = lazy(() => import('./pages/Agent').then(m => ({ default: m.AgentPage })));
+const ImprovementPage = lazy(() => import('./pages/Improvement').then(m => ({ default: m.ImprovementPage })));
 const TodayPage = lazy(() => import('./pages/Today').then(m => ({ default: m.TodayPage })));
 const SettingsPage = lazy(() => import('./pages/Settings').then(m => ({ default: m.SettingsPage })));
 
@@ -103,7 +106,7 @@ function Shell() {
     main.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
   }, [section, param]);
   // The number of pending decisions, on the icon of the installed app (no effect elsewhere).
-  const pending = (overview?.pendingApprovals ?? 0) + (overview?.pendingQuestions ?? 0);
+  const pending = (overview?.pendingApprovals ?? 0) + (overview?.pendingQuestions ?? 0) + (overview?.pendingImprovements ?? 0);
   useEffect(() => {
     if (!('setAppBadge' in navigator)) return;
     void (pending ? navigator.setAppBadge(pending) : navigator.clearAppBadge()).catch(() => undefined);
@@ -111,10 +114,10 @@ function Shell() {
 
   // Three groups: the work (what you start and what is waiting for you), what your agents use, activity and settings.
   const nav = [
-    { href: '#/today', label: t('Today'), icon: 'sun', active: section === 'today' },
+    { href: '#/today', label: t('Today'), icon: 'sun', active: section === 'today' || section === 'daily' },
     { href: '#/chat', label: 'Chat', icon: 'chat', active: section === 'chat' },
     { href: '#/', label: t('Agents'), icon: 'agents', active: !section || section === 'agents' || section === 'new-agent' },
-    { href: '#/approvals', label: t('Approvals'), icon: 'approve', active: section === 'approvals', count: pending },
+    { href: '#/approvals', label: t('Approvals'), icon: 'approve', active: section === 'approvals' || section === 'improvements', count: pending },
     { href: '#/notebook', label: t('Notebook'), icon: 'notes', active: section === 'notebook' },
     { href: '#/tools', label: t('Tools'), icon: 'tools', active: section === 'tools' },
     { href: '#/library', label: t('Library'), icon: 'library', active: section === 'library' },
@@ -160,7 +163,10 @@ function Shell() {
 
   let page;
   if (section === 'today') page = <TodayPage />;
+  else if (section === 'daily') page = <DailyPage onChange={reload} />;
   else if (section === 'agents' && param) page = <AgentPage key={param} id={param} tab={sub} section={route[3]} overview={overview} />;
+  else if (section === 'reconnect' && param) page = <ReconnectPage key={param} connection={param} />;
+  else if (section === 'improvements' && param) page = <ImprovementPage key={param} id={Number(param)} onChange={reload} />;
   else if (section === 'new-agent') page = <NewAgentPage />;
   else if (section === 'laboratory' && param) page = <LaboratoryPage key={param} id={Number(param)} overview={overview} />;
   else if (section === 'runs' && param) page = <RunPage key={param} id={Number(param)} />;

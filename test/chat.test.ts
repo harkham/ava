@@ -416,7 +416,7 @@ test('“Discuss”: the report is attached as long as the conversation has no h
     claudeCall: fakeClaude([reply('end_turn', [{ type: 'text', text: 'Trois notes, dont une en double.' }])]).call,
   }).done;
   assert.equal(report.status, 'termine');
-  const conversation = createConversation('hive', 'Laquelle est en double ?', report.id);
+  const conversation = createConversation('hive', 'Laquelle est en double ?', { runId: report.id });
   assert.equal(conversationFor(conversation.id).about?.report, 'Trois notes, dont une en double.');
 
   // The first message fails: nothing is kept, the report will be attached again.

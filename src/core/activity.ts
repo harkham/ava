@@ -63,12 +63,12 @@ export interface PastRun {
   startedAt: string;
 }
 
-/** The runs of a period, for the calendar: without chat messages or tasks handed over. */
+/** The runs of a period, for the calendar: without chat messages, tasks handed over or trials of the lab. */
 export function runsBetween(from: Date, to: Date): PastRun[] {
   const rows = db()
     .prepare(
       `SELECT id, agent_id, status, started_at FROM runs
-       WHERE started_at >= ? AND started_at < ? AND conversation_id IS NULL AND parent_run_id IS NULL ORDER BY id DESC LIMIT 3000`,
+       WHERE started_at >= ? AND started_at < ? AND conversation_id IS NULL AND parent_run_id IS NULL AND trigger != 'test' ORDER BY id DESC LIMIT 3000`,
     )
     .all(from.toISOString(), to.toISOString()) as Array<{ id: number; agent_id: string; status: RunStatus; started_at: string }>;
   return rows.reverse().map((r) => ({ id: r.id, agentId: r.agent_id, agentName: nameOf(r.agent_id), status: r.status, startedAt: r.started_at }));

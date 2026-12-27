@@ -43,6 +43,13 @@ export const callModel: ModelCall = async (params, signal, onText) => {
   return CALLS[provider]({ ...params, messages }, signal, onText);
 };
 
+/** The provider is overloaded, limits the requests or cannot be reached: the same request may succeed a little later. */
+export function isTemporary(error: unknown): boolean {
+  return [Anthropic, OpenAI].some(
+    (api) => error instanceof api.APIConnectionError || (error instanceof api.APIError && typeof error.status === 'number' && (error.status === 429 || error.status >= 500)),
+  );
+}
+
 /** The error of an API, in plain words (null: it does not come from an API). */
 export function explainApi(error: unknown): string | null {
   for (const [api, name] of [[Anthropic, 'Claude'], [OpenAI, 'OpenAI']] as const) {

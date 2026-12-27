@@ -124,6 +124,7 @@ src/
   server.ts, cli.ts
 web/                  the interface (React, Vite); public/: the app's manifest, service worker and icons
 test/                 the tests (fake Claude and fake OpenAI, real local MCP server, simulated Google and registry)
-deploy/               deployment on Kubernetes (k3s)
+docker-compose.yml    Ava with Docker, from the published image
+deploy/               the image (Dockerfile), and deployment on Kubernetes (k3s)
 docs/                 this documentation, and the README screenshots (npm run screenshots)
 ```

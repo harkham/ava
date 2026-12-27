@@ -1,0 +1,12 @@
+# What the image does not need, and what must never leave your machine.
+.git
+.github
+.env
+data
+private
+deploy/config.env
+node_modules
+web/dist
+docs
+test
+.DS_Store

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/harkham/ava/compare/v0.5.0...v0.5.1) (2026-12-27)
+
+
+### Fixes
+
+* **docker:** publish the image under its version and latest ([#13](https://github.com/harkham/ava/issues/13)) ([4f78b5f](https://github.com/harkham/ava/commit/4f78b5f2ec17af47c8c8aea3749ae8016bb096bd))
+
 ## [0.5.0](https://github.com/harkham/ava/compare/v0.4.0...v0.5.0) (2026-12-27)
 
 

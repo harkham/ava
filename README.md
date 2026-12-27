@@ -60,8 +60,8 @@ cap. The library has ready-made agents and scenarios to install, such as a morni
 ![The Approvals page: a scenario waits for an answer, and a note deletion waits for approval.](docs/approvals.jpg)
 
 You set the access level of every tool, agent by agent: read, write, or **with your approval**. In the last case the
-action waits with its exact parameters and only runs if you accept it. Simulation mode runs an agent without writing
-anything.
+action waits with its exact parameters and only runs if you accept it. Several requests from the same job are accepted
+together, after you have seen the list. Simulation mode runs an agent without writing anything.
 
 ### Scenarios
 

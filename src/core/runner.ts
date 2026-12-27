@@ -390,6 +390,41 @@ export function rejectApproval(id: number, reason?: string): void {
   }
 }
 
+const decidable = (id: number) => getApproval(id)?.status === 'en_attente' && !accepting.has(id);
+/** In the order the agent asked for them: an action can depend on the one before it. */
+const inOrder = (ids: number[]) => [...new Set(ids)].sort((a, b) => a - b);
+
+/**
+ * Accepts these requests, one after the other. The first failure stops there: what follows may depend on it, so it keeps
+ * waiting for your decision. A request already decided elsewhere is skipped.
+ */
+export async function acceptApprovals(ids: number[]): Promise<{ accepted: number; failed: { id: number; error: string } | null; left: number }> {
+  let accepted = 0;
+  const list = inOrder(ids);
+  for (const id of list) {
+    if (!decidable(id)) continue;
+    try {
+      await acceptApproval(id);
+      accepted++;
+    } catch (error) {
+      return { accepted, failed: { id, error: explain(error) }, left: list.filter(decidable).length };
+    }
+  }
+  return { accepted, failed: null, left: 0 };
+}
+
+/** Rejects these requests. The reason is remembered once per agent, not once per request. */
+export function rejectApprovals(ids: number[], reason?: string): number {
+  const told = new Set<string>();
+  const list = inOrder(ids).filter(decidable);
+  for (const id of list) {
+    const agentId = getApproval(id)!.agent_id;
+    rejectApproval(id, told.has(agentId) ? undefined : reason);
+    told.add(agentId);
+  }
+  return list.length;
+}
+
 const TRIGGER_LABEL: Record<Trigger, string> = {
   manuel: 'started from the interface',
   planifie: 'started by the schedule',

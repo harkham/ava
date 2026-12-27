@@ -303,6 +303,13 @@ asking you anything. “With your approval” (`validation`) is a choice, tool b
 A pending request is shown with a readable sentence when the tool provides one (“Delete note no. 3 ‘Old address’:
 outdated”), and your decision is added to the log of the run that made it.
 
+**Several requests at once**: the requests of the same job (a run and the tasks it handed over, or a scenario) are grouped
+in “Approvals”, with “Accept all” and “Decline all”, as under an answer in the chat. The list to confirm shows exactly
+what will run; a request that arrives in the meantime is not part of it. The actions run one after the other, in the order
+the agent asked for them, even if you close the page. The first failure stops there, since what follows may depend on it:
+the next actions keep waiting for you. The reason of “Decline all” is added once to the feedback note
+(`acceptApprovals`, `src/core/runner.ts`).
+
 You set the level of each tool in the agent's Tools tab, including those declared in its harness: the code gives the
 starting level, which stays visible once you have changed it. A tool that writes, set to `lecture`, also writes in
 simulation. There are two exceptions. `web_search` and `web_fetch` are run by the model's own API: Ava can neither

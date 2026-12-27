@@ -116,6 +116,21 @@ export async function checkInterface({ send, evaluate, address, conversation, re
     await infoTip('protection-tip');
     await page('#/today', '.widget-nouveautes .today-row');
     await inspect('today');
+    // Two requests from the same run: the list to confirm, canceled on the computer, accepted on the phone.
+    await page('#/approvals', '.approval-job');
+    await inspect('approvals');
+    await click('Accept all (2)');
+    await wait('document.querySelectorAll("form.decide-all li").length === 2');
+    await inspect('accept-all');
+    if (mobile) {
+      await evaluate('document.querySelector("form.decide-all button.primary").click()');
+      await wait('!document.querySelector(".approval-job") && document.querySelectorAll(".table .badge.ok").length === 2');
+    } else {
+      await evaluate('document.querySelector("form.decide-all .ghost").click()');
+      await click('Decline all');
+      await wait('!!document.querySelector("form.decide-all input")');
+      await inspect('decline-all');
+    }
     await page('#/settings', 'select:has(option[lang])');
     await evaluate('document.querySelector("select:has(option[lang])").scrollIntoView({ block: "center" })');
     await inspect('settings');

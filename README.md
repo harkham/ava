@@ -29,7 +29,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/chat.jpg" alt="The Chat page: Ava asked the Spending agent for the November figures, then prepared an email that waits for your approval below her answer." width="900">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/chat.jpg">
+    <img src="docs/demo.webp" alt="Twenty seconds with Ava: a question typed in the chat, the Spending agent finds the figures, Ava prepares an email, and it goes out once accepted from the phone." width="900">
+  </picture>
 </p>
 
 Ava is a self-hosted platform for AI agents. You talk to her in a chat, by typing or by voice. She answers directly, or
@@ -42,6 +45,8 @@ after.
 ## What it does
 
 ### Chat with Ava
+
+![The Chat page: Ava asked the Spending agent for the November figures, then prepared an email that waits for your approval below her answer.](docs/chat.jpg)
 
 Ava answers from your notebook and the web, with sources, or calls on several agents and sums up. You can attach files,
 dictate, or have a full voice conversation. Ask her “Create an agent that…” and she proposes its role, tools, schedule
@@ -57,7 +62,7 @@ cap. The library has ready-made agents and scenarios to install, such as a morni
 
 ### You stay in control
 
-![The Approvals page: a scenario waits for an answer, and a note deletion waits for approval.](docs/approvals.jpg)
+![The Approvals page: a scenario waits for an answer, and two note deletions wait for approval, one by one or together.](docs/approvals.jpg)
 
 You set the access level of every tool, agent by agent: read, write, or **with your approval**. In the last case the
 action waits with its exact parameters and only runs if you accept it. Several requests from the same job are accepted

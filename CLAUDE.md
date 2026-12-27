@@ -17,6 +17,7 @@ and a React interface (Vite) in `web/`. The README presents the features, `docs/
 - `npm run restore -- <.enc file> <new folder>`: restore a backup separately and check it.
 - `npm run screenshots`: retake the README screenshots (`docs/*.jpg`) on a throwaway Ava, with made-up data
   (`scripts/screenshots-data.ts`), a fake Claude and headless Chrome. Look at the images before committing them.
+- `npm run demo`: record the README animation (`docs/demo.webp`) again, on the same Ava. Needs `img2webp` (WebP tools).
 
 ## Seeing the result
 

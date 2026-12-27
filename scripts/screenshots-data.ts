@@ -55,6 +55,9 @@ function fakeClaude(responses: BetaMessage[]): ClaudeCall {
  * little while, so that the interface shows it is thinking (screenshots.ts sets its waiting times from this).
  */
 export const FAKE_SERVER_DELAY = 1200;
+/** The question of the README animation (scripts/demo.ts): Spending answers, then Ava prepares an email. */
+export const DEMO_QUESTION = 'How much did I spend going out in November? Send the figures to Camille.';
+const DEMO_FIGURES = 'Going out in November: €212 for a budget of €150, so €62 over. The birthday dinner on the 21st explains it (€96).';
 export function fakeClaudeServer(port: number): Promise<void> {
   const message = (content: Block[], stop: string) => ({
     id: `msg_capture_${++numero}`,
@@ -82,6 +85,23 @@ export function fakeClaudeServer(port: number): Promise<void> {
     events.push({ type: 'message_delta', delta: { stop_reason: m.stop_reason, stop_sequence: null }, usage: { output_tokens: 60 } }, { type: 'message_stop' });
     return events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join('');
   };
+  /** The replies of the animation: ask Spending, prepare the email, then say so. */
+  const demo = (last: Block[]) => {
+    const done = JSON.stringify(last);
+    if (!last.some((b) => b.type === 'tool_result')) return message([toolUse('agent_spending', { tache: 'The total spent going out in November, compared with the budget.' })], 'tool_use');
+    return done.includes('€212')
+      ? message(
+          [
+            toolUse('mail_envoyer', {
+              a: ['camille@example.org'],
+              objet: 'Going out in November',
+              texte: `Hello Camille,\n\n${DEMO_FIGURES}\n\nHave a good day,\nAlex`,
+            }),
+          ],
+          'tool_use',
+        )
+      : message([textBlock(`You spent **€212** going out in November, €62 over budget. The birthday dinner on the 21st explains it.\n\nThe email to Camille is ready: it goes out as soon as you accept it.`)], 'end_turn');
+  };
   const server = http.createServer((req, res) => {
     let body = '';
     req.on('data', (piece) => (body += piece));
@@ -90,7 +110,10 @@ export function fakeClaudeServer(port: number): Promise<void> {
       const last = request.messages?.at(-1)?.content;
       const result = Array.isArray(last) && last.some((b: Block) => b.type === 'tool_result');
       const hive = (request.tools ?? []).some((t) => t.name === 'agent_spending');
-      const m = !hive
+      const animation = hive && JSON.stringify(request.messages).includes(DEMO_QUESTION);
+      const m = animation
+        ? demo(Array.isArray(last) ? (last as Block[]) : [])
+        : !hive
         ? message([textBlock('Going out in November: €212 for €150 planned, including €96 for the dinner on 21 November.')], 'end_turn')
         : result
           ? message([textBlock('You spent 212 euros going out in November, 62 more than planned, mostly because of the dinner on the 21st.')], 'end_turn')

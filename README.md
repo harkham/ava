@@ -96,8 +96,8 @@ previous one, say what the agent should do better, or try other models on the sa
 ### And also
 
 - **A notebook**: the shared memory of your agents. You choose who reads each note.
-- **Tools**: web, email (sending and reading), Google Calendar, Google Drive, files and PDFs, SSH servers, and any MCP
-  server, including the whole official registry.
+- **Tools**: web, email (sending and reading), phone calls and SMS, Google Calendar, Google Drive, files and PDFs, SSH
+  servers, and any MCP server, including the whole official registry.
 - **Your phone**: Ava installs as an app (PWA), with notifications by topic and quiet hours.
 - **A calendar and a spending page**: what ran, what comes next, and what each agent costs.
 

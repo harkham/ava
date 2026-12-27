@@ -13,6 +13,7 @@ import { markInterruptedImprovements } from './core/improvements.ts';
 import { markInterruptedRuns } from './core/runs.ts';
 import { purgeSettledFiles } from './core/run-files.ts';
 import { reviewAgents, reviewIfNeeded } from './core/pauses.ts';
+import { purgePhoneDetail, resumeCalls } from './core/phone.ts';
 import { expireOrphanQuestions } from './core/questions.ts';
 import { refreshSchedules } from './core/scheduler.ts';
 import { startBackups } from './core/backup.ts';
@@ -35,6 +36,8 @@ await loadAgents();
 // Notify your phone: actions to approve, chat answers, errors of scheduled agents.
 startNotifications();
 refreshSchedules();
+// The calls in progress when Ava stopped: their report is still to come.
+resumeCalls();
 // The connections of the scheduled agents, checked without a model: every hour, to notify you before a due time is
 // missed, and every ten minutes when one is cut, to restart the agents waiting for it. Drive even if no agent needs it
 // (the backup).
@@ -60,6 +63,7 @@ new Cron('30 * * * * *', { protect: true }, () => void everyMinute().catch((erro
 // The details of old logs, if a duration is chosen in Settings (after the 3:00 backup).
 new Cron('30 4 * * *', { timezone: config.timezone, protect: true }, () => {
   const runs = purgeJournals();
+  purgePhoneDetail();
   if (runs) console.log(t('[logs] {runs} run(s) trimmed', { runs }));
 });
 // A new version of Ava: once a day, unless it is turned off in Settings.

@@ -89,6 +89,18 @@ function MailPreview({ input }: { input: MailInput }) {
   );
 }
 
+/** A call to approve: what it is for, and all the voice may say. Who is called and the first words are in the summary. */
+function CallPreview({ input }: { input: { goal: string } }) {
+  return (
+    <div className="mail-preview">
+      <dl>
+        <dt>{t('Purpose')}</dt>
+        <dd className="call-goal">{input.goal}</dd>
+      </dl>
+    </div>
+  );
+}
+
 /** A question from an agent. */
 function QuestionCard({ question, agentName, onAnswered }: { question: Question; agentName: string; onAnswered: () => void }) {
   const [text, setText] = useState('');
@@ -229,6 +241,7 @@ export function ApprovalCard({
         <>
           <p className="approval-summary">{a.summary}</p>
           {a.tool === 'mail_envoyer' && <MailPreview input={a.input as MailInput} />}
+          {a.tool === 'phone_call' && <CallPreview input={a.input as { goal: string }} />}
           <Fold summary={t('Exact parameters')}>
             <Json value={a.input} />
           </Fold>
@@ -485,7 +498,7 @@ export function ApprovalsPage({ onChange, focus }: { onChange: () => void; focus
                       <span className={`badge ${STATUS_LABEL[a.status][1]}`}>{STATUS_LABEL[a.status][0]}</span>
                     </td>
                     <td className="ellipsis col-opt" title={a.result ?? ''}>
-                      {a.run_id ? <a href={`#/runs/${a.run_id}`}>{readableResult(a.result)}</a> : readableResult(a.result)}
+                      {a.call || a.run_id ? <a href={a.call ? `#/calls/${a.call.id}` : `#/runs/${a.run_id}`}>{readableResult(a.result)}</a> : readableResult(a.result)}
                     </td>
                     <td title={dateTime(a.decided_at)}>{ago(a.decided_at)}</td>
                   </tr>

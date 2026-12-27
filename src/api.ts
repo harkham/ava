@@ -40,6 +40,7 @@ import { acceptApproval, acceptApprovals, cancelRun, isAgentRunning, rejectAppro
 import { agentMonthCost, getRun, lastRun, listRuns, historyPage, setOpinion, sinceVisit, monthCosts, monthStart, stats } from './core/runs.ts';
 import { disableReports, enableReports, reportStatus } from './core/report-exports.ts';
 import { pauseOf, resumeAgent } from './core/pauses.ts';
+import { callsOfApprovals } from './core/phone.ts';
 import { nextRunOf, previewSchedule, refreshSchedules } from './core/scheduler.ts';
 import { search } from './core/search.ts';
 import { updateInfo } from './core/updates.ts';
@@ -512,7 +513,8 @@ export async function registerApi(app: FastifyInstance): Promise<void> {
     const approvals = listApprovals(status as Approval['status'] | undefined);
     // Only for those still to decide: the page groups them by run.
     const origins = originsOf(approvals.filter((a) => a.status === 'en_attente'));
-    return approvals.map((a) => ({ ...a, origin: origins.get(a.id) ?? null }));
+    const calls = callsOfApprovals(approvals);
+    return approvals.map((a) => ({ ...a, origin: origins.get(a.id) ?? null, call: calls.get(a.id) ?? null }));
   });
   // Several at once: exactly the ones that were on the screen, never one that arrived since.
   const Several = z.object({ ids: z.array(z.number().int().positive()).min(1).max(200) });

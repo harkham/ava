@@ -35,6 +35,9 @@ installation keeps its French name, because renaming it would break what people 
 | `FUSEAU`, `HIVE_EDITION_CODE` | environment variables |
 | `hive-langue`, `hive-accueil`… | the browser's settings (localStorage) |
 
+This only holds for names that are already in use: a new tool, with its parameters and what it returns, is named in
+English (`phone_call`).
+
 The interface keeps answering at the addresses it had until version 0.3: `web/src/routes.ts` translates the old pages
 (`#/reglages/donnees` opens `#/settings/data`), and `/confidentialite` still shows the privacy policy. The API routes the
 interface uses (`/api/…`) have no old name: they belong to it.
@@ -73,8 +76,8 @@ languages/            the languages (languages.ts) and their dictionaries, for t
                       docs/languages.md)
 src/
   sdk.ts              what a harness imports: defineHarness, defineTool, defineServerTool, textOf, z
-  tools/              the built-in tool packs (notebook, web, notifier, mail, calendar, work-files, servers,
-                      google-drive, reports) and their list (packs.ts), other agents as tools (agents.ts), and creating agents
+  tools/              the built-in tool packs (notebook, web, notifier, mail, phone, calendar, work-files,
+                      servers, google-drive, reports) and their list (packs.ts), other agents as tools (agents.ts), and creating agents
                       from the chat (creation.ts)
   core/
     runner.ts         starts a run and prepares its ctx
@@ -103,6 +106,8 @@ src/
     mail.ts           mail accounts (SMTP or Google) and what each may do; sending, attachments, daily limit
     mail-read.ts      searching and reading emails, through the Gmail API or IMAP (imap.ts); mime.ts decodes them
     calendar.ts       reading the events of Google Calendar
+    phone.ts          calls and SMS: settings, limits, following a call to its report; phone-numbers.ts checks a number
+                      and counts the SMS, phone-providers.ts talks to ElevenLabs and Twilio
     google-accounts.ts  the rights of a Google account, its requests and their errors
     days.ts           days and times in your time zone
     run-files.ts      the files of a run: isolated, deleted at the end
@@ -124,7 +129,7 @@ src/
     mcp-registry.ts   the local index of the registry, and popularity
     db.ts             the SQLite database and its migrations
   app.ts              the web server (sign-in in front of everything, src/api-auth.ts), started by server.ts
-  api.ts, api-*.ts    the API routes (chat, tools, mail, files, voice, servers…)
+  api.ts, api-*.ts    the API routes (chat, tools, mail, phone, files, voice, servers…)
   privacy.ts          the public privacy policy page (/privacy)
   config.ts           settings read from the environment
   server.ts, cli.ts

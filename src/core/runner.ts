@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { textOf } from '../sdk.ts';
-import { decideApproval, getApproval } from './approvals.ts';
+import { decideApproval, getApproval, StillWaiting } from './approvals.ts';
 import { budgetReached, budgetStatus } from './budget.ts';
 import { saveAttachments } from './attachments.ts';
 import { conversationFor, isExposed, markExposed, touchConversation } from './conversations.ts';
@@ -343,11 +343,14 @@ export async function acceptApproval(id: number): Promise<void> {
       state: stateFor(agent.id),
       log: (message, data) => runId !== null && recordEvent(runId, 'log', message, data),
       approved: true,
+      approvalId: id,
     };
     const result = stringify(await tool.run(tool.input.parse(approval.input), toolContext));
     decideApproval(id, 'acceptee', result);
     if (runId !== null) recordEvent(runId, 'validation', t('Request #{id} approved and executed', { id }), { result });
   } catch (error) {
+    // Nothing was done, and nothing is lost: you can accept it again later.
+    if (error instanceof StillWaiting) throw error;
     const message = explain(error);
     decideApproval(id, 'echec', message);
     if (runId !== null) recordEvent(runId, 'validation', t('Request #{id} approved but failed', { id }), { error: message });

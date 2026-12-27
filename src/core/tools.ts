@@ -17,10 +17,12 @@ const ACCESS_NOTE: Record<AnyTool['access'], string> = {
 
 /**
  * The levels you can choose for a tool: none for a tool run by the API (Ava can neither simulate it nor hold it back),
- * no “with your approval” for a tool that needs the current run (needsRun).
+ * no “with your approval” for a tool that needs the current run (needsRun), and only that for a tool that never acts
+ * without it (approvalOnly).
  */
 export function accessChoices(tool: AnyTool): ToolAccess[] {
   if (tool.server) return [];
+  if (tool.approvalOnly) return ['validation'];
   if (tool.acts) return ['ecriture', 'validation'];
   return tool.needsRun ? ['lecture', 'ecriture'] : ['lecture', 'ecriture', 'validation'];
 }

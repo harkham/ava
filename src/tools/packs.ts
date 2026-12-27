@@ -10,6 +10,8 @@ import { listDevices } from '../core/push.ts';
 import { mailTools } from './mail.ts';
 import { workFileTools } from './work-files.ts';
 import { notifierTools } from './notifier.ts';
+import { missingForCalls, missingForSms } from '../core/phone.ts';
+import { phoneTools } from './phone.ts';
 import { listServers } from '../core/servers.ts';
 import { reportsTools } from './reports.ts';
 import { serverTools } from './servers.ts';
@@ -62,6 +64,20 @@ export const packs: Pack[] = [
       const accounts = listMailAccounts().filter((a) => a.rights.send || a.rights.read).length;
       if (accounts === 0) return { ready: false, message: t('Add a mail account') };
       return { ready: true, message: tn(accounts, '{n} account', '{n} accounts') };
+    },
+  },
+  {
+    id: 'phone',
+    name: 'Phone',
+    description:
+      'Call someone in your name with a natural voice, and send SMS. Every call and every SMS waits for your approval. Nobody can call Ava.',
+    tools: phoneTools,
+    status: () => {
+      const [calls, sms] = [missingForCalls() === null, missingForSms() === null];
+      if (calls && sms) return { ready: true, message: t('Calls and SMS') };
+      if (calls) return { ready: true, message: t('Calls only') };
+      if (sms) return { ready: true, message: t('SMS only') };
+      return { ready: false, message: t('Needs setup') };
     },
   },
   {

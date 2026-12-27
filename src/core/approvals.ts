@@ -17,6 +17,14 @@ export interface Approval {
 type Row = Omit<Approval, 'input'> & { input: string };
 const fromRow = (row: Row): Approval => ({ ...row, input: parseJson(row.input) });
 
+/**
+ * Thrown by a tool you have just accepted, before it did anything, when it cannot run right now (a call while another one
+ * is in progress): the request keeps waiting for you, instead of being lost as a failure.
+ */
+export class StillWaiting extends Error {
+  readonly statusCode = 409;
+}
+
 export function createApproval(input: {
   runId: number | null;
   agentId: string;
@@ -84,4 +92,9 @@ export function countPendingApprovals(): number {
 export function decideApproval(id: number, status: 'acceptee' | 'refusee' | 'echec', result: string | null): Approval {
   db().prepare('UPDATE approvals SET status = ?, result = ?, decided_at = ? WHERE id = ?').run(status, result, now(), id);
   return getApproval(id)!;
+}
+
+/** The result of an accepted action that goes on after it (a call, which ends later): replaces the first one. */
+export function setApprovalResult(id: number, result: string): void {
+  db().prepare("UPDATE approvals SET result = ? WHERE id = ? AND status = 'acceptee'").run(result, id);
 }

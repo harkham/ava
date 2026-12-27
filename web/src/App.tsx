@@ -23,6 +23,7 @@ const LaboratoryPage = lazy(() => import('./pages/Laboratory').then(m => ({ defa
 const RunPage = lazy(() => import('./pages/Run').then(m => ({ default: m.RunPage })));
 const ToolsPage = lazy(() => import('./pages/Tools').then(m => ({ default: m.ToolsPage })));
 const AgentPage = lazy(() => import('./pages/Agent').then(m => ({ default: m.AgentPage })));
+const CallPage = lazy(() => import('./pages/Call').then(m => ({ default: m.CallPage })));
 const ImprovementPage = lazy(() => import('./pages/Improvement').then(m => ({ default: m.ImprovementPage })));
 const TodayPage = lazy(() => import('./pages/Today').then(m => ({ default: m.TodayPage })));
 const SettingsPage = lazy(() => import('./pages/Settings').then(m => ({ default: m.SettingsPage })));
@@ -119,7 +120,7 @@ function Shell() {
     { href: '#/', label: t('Agents'), icon: 'agents', active: !section || section === 'agents' || section === 'new-agent' },
     { href: '#/approvals', label: t('Approvals'), icon: 'approve', active: section === 'approvals' || section === 'improvements', count: pending },
     { href: '#/notebook', label: t('Notebook'), icon: 'notes', active: section === 'notebook' },
-    { href: '#/tools', label: t('Tools'), icon: 'tools', active: section === 'tools' },
+    { href: '#/tools', label: t('Tools'), icon: 'tools', active: section === 'tools' || section === 'calls' },
     { href: '#/library', label: t('Library'), icon: 'library', active: section === 'library' },
     { href: '#/calendar', label: t('Calendar'), icon: 'calendar', active: section === 'calendar' },
     { href: '#/notifications', label: t('Notifications'), icon: 'bell', active: section === 'notifications', count: overview?.unreadNotifications ?? 0, countLabel: t('unread') },
@@ -170,6 +171,7 @@ function Shell() {
   else if (section === 'new-agent') page = <NewAgentPage />;
   else if (section === 'laboratory' && param) page = <LaboratoryPage key={param} id={Number(param)} overview={overview} />;
   else if (section === 'runs' && param) page = <RunPage key={param} id={Number(param)} />;
+  else if (section === 'calls' && param) page = <CallPage key={param} id={Number(param)} />;
   else if (section === 'library') page = <TemplatesPage />;
   else if (section === 'calendar') page = <CalendarPage />;
   else if (section === 'approvals') page = <ApprovalsPage onChange={reload} focus={Number(param)} />;

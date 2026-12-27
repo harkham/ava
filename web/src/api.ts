@@ -168,6 +168,8 @@ export interface Approval {
   decided_at: string | null;
   /** Where it comes from, on the “Approvals” page, as long as it is pending. */
   origin?: { runId: number; agentId: string } | null;
+  /** The phone call it became, once accepted. */
+  call?: { id: number; running: boolean } | null;
 }
 
 export type SearchResult = {
@@ -780,6 +782,73 @@ export type ServerInput = Pick<Server, 'name' | 'host' | 'port' | 'username' | '
 export interface ServersView {
   servers: Server[];
 }
+
+// ---- Calls and SMS (src/api-phone.ts): Tools → Phone
+export interface PhoneSettings {
+  numberId: string | null;
+  number: string | null;
+  voiceId: string | null;
+  voiceName: string | null;
+  language: string;
+  introduction: string;
+  maxMinutes: number;
+  smsSender: string | null;
+  smsSignature: string;
+  monthlyBudget: number;
+  countries: string[];
+}
+export interface PhoneCall {
+  id: number;
+  agent_id: string | null;
+  run_id: number | null;
+  number: string;
+  /** The number, easier to read. */
+  readable: string;
+  callee: string;
+  goal: string;
+  opening: string;
+  status: 'starting' | 'running' | 'done' | 'failed' | 'unknown';
+  answer: string | null;
+  /** How it ended, in Ava's language. */
+  outcome: string;
+  summary: string | null;
+  /** Null: not known, or deleted with the log detail. */
+  transcript: Array<{ who: 'ava' | 'other'; text: string; at: number }> | null;
+  seconds: number | null;
+  /** In dollars: the voice, plus the phone network once it is known. */
+  cost: number;
+  error: string | null;
+  started_at: string;
+}
+export interface PhoneView {
+  /** The ElevenLabs key is saved. */
+  eleven: boolean;
+  /** The Twilio account whose key is saved. */
+  twilio: string | null;
+  settings: PhoneSettings;
+  /** What is missing, in Ava's language (null: ready). */
+  missing: { calls: string | null; sms: string | null };
+  countries: Array<{ code: string; name: string }>;
+  spent: number;
+  calls: PhoneCall[];
+  sms: Array<{ id: number; run_id: number | null; number: string; readable: string; sender: string; text: string; parts: number; status: 'sent' | 'delivered' | 'failed' | 'unknown'; cost: number | null; error: string | null; sent_at: string }>;
+}
+export interface PhoneAccount {
+  numbers: Array<{ id: string; number: string; readable: string; country: string | null; label: string; answeredBy: { id: string; name: string } | null }>;
+  voices: Array<{ id: string; name: string; languages: Array<{ language: string; accent: string | null }>; preview: string | null }>;
+}
+export const phoneApi = {
+  view: () => request<PhoneView>('GET', '/api/phone'),
+  account: () => request<PhoneAccount>('GET', '/api/phone/account'),
+  saveEleven: (key: string) => request<PhoneView>('PUT', '/api/phone/elevenlabs', { key }),
+  forgetEleven: () => request<PhoneView>('DELETE', '/api/phone/elevenlabs'),
+  saveTwilio: (access: { account: string; key: string; secret: string }) => request<PhoneView>('PUT', '/api/phone/twilio', access),
+  forgetTwilio: () => request<PhoneView>('DELETE', '/api/phone/twilio'),
+  save: (settings: PhoneSettings) => request<PhoneView>('PUT', '/api/phone/settings', settings),
+  testCall: (to: string) => request<PhoneView>('POST', '/api/phone/test-call', { to }),
+  testSms: (to: string) => request<PhoneView>('POST', '/api/phone/test-sms', { to }),
+  call: (id: number) => request<PhoneCall>('GET', `/api/phone/calls/${id}`),
+};
 
 /** A scheduled agent that stopped on its own (src/core/pauses.ts). */
 export interface Pause {

@@ -135,6 +135,37 @@ Accounts are set up in Tools → Mail.
 “Approvals”. Then turn on the reading tools in the Tools tab of an agent, along with its protection: an email can contain
 sentences written to manipulate it.
 
+### Calls and SMS
+
+Ava calls with [ElevenLabs](https://elevenlabs.io) (the voice and the conversation) and [Twilio](https://www.twilio.com)
+(the number, the phone network and the SMS). Both are paid services, billed to you directly.
+
+**For the calls:**
+
+1. At Twilio, buy a number that can make voice calls. Many countries first ask for an identity document and an address.
+2. At ElevenLabs, link this number (Agents → Phone Numbers → Import from Twilio). **Do not give it an agent**: whoever
+   calls the number would talk to it.
+3. At ElevenLabs, add a voice that speaks your language to your voices, then create an API key with access to the agents
+   and the voices.
+4. In Tools → Phone, paste the key, then choose the number, the voice, the first words of every call and the countries Ava
+   may call.
+
+**To be called back on your own phone**, once the number is linked: in Twilio, create a TwiML Bin, with your number:
+
+```xml
+<Response><Dial><Number>+33612345678</Number></Dial></Response>
+```
+
+Then, on the page of the Twilio number, choose this TwiML Bin for “A call comes in”. In some countries, a number shown to
+the people you call must be able to receive their call.
+
+**For the SMS:** at Twilio, create an API key (Account → API keys), never the Auth Token of the account, then paste it in
+Tools → Phone. The sender is a name of 11 characters at most, where the country allows it, or one of your Twilio numbers
+that can send SMS. The same key tells Ava what each call cost.
+
+“Call me” and “Send me an SMS” check that it all works, on your own phone. Then turn on the Phone pack in the Tools tab of
+an agent. [What Ava can and cannot do with it](how-it-works.md#calls-and-sms).
+
 ### Google Calendar
 
 With the OAuth client created above and the Google Calendar API enabled, open Tools → Google Calendar and add a Google

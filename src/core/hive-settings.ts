@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { db, parseJson } from './db.ts';
 import { isLanguage, type Language } from './language.ts';
+import type { PhoneSettings } from './phone.ts';
 
 const Hour = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected time format: HH:MM');
 export const NotificationPrefs = z.object({
@@ -73,3 +74,15 @@ export interface UpdateState {
 }
 export const updateState = (): UpdateState => ({ check: true, checkedAt: null, error: null, latest: null, hidden: null, ...read<Partial<UpdateState>>('updates', {}) });
 export const saveUpdateState = (patch: Partial<UpdateState>): void => write('updates', { ...updateState(), ...patch });
+
+/** The Phone pack (phone.ts): your settings, and what Ava keeps to use them. The secrets are in the vault. */
+export interface PhoneState {
+  settings: Partial<PhoneSettings>;
+  /** The agent Ava created at ElevenLabs to talk, and what it was last given. */
+  agentId: string | null;
+  agentPrint: string | null;
+  /** The Twilio account and the name of the key; its secret is in the vault. */
+  twilio: { account: string; key: string } | null;
+}
+export const phoneState = (): PhoneState => ({ settings: {}, agentId: null, agentPrint: null, twilio: null, ...read<Partial<PhoneState>>('phone', {}) });
+export const savePhoneState = (patch: Partial<PhoneState>): void => write('phone', { ...phoneState(), ...patch });

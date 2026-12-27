@@ -55,6 +55,8 @@ export interface ToolContext {
   askUser?(question: string, choices: string[]): Promise<string | null>;
   /** You have just accepted the call in “Approvals” (the tool no longer has to ask for your approval). */
   approved?: boolean;
+  /** The number of this request, for an action whose result comes later (a call). */
+  approvalId?: number;
   /** Aborted when you stop the run (absent after an approval). */
   signal?: AbortSignal;
   /**
@@ -93,6 +95,11 @@ export interface ToolDef<S extends z.ZodObject = z.ZodObject> {
    * “with your approval” or “ecriture”.
    */
   acts?: boolean;
+  /**
+   * Never without your approval, whatever the settings of the agent or of a launch: no other level is offered (a phone
+   * call, an SMS).
+   */
+  approvalOnly?: boolean;
   /**
    * What it returns comes from outside (a document, an MCP server, another agent) and may contain malicious
    * instructions: a guarded agent (AgentSettings.guarded) then asks for your approval before writing.

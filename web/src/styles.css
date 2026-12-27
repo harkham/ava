@@ -4173,11 +4173,13 @@ button.small-button {
 
 /* ---- Tools → Mail: the sending accounts and the last emails sent. */
 .mail-setup,
+.phone-setup,
 .servers-setup {
   display: grid;
   gap: 10px;
 }
 .mail-setup h3,
+.phone-setup h3,
 .servers-setup h3 {
   margin: 8px 0 0;
   font-size: 0.95rem;
@@ -4249,6 +4251,91 @@ label.file-button:hover {
   font: inherit;
   font-size: 14px;
   white-space: pre-wrap;
+}
+
+/* ---- Tools → Phone: the settings of the calls and SMS, the last ones, and the report of a call. */
+.phone-setup > section {
+  display: grid;
+  gap: 8px;
+}
+.phone-setup .panel {
+  margin: 8px 0 0;
+}
+/* The button that removes a key stays next to the text, even on a phone. */
+.phone-setup .row.between > span:first-child {
+  flex: 1 1 180px;
+}
+.phone-setup p {
+  margin: 0;
+}
+.phone-countries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.phone-countries legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 560;
+}
+.phone-recent {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+}
+/* The outcome first, in a column of its own: the names line up. */
+.phone-recent li {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: 4px 12px;
+  align-items: baseline;
+}
+.phone-recent .badge {
+  justify-self: start;
+}
+.phone-recent p {
+  overflow-wrap: anywhere;
+}
+.call-goal {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.call-transcript {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.call-transcript li {
+  padding-left: 12px;
+  border-left: 2px solid var(--line-strong);
+}
+.call-transcript li.ava {
+  border-left-color: var(--honey);
+}
+.call-transcript p {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+.chat-call {
+  display: block;
+  color: var(--muted);
+  white-space: pre-line;
+}
+@media (max-width: 560px) {
+  .phone-recent li {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* ---- Phone: the bottom navigation bar, and the “More” menu that rises above it. */

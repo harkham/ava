@@ -59,8 +59,8 @@ de la semaine.
 ![La page À valider, en anglais : un scénario attend une réponse, et une suppression de note attend un accord.](docs/approvals.jpg)
 
 Tu règles le niveau d'accès de chaque outil, agent par agent : lecture, écriture ou **avec ton accord**. Dans ce dernier
-cas, l'action attend avec ses paramètres exacts et ne s'exécute que si tu l'acceptes. La simulation lance un agent sans
-rien écrire.
+cas, l'action attend avec ses paramètres exacts et ne s'exécute que si tu l'acceptes. Plusieurs demandes d'un même
+travail s'acceptent ensemble, après avoir vu la liste. La simulation lance un agent sans rien écrire.
 
 ### Les scénarios
 

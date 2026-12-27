@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/harkham/ava/compare/v0.3.2...v0.4.0) (2026-12-27)
+
+
+### Features
+
+* **agents:** explain the protection next to its setting ([#2](https://github.com/harkham/ava/issues/2)) ([58c5bd9](https://github.com/harkham/ava/commit/58c5bd98eb242980f9593eb3b39ed669caa3ef63))
+
+
+### Fixes
+
+* **interface:** keep the arrow of the lists away from the edge ([#3](https://github.com/harkham/ava/issues/3)) ([19538ff](https://github.com/harkham/ava/commit/19538ffaef971cc829a337b36d5643534c4cd090))
+
 ## 0.3.2 (2026-12-27)
 
 

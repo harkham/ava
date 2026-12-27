@@ -39,6 +39,8 @@ export async function checkInterface({ send, evaluate, address, conversation, re
     const inspect = async (name: string) => {
       await pause(200);
       assert.equal(await evaluate('document.documentElement.scrollWidth - innerWidth'), 0, name + ' overflows at ' + width);
+      const tight = `[...document.querySelectorAll('select')].filter((s) => { const c = getComputedStyle(s); return c.appearance !== 'none' || parseFloat(c.paddingRight) < 30 || c.backgroundImage === 'none' }).length`;
+      assert.equal(await evaluate(tight), 0, name + ': a list without its arrow, or without room for it, at ' + width);
       if (process.env.HIVE_SCREENSHOTS_TEST) {
         const image = await send('Page.captureScreenshot', { format: 'png' });
         fs.writeFileSync(path.join(process.env.HIVE_SCREENSHOTS_TEST, name + '-' + width + '.png'), Buffer.from(image.data, 'base64'));
@@ -81,6 +83,9 @@ export async function checkInterface({ send, evaluate, address, conversation, re
     await inspect('watch');
     await page('#/today', '.widget-nouveautes .today-row');
     await inspect('today');
+    await page('#/settings', 'select:has(option[lang])');
+    await evaluate('document.querySelector("select:has(option[lang])").scrollIntoView({ block: "center" })');
+    await inspect('settings');
     // An address from before version 0.3, as in an old notification.
     await page('#/laboratoire/' + report, '.lab-source');
     await click('+ Add a variant');

@@ -249,8 +249,8 @@ request says. MCP tools that write are set to “with your approval”.
   ends in **Error**, with its reason, and keeps its report. It counts as failed, a scheduled launch notifies you, a
   scenario step takes the error branch, and the agent that handed over the task receives the error with the report.
   Without this tool, an agent that politely explained its failure ended as “Done”.
-- **Protection against prompt injection** (the “Protection” line of the agent's settings): an email, a web page or a
-  document can contain sentences that pretend to come from you. Once a protected agent has read outside content (web page,
+- **Protection against prompt injection** (the “Protection” line of the agent's settings, with an “i” that explains it): an
+  email, a web page or a document can contain sentences that pretend to come from you. Once a protected agent has read outside content (web page,
   document, MCP tool, SSH server, attachment, external call, task handed over, another agent's answer), its `ecriture`
   tools wait for your approval until the end of the run. Its reads stay direct, and so do notifying you and asking you a
   question. It does not judge the text that was read: it prevents that text from triggering an action by itself

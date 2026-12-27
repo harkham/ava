@@ -5869,6 +5869,45 @@ button.setting-line:active:not(:disabled) { scale: 1; }
 button.setting-line:focus-visible { outline-offset: -2px; }
 .setting-text { display: grid; gap: 3px; min-width: 0; }
 .setting-text > strong { font-weight: 620; }
+.info-tip { margin-left: 5px; }
+.info-tip > button {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--muted);
+  vertical-align: middle;
+}
+.info-tip > button:hover { color: var(--ink); }
+/* The finger needs more room than the drawing. */
+.info-tip > button::before { content: ''; position: absolute; inset: -10px; }
+/* Only :popover-open shows it: a browser without popovers leaves it hidden. */
+.info-tip-text { display: none; }
+.info-tip-text:popover-open {
+  position: fixed;
+  inset: auto;
+  display: grid;
+  gap: 9px;
+  width: max-content;
+  max-width: min(360px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.22);
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.info-tip-text p, .info-tip-text ul { margin: 0; }
+.info-tip-text ul { display: grid; gap: 5px; padding-left: 18px; }
 .setting-text > span { color: var(--muted); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 .setting-text > span.honey { color: var(--honey); }
 .setting-text > span.bad { color: var(--bad); }

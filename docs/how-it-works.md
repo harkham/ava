@@ -8,7 +8,6 @@ Tools, a few identifiers and stored values have French names.
 
 - [Agents and their runs](#agents-and-their-runs)
 - [Tool access levels](#tool-access-levels)
-- [Scenarios](#scenarios)
 - [The chat](#the-chat)
 - [The notebook](#the-notebook)
 - [Tools](#tools)
@@ -24,7 +23,7 @@ Tools, a few identifiers and stored values have French names.
 
 ```mermaid
 flowchart LR
-    D["<b>Trigger</b><br/>button · schedule · new content<br/>chat · scenario · webhook · terminal"] --> H["<b>Harness</b><br/>harnesses/…/harness.ts<br/>prepares the prompt, sends the request,<br/>runs the tools, starts again"]
+    D["<b>Trigger</b><br/>button · schedule · new content<br/>chat · webhook · terminal"] --> H["<b>Harness</b><br/>harnesses/…/harness.ts<br/>prepares the prompt, sends the request,<br/>runs the tools, starts again"]
     H -- "request" --> C(("Claude or OpenAI"))
     C -- "answer, or<br/>tool calls" --> H
     H --> L["<b>read</b><br/>runs right away"]
@@ -94,9 +93,8 @@ access to the chat. The sun or moon changes the theme for all of Ava.
 
 Global search (⌘ K or Ctrl K, the magnifying glass on a phone, More in the mobile chat) uses `POST /api/search` with
 an Ava session. The search terms stay out of the URL. The arrow keys and Enter open a result, and Esc closes the window.
-It searches the names and descriptions of agents, the names and goals of scenarios, then the agent identifier, the task
-and the final text of reports. It returns at most six agents, six scenarios and twelve reports, the most recent first.
-`#42` goes straight to the report of run 42.
+It searches the names and descriptions of agents, then the agent identifier, the task and the final text of reports. It
+returns at most six agents and twelve reports, the most recent first. `#42` goes straight to the report of run 42.
 
 Migration 27 creates a local SQLite FTS5 index of existing reports and keeps it up to date with SQL triggers. Each word
 typed can be the start of a word. Only successful runs with a result are indexed, without simulations and chat messages.
@@ -108,18 +106,18 @@ Search does not read log events, attachments or the vault.
 
 **Today** is made of blocks. “Customize” moves them up or down, changes their column or hides them. The layout stays on
 the device (`hive-accueil`, `web/src/widgets.ts`), and a block added by a new version appears by itself. “Live” reads the
-current runs every 3 seconds (`GET /api/activity`): tasks handed over appear under the agent that gave them, the steps of
-a scenario under its name, along with the last action of each one, never its content.
+current runs every 3 seconds (`GET /api/activity`): tasks handed over appear under the agent that gave them, along with
+the last action of each one, never its content.
 
 If a backup folder is chosen and there has been no good backup for two days, an alert appears above the blocks. It cannot
 be hidden: it goes away after the next good backup, or if you stop backups.
 
 **Since your last visit** goes by the last time the block was visible on this device. The first visit covers 24 hours.
-The block shows the five latest runs that finished or were interrupted, without simulations, chat, tasks handed over and
-individual steps of scenarios. Pending requests stay visible even if they are older than the visit. The summary uses
-extracts from reports and recorded statuses, without calling the model.
+The block shows the five latest runs that finished or were interrupted, without simulations, chat and tasks handed over.
+Pending requests stay visible even if they are older than the visit. The summary uses extracts from reports and recorded
+statuses, without calling the model.
 
-**Favorites** (the star on an agent or a scenario) are in the database, so they are the same on all your devices.
+**Favorites** (the star on an agent) are in the database, so they are the same on all your devices.
 
 ![The month's calendar: each day, the agents that worked, their errors, and what is scheduled.](calendar.jpg)
 
@@ -143,8 +141,8 @@ From its page, you can:
 - leave feedback, which the agent will read every time.
 
 **What changes from one report to the next**: “Since the previous report” compares the final answer with the previous one
-from the same agent for the same task (or the same step of the same scenario), line by line and without Claude. Formatting
-does not count (`src/core/compare.ts`).
+from the same agent for the same task, line by line and without Claude. Formatting does not count
+(`src/core/compare.ts`).
 
 ### When an agent works
 
@@ -156,13 +154,16 @@ does not count (`src/core/compare.ts`).
   nothing and shows in the settings. Something new that arrives while the agent is working is picked up at the next check
   (`src/core/watch.ts`).
 
-  The option **When new items arrive** also applies to scenarios. Give the path of the list (`data.items`, or empty for a
-  list at the root) and the path of a stable identifier (`id`, `url`). An optional condition tests a field: equal to a
-  value, contains a text, is empty, or passes a numeric threshold. For example, an empty `category` keeps the transactions
-  without a category. The first reading sets the reference. After that, only items whose identifier was not in the
-  previous selection are passed on, even if the order of the list changed. An item that leaves and comes back counts
-  again. The reference keeps the fingerprints of the identifiers, up to 5,000 items. The text passed on is limited to
-  6,000 characters. Changing the filter resets the reference.
+  With the option **When new items arrive**, give the path of the list (`data.items`, or empty for a list at the root) and
+  the path of a stable identifier (`id`, `url`). An optional condition tests a field: equal to a value, contains a text,
+  is empty, or passes a numeric threshold. For example, an empty `category` keeps the transactions without a category. The
+  first reading sets the reference. After that, only items whose identifier was not in the previous selection are passed
+  on, even if the order of the list changed. An item that leaves and comes back counts again. The reference keeps the
+  fingerprints of the identifiers, up to 5,000 items. The text passed on is limited to 6,000 characters. Changing the
+  filter resets the reference.
+
+  For a new file, use `drive_chercher`. For a new email, use `mail_chercher` with “When new items arrive” (list
+  `messages`, identifier `id`): an email that you read or delete then starts nothing.
 - **From outside** (webhook, the “External call” line of its settings): `POST /hooks/<agent>` with its API key in the
   `Authorization: Bearer <key>` header (a phone shortcut, a form, another service). The agent receives its usual task, and
   what was sent (text or JSON, 64 KB at most) as data, never as its task. The response only gives the run number. There is
@@ -170,7 +171,11 @@ does not count (`src/core/compare.ts`).
   unknown agent, a missing key and a wrong key all give the same 401 (`src/api-hooks.ts`). If you put authentication in
   front of Ava, `/hooks/` must get through without it ([deploy/README.md](../deploy/README.md)).
 - **For another agent**: Ava (the chat) hands tasks to several agents at the same time (two for the same agent still run
-  one after the other), and a step of a scenario is a run of its agent.
+  one after the other).
+
+**Several steps in a row** are written in the role of a single agent, in the order you want, with the tools they need. For
+a decision that belongs to you, have it ask its question (`demander` tool, below) and carry on with your answer. An action
+“with your approval” does not hold up the run: the agent finishes without knowing what you decided.
 
 ### Reports for Dots
 
@@ -190,7 +195,7 @@ neither the agent's schedule nor the follow-up in Dots.
    itself watches, because each new report could trigger the next one. The people and apps with access to the folder will
    be able to read the reports.
 2. When it starts, a real run triggered by the schedule or by new content records the authorization in force. Manual
-   launches (including “Check now”), conversations, webhooks, calls from other agents and scenario steps are excluded.
+   launches (including “Check now”), conversations, webhooks and calls from other agents are excluded.
    Ava does not go back to old runs.
 3. The run must succeed, have a non-empty text and have no approval pending, for itself or its subtasks. Ava checks the
    account, the folder and the authorization again before sending. Changing the destination or turning the export off
@@ -213,26 +218,21 @@ and `DELETE` routes on `/api/agents/:id/reports` require an Ava session.
 
 ![The library: agents ready to install, with their suggested schedule, their cap and what needs to be connected.](library.jpg)
 
-The **Library** (`src/core/templates.ts`) offers:
-- **seven agents**: morning briefing, weekly review, sports coach, finances, paperwork, infrastructure and personal news
-  watch;
-- **five scenarios**: today's job applications, a news watch filed in the notebook, a morning update, a write and review
-  loop, and a new document received.
+The **Library** (`src/core/templates.ts`) offers seven agents: morning briefing, weekly review, sports coach, finances,
+paperwork, infrastructure and personal news watch.
 
 Installing an agent creates it with its role, the tools available here, its schedule and its cap, but with **scheduling
 turned off** and the protection against outside content turned on. A template that depends on an MCP server (Runalyze,
-Actual Budget) takes the read tools of yours if it is installed; otherwise the page says what is missing. A scenario opens
-in the editor, with the agents Ava recognized already chosen. “Duplicate” does the same with one of your own scenarios:
-the copy is turned off.
+Actual Budget) takes the read tools of yours if it is installed; otherwise the page says what is missing.
 
 **The briefing and the weekly review** read the other agents with the `rapports` pack (`rapports_recents`,
 `rapport_lire`), read-only. Turning on this pack for an agent lets it read all reports, except the chat and simulations.
 The latest briefing appears in Today.
 
-**From the chat**, describe the agent or the scenario you want. Ava looks at what exists (`hive_outils`), then makes a
-proposal (`creer_agent`, `creer_scenario`): the request arrives in “Approvals” with the role, the tools and their level,
-the schedule and the cap. Nothing exists before you approve. Once accepted, the proposed schedule is active, as the
-request says. MCP tools that write are set to “with your approval”.
+**From the chat**, describe the agent you want. Ava looks at what exists (`hive_outils`), then makes a proposal
+(`creer_agent`): the request arrives in “Approvals” with the role, the tools and their level, the schedule and the cap.
+Nothing exists before you approve. Once accepted, the proposed schedule is active, as the request says. MCP tools that
+write are set to “with your approval”.
 
 ### Safeguards of a run
 
@@ -246,9 +246,9 @@ request says. MCP tools that write are set to “with your approval”.
   without it. This only happens when it holds no one up: in the chat or for a task handed over, it asks its question in its
   answer. A restart ends the wait (`src/core/questions.ts`).
 - **An agent says when it could not do its task** (`tache_non_faite` tool, given to every run except the chat): the run
-  ends in **Error**, with its reason, and keeps its report. It counts as failed, a scheduled launch notifies you, a
-  scenario step takes the error branch, and the agent that handed over the task receives the error with the report.
-  Without this tool, an agent that politely explained its failure ended as “Done”.
+  ends in **Error**, with its reason, and keeps its report. It counts as failed, a scheduled launch notifies you, and the
+  agent that handed over the task receives the error with the report. Without this tool, an agent that politely explained
+  its failure ended as “Done”.
 - **Protection against prompt injection** (the “Protection” line of the agent's settings, with an “i” that explains it): an
   email, a web page or a document can contain sentences that pretend to come from you. Once a protected agent has read outside content (web page,
   document, MCP tool, SSH server, attachment, external call, task handed over, another agent's answer), its `ecriture`
@@ -258,12 +258,6 @@ request says. MCP tools that write are set to “with your approval”.
   - **It follows the tasks handed over**: an agent that receives a task from a protected agent that has read outside
     content is protected for that run, whatever its own setting. A mention (`@spending …`) passes on your own words, so
     the agent's own setting applies.
-  - **It follows the steps of a scenario**: once a protected step has read outside content, the steps that receive what it
-    returned are protected too, whatever the setting of their agent: directly, after an “Ask me” step, through a loop
-    back, or on the path planned for a failure. The run page says so. It also wins over “Sent
-    directly” in the emails of a step. A first step that receives only your goal and its instruction has read nothing
-    yet; what triggers a scenario (something new, an external call) comes from outside. A parallel branch that received
-    nothing from a protected step keeps its own setting.
   - **In the chat, it lasts as long as the conversation**, since the history goes out again with each message. A new
     conversation starts afresh. Ava does not know what older conversations had read, so they count as having read
     outside content.
@@ -278,7 +272,7 @@ the instructions, rate the trials, open a series again and apply instructions af
 chosen in the agent's settings.
 
 From a run or the chat, `#/laboratory/<number>` opens the initial request from the log. Ava keeps its history, its
-attachments, the context of the trigger or the scenario, the notebook and the original date. She adds the recorded results
+attachments, the context of the trigger, the notebook and the original date. She adds the recorded results
 of the tools and the observations from the web. For a file read by a tool, only the recorded summary is available. The
 comparison is about the answer given these observations. It runs neither the harness, nor the tools, nor the pending
 actions. A run whose technical log was deleted can no longer be compared.
@@ -303,11 +297,11 @@ asking you anything. “With your approval” (`validation`) is a choice, tool b
 A pending request is shown with a readable sentence when the tool provides one (“Delete note no. 3 ‘Old address’:
 outdated”), and your decision is added to the log of the run that made it.
 
-**Several requests at once**: the requests of the same job (a run and the tasks it handed over, or a scenario) are grouped
-in “Approvals”, with “Accept all” and “Decline all”, as under an answer in the chat. The list to confirm shows exactly
-what will run; a request that arrives in the meantime is not part of it. The actions run one after the other, in the order
-the agent asked for them, even if you close the page. The first failure stops there, since what follows may depend on it:
-the next actions keep waiting for you. The reason of “Decline all” is added once to the feedback note
+**Several requests at once**: the requests of the same job (a run and the tasks it handed over) are grouped in
+“Approvals”, with “Accept all” and “Decline all”, as under an answer in the chat. The list to confirm shows exactly what
+will run; a request that arrives in the meantime is not part of it. The actions run one after the other, in the order
+the agent asked for them, even if you close the page. The first failure stops there, since what follows may depend on
+it: the next actions keep waiting for you. The reason of “Decline all” is added once to the feedback note
 (`acceptApprovals`, `src/core/runner.ts`).
 
 You set the level of each tool in the agent's Tools tab, including those declared in its harness: the code gives the
@@ -315,60 +309,6 @@ starting level, which stays visible once you have changed it. A tool that writes
 simulation. There are two exceptions. `web_search` and `web_fetch` are run by the model's own API: Ava can neither
 simulate them nor hold them back. And a task handed to another agent (`agent_…`) cannot be “with your approval”: if it was
 accepted later, there would be no one left to receive its answer.
-
-## Scenarios
-
-A scenario (Scenarios menu) is a complete program that you compose: a goal (the main instruction), steps, and what follows
-each one (`src/core/scenario-graph.ts`, `src/core/scenarios.ts`).
-
-- **A step** is an agent with its instructions (empty: its usual task), or a **question for you** (“Ask”: you receive it
-  as a notification and answer in “Approvals” or on the page of the run, where you can see the result of the previous step;
-  your answer chooses what comes next, and the next step receives it as an instruction from you).
-- **Next**: a step that succeeds, that fails, or either way, leads to one or more steps, or to the end. Several next steps
-  start **at the same time**. A step that follows several others waits for all of them (a branch that was not taken does
-  not block it). If the same agent is in two branches at the same time, the second waits until it has finished.
-- **Named outcomes** (“Something new”, “Nothing new”): the agent chooses its own with a tool it only receives at that
-  point. If it does not choose, the default next step applies; if there is none, the step fails.
-- **Going back** (a link to an earlier step) makes a loop, with a maximum number of rounds: the step that runs again
-  receives the result of the one that sent it back. When no rounds are left, the agent knows it. If it sends back again
-  anyway, the scenario stops as failed (nothing is done in its place, such as sending a letter it judged to be bad).
-- **For each**: the step runs once per item of the list given by the previous step (list tool, 20 items at most), then
-  the answers are gathered for what follows.
-
-Each step receives the goal, its instructions and the results of the steps that lead to it, presented as data. It is a
-normal run of its agent: it can ask you a question, and its “with your approval” actions arrive in “Approvals”. The
-scenario only waits for them if the step has the option “Wait for my decisions”, 12 hours at most: what follows then
-receives your decisions, and an accepted action that fails makes the step fail.
-
-A scenario starts by hand, in simulation, on a schedule, or as follows:
-
-- **Only when there is something new**: each time the schedule comes up, Ava calls the read tool of an agent you choose,
-  without Claude, and only starts the scenario if the result changed. The rules are the same as for an agent (the first
-  result is the reference, nothing is lost if the scenario was already running, `src/core/scenario-watch.ts`). For a new
-  file, use `drive_chercher`. For a new email, use `mail_chercher` with “When new items arrive” (list `messages`,
-  identifier `id`): an email that you read or delete then starts nothing.
-- **From outside**: `POST /hooks/scenarios/<number>` with the scenario's key (“External call”, below the editor). The
-  rules are the same as for an agent. What is new, or the body of the call, is given to the first steps as data, and stays
-  readable on the page of the run (“What triggered it”).
-
-How it runs:
-
-- **End and failure**: a failure with no next step planned stops the scenario, which says why and notifies you if it was
-  started by the schedule. (Stopping a scenario is different: it never follows the “if it fails” link.) A finished
-  scenario sends you its final result (the “Finished scenarios” topic: “Monthly review: finished”, followed by the start
-  of what the last step returned).
-- **Safeguards**: a cap in dollars per run, checked before each model request of each step and of the tasks they hand
-  over (in simulation too), and 30 step runs at most. A scenario never runs twice at the same time, and it is frozen when
-  it starts.
-- **Resume from the failed step**: a run that failed, was stopped or was cut off can be resumed (on its page), within the
-  same run. The steps that succeeded keep their result (neither run nor paid for again), as does a failure handled by its
-  “if it fails” link. The failed step and everything that depends on it start again from scratch. Before you click, the
-  page says what starts again and what is kept. Actions still pending from a step that starts again are declined (the step
-  will redo them, so no email is sent twice). Steps keep the task they had at launch. The cap is read again from the
-  scenario (if you raised it, it applies at once) and counts the whole run, including earlier attempts.
-- **The editor**: a list (which works everywhere) or the diagram (React Flow), where you draw the links, set them with a
-  click and move the steps. The page of a run shows the same diagram, colored by the state of each step, and what
-  happened.
 
 ## The chat
 
@@ -387,9 +327,9 @@ can be read and changed, and her role can be edited on her page.
   (`src/core/anthropic.ts`, `src/core/openai.ts`), and the browser receives the pieces live through
   `GET /api/conversations/:id/stream` (SSE). After a disconnection, the state is read again before reconnecting.
 - **Conversations** searches titles, requests and answers, with archives kept separate. The search terms travel in the
-  body of the POST. Pinning, titles and archiving are shared between devices. “Create an agent” and “Create a scenario”
-  prepare a message you can edit in the conversation. When you send it, the harness has the usual history and goes through
-  the creation tools, which need your approval.
+  body of the POST. Pinning, titles and archiving are shared between devices. “Create an agent” prepares a message you can
+  edit in the conversation. When you send it, the harness has the usual history and goes through the creation tool, which
+  needs your approval.
 - **Starting with a mention** such as `@carnet Sort my ideas` hands the text directly to the chosen agent. It sees
   neither the previous messages nor the files of the conversation. The chat keeps the request and the answer. Files
   attached to a mention are refused before anything is sent to the provider.
@@ -598,9 +538,8 @@ Google or SMTP account is described in the [installation guide](installation.md#
 - **Attachments**: a file by its name (a file of the run, see below, or a path in the shared folder), or a file the agent
   writes on the spot (`report.csv`…), 10 MB per email at most.
 - **Your approval**: the tool asks for it by default (you see the recipients, subject, text and attachments in
-  “Approvals”). The agent can be set to send directly, and this can be changed for one launch (the Mail agent's form) or
-  for one step of a scenario (“Its emails, at this step”), but never by the agent. It is never set to “read”: nothing is
-  sent in simulation.
+  “Approvals”). The agent can be set to send directly, and this can be changed for one launch (the Mail agent's form), but
+  never by the agent. It is never set to “read”: nothing is sent in simulation.
 - **Limits**: at most N emails per 24 hours and per account (20 by default), and the list of the latest ones sent
   (`src/core/mail.ts`, `src/tools/mail.ts`).
 - **Network**: a Google account goes through HTTPS (443), like Drive. An SMTP account goes through port 465 (SSL/TLS) or
@@ -626,13 +565,11 @@ received (`fichiers_disponibles`, `fichier_lire`: text, PDFs and images, which C
 the shared folder when you ask (`fichier_deposer`). These tools are in the “Working files” pack, in Tools
 (`src/tools/work-files.ts`).
 
-- **Temporary and isolated**: a run sees its own files, those dropped when it was started and, in a scenario, those from
-  the current round of the steps linked upstream by links that were taken (Letter → Ask → Mail), and nothing else. They
-  are deleted at the end of the run or the scenario, unless a pending approval may still need them (an email accepted later
-  keeps its attachment). A scenario that failed, was stopped or was cut off keeps them for 24 hours, so that it can be
-  resumed without redoing the step that produced them. An hourly task then deletes them (after that, resuming is refused if
-  a step that is kept had to provide some). What must remain is put elsewhere by the scenario: an email, Drive, the shared
-  folder (`src/core/run-files.ts`). The files of a run are listed on its page and can be downloaded as long as they exist.
+- **Temporary and isolated**: a run sees its own files and those dropped when it was started, and nothing else. They are
+  deleted at the end of the run, unless a pending approval may still need them (an email accepted later keeps its
+  attachment). An hourly task deletes those of a run that was cut off. What must remain is put elsewhere by the agent: an
+  email, Drive, the shared folder (`src/core/run-files.ts`). The files of a run are listed on its page and can be
+  downloaded as long as they exist.
 - **The shared folder** (`data/fichiers`, Notebook → Files) is the one of the Files MCP server: any agent that has its
   tools sees it. You add, download and delete files from the interface. An agent never overwrites a file there, and no path
   leads out of it (neither `..` nor a symbolic link to the outside; `src/core/shared-files.ts`).
@@ -715,8 +652,6 @@ notifications, topic by topic:
   arrives in front of you is not notified).
 - **Errors from scheduled agents** (schedule or new content), since no one was there to see them.
 - **Messages from agents**: the `notifier` tool (Notifications pack, to turn on for an agent) lets it notify you itself.
-- **Finished scenarios**: a finished scenario, with the start of its final result. Touching it opens its run. A device
-  subscribed before this topic existed must tick it in Settings.
 
 The **Notifications** page keeps the last 200 sent, even when no device is subscribed to the topic or the phone does not
 display them. The menu counts those you have not seen yet. On a phone, look at the bell in the thin bar at the top (in the
@@ -741,9 +676,9 @@ the code.
 ## Signing in and the vault
 
 - **Everything is protected by default**: every route requires a session, except the sign-in page, the files of the
-  interface and its manifest, `/healthz`, the public page `/privacy` and `POST /hooks/<agent>` or
-  `/hooks/scenarios/<number>` (which have their API key). A route added later is protected automatically, and a test checks
-  this route by route (`src/api-auth.ts`, `test/login.test.ts`).
+  interface and its manifest, `/healthz`, the public page `/privacy` and `POST /hooks/<agent>` (which has its API key). A
+  route added later is protected automatically, and a test checks this route by route (`src/api-auth.ts`,
+  `test/login.test.ts`).
 - **The password**: at least 12 characters. Ava only keeps its scrypt hash. A session lasts 30 days and is extended at each
   visit.
 - **The cookie** is `HttpOnly`, `SameSite=Lax`, and `Secure` when `HIVE_URL` uses https. Requests that change something must

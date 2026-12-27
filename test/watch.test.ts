@@ -91,6 +91,25 @@ test('something new while the agent is working: nothing is lost, it is started a
   await new Promise((resolve) => setTimeout(resolve, 50));
 });
 
+test('the filter passes on only the new items that match', async () => {
+  await createAgent({ id: 'trieur', name: 'Trieur', description: 'Trie les ateliers.', harness: 'modele', instructions: 'Trie.' });
+  saveSettings(getReadyAgent('trieur'), {
+    watch: { tool: 'carnet_chercher', input: { texte: 'atelier' }, filter: { list: '', key: 'id', field: 'titre', op: 'contains', value: 'Rennes' } },
+  });
+  const check = () => checkWatch('trieur', { claudeCall: claude });
+  assert.equal((await check()).outcome, 'reference');
+  createNote({ scope: 'global', title: 'Atelier Nantes', content: 'A', author: 'moi' });
+  assert.equal((await check()).outcome, 'rien', 'something new, but not what is watched');
+  createNote({ scope: 'global', title: 'Atelier Rennes', content: 'B', author: 'moi' });
+  const launched = await check();
+  assert.equal(launched.outcome, 'lance', launched.message);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const extra = String((listEvents(launched.runId!).find((e) => e.type === 'debut')!.data as { extra?: string }).extra);
+  assert.match(extra, /Atelier Rennes/);
+  assert.doesNotMatch(extra, /Atelier Nantes/);
+  assert.equal((await check()).outcome, 'rien');
+});
+
 test('a tool that is no longer read-only: visible error, the reference stays; changing tools starts from scratch', async () => {
   const before = getWatchState('coach')!.seen;
   setAgentToolSettings('coach', [{ key: 'harnais:carnet_chercher', access: 'ecriture' }]);

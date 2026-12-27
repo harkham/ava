@@ -40,11 +40,11 @@ test('calendar: one agent per day, its worst result, and what is planned kept se
   const run = (id: number, hour: number, status: 'termine' | 'erreur') => ({ id, agentId: 'veille', agentName: 'Veille', status, startedAt: at(hour) });
   const days = entriesByDay({
     past: [run(1, 8, 'termine'), run(2, 9, 'erreur'), run(3, 10, 'termine')],
-    upcoming: [{ kind: 'scenario', id: '4', name: 'Matin', at: [at(18), new Date(2026, 11, 3, 7).toISOString()] }],
+    upcoming: [{ id: 'matin', name: 'Matin', at: [at(18), new Date(2026, 11, 3, 7).toISOString()] }],
   });
   const [news, morning] = days.get('2026-12-02')!;
   assert.deepEqual([news!.status, news!.failed, news!.href, news!.runs.length], ['erreur', 1, '#/runs/2', 3]);
-  assert.deepEqual([morning!.planned, morning!.href, morning!.at.length], [true, '#/scenarios/4', 1]);
+  assert.deepEqual([morning!.planned, morning!.href, morning!.at.length], [true, '#/agents/matin', 1]);
   assert.equal(days.get('2026-12-03')!.length, 1);
 });
 
@@ -66,7 +66,6 @@ test('addresses: the French ones, in old notifications and bookmarks, open the s
   assert.equal(opened('historique/erreurs'), 'history/errors');
   assert.equal(opened('carnet/fichiers'), 'notebook/files');
   assert.equal(opened('chat/rapport/12'), 'chat/report/12');
-  assert.equal(opened('scenarios/copie-3'), 'scenarios/copy-3');
   assert.equal(opened('outils/google-erreur/Refus'), 'tools/google-error/Refus');
   assert.equal(opened('agents/news/reglages/travail'), 'agents/news/settings/work');
   // An agent keeps its id, even when it is the name of a page.

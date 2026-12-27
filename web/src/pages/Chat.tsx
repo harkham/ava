@@ -169,8 +169,8 @@ export function ChatPage({ id, aboutRunId, overview }: { id?: number; aboutRunId
                   setOffset(0);
                   void reloadList();
                 }}
-                onConvert={kind => {
-                  setDraftPrompt(t('Based on our conversation, suggest creating {kind} I can reuse. Keep the goals and constraints that matter. Use the creation tool and ask for my approval. ', { kind }));
+                onConvert={() => {
+                  setDraftPrompt(t('Based on our conversation, suggest creating an agent I can reuse. Keep the goals and constraints that matter. Use the creation tool and ask for my approval. '));
                   setListOpen(false);
                 }}
                 onDelete={remove} />}
@@ -707,7 +707,7 @@ function Composer({
 function ConversationActions({ conversation, onEdit, onConvert, onDelete }: {
   conversation: Conversation;
   onEdit: (conversation: Conversation) => void;
-  onConvert: (kind: string) => void;
+  onConvert: () => void;
   onDelete: () => Promise<void>;
 }) {
   const [title, setTitle] = useState<string>();
@@ -743,8 +743,7 @@ function ConversationActions({ conversation, onEdit, onConvert, onDelete }: {
             <button disabled={busy} onClick={() => save({ archived: !conversation.archived })}>{conversation.archived ? t('Unarchive') : t('Archive')}</button>
           </div>
           <div className="row">
-            <button onClick={() => onConvert(t('an agent'))}>{t('Create an agent')}</button>
-            <button onClick={() => onConvert(t('a scenario'))}>{t('Create a scenario')}</button>
+            <button onClick={onConvert}>{t('Create an agent')}</button>
           </div>
           <DeleteButton onDelete={() => onDelete().catch(e => setError(e.message))} />
         </>

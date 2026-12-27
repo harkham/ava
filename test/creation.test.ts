@@ -13,13 +13,11 @@ const { loadAgents, getAgent, getReadyAgent } = await import('../src/core/regist
 const { getSettings, saveSettings } = await import('../src/core/settings.ts');
 const { getAgentToolSettings, setAgentToolSettings } = await import('../src/core/toolsources.ts');
 const { installTemplate, listTemplates } = await import('../src/core/templates.ts');
-const { validateDefinition } = await import('../src/core/scenario-graph.ts');
 const { listApprovals } = await import('../src/core/approvals.ts');
 const { listNotes } = await import('../src/core/notes.ts');
 const { createConversation } = await import('../src/core/conversations.ts');
 const { db } = await import('../src/core/db.ts');
 const { acceptApproval, startRun } = await import('../src/core/runner.ts');
-const { listScenarios } = await import('../src/core/scenarios.ts');
 const { nextRunOf, stopSchedules } = await import('../src/core/scheduler.ts');
 
 const message = (stop: string, content: unknown[]) =>
@@ -36,9 +34,8 @@ const calling = (calls: Array<[string, unknown]>, seen: string[] = []) => {
 before(loadAgents);
 after(stopSchedules);
 
-test('library: each template installs, turned off and protected; the scenarios are valid', async () => {
-  const { agents, scenarios } = listTemplates();
-  for (const { id } of agents) {
+test('library: each template installs, turned off and protected', async () => {
+  for (const { id } of listTemplates().agents) {
     await installTemplate(id);
     const settings = getSettings(getReadyAgent(id));
     assert.deepEqual([settings.enabled, settings.guarded, settings.schedule !== null, settings.monthlyBudget !== null], [false, true, true, true], id);
@@ -47,11 +44,6 @@ test('library: each template installs, turned off and protected; the scenarios a
   assert.ok(getAgentToolSettings('briefing').some((t) => t.tool_key === 'pack:rapports:rapports_recents'));
   await assert.rejects(installTemplate('briefing'), /already exists/);
   await assert.rejects(installTemplate('rien'), /Unknown (template|model)/);
-  // With an agent at each step, they all pass the editor's check.
-  for (const s of scenarios) {
-    const steps = s.steps.map((step) => (step.kind === 'demander' ? step : { ...step, agent: step.agent || 'carnet' }));
-    assert.equal(validateDefinition({ steps, links: s.links }, () => true), null, s.id);
-  }
 });
 
 const colis = {
@@ -73,7 +65,6 @@ test('from the chat: an impossible proposal is sent back to Claude; otherwise no
       ['creer_agent', { ...colis, outils: ['pack:inconnu:outil'] }],
       ['creer_agent', { ...colis, horaire: 'demain' }],
       ['creer_agent', colis],
-      ['creer_scenario', { nom: 'Trop tôt', but: 'x', etapes: [{ agent: 'suivi-colis', consigne: '' }], horaire: null, plafond: 1 }],
     ],
     seen,
   );
@@ -82,7 +73,6 @@ test('from the chat: an impossible proposal is sent back to Claude; otherwise no
   assert.match(seen[0]!, /pack:notifications:notifier/);
   assert.match(seen[1]!, /Unknown tools/);
   assert.match(seen[2]!, /Invalid schedule/);
-  assert.match(seen[4]!, /Unknown agent/);
   assert.equal(getAgent('suivi-colis'), undefined);
   const [pending, ...others] = listApprovals('en_attente');
   assert.equal(others.length, 0);
@@ -92,12 +82,6 @@ test('from the chat: an impossible proposal is sent back to Claude; otherwise no
   assert.deepEqual([settings.enabled, settings.guarded, settings.monthlyBudget], [true, true, 3]);
   assert.ok(nextRunOf('suivi-colis'));
   assert.ok(fs.readFileSync(path.join(getAgent('suivi-colis')!.dir, 'instructions.md'), 'utf8').includes('Coûte $& rien'));
-
-  const steps = [{ agent: 'suivi-colis', consigne: '' }, { agent: null, consigne: 'On note ?' }, { agent: 'carnet', consigne: 'Note-le.' }];
-  await startRun('hive', { trigger: 'manuel', claudeCall: calling([['creer_scenario', { nom: 'Colis', but: 'Suivre', etapes: steps, horaire: null, plafond: 1 }]]) }).done;
-  assert.equal(listScenarios().length, 0);
-  await acceptApproval(listApprovals('en_attente')[0]!.id);
-  assert.deepEqual(listScenarios()[0]!.links.map((l) => l.choice ?? l.when), ['termine', 'Yes', 'No']);
 });
 
 test('protection: writing is direct, except after reading outside content; without it, nothing changes', async () => {

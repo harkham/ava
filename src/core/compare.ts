@@ -46,17 +46,16 @@ export function diffLines(before: string, after: string): DiffLine[] | null {
   return out;
 }
 
-/** The previous report: same agent, same task (and same step, in a scenario), successful and for real. */
+/** The previous report: same agent, same task, successful and for real. */
 export function previousReport(run: Run): Run | undefined {
   return db()
     .prepare(
-      `SELECT r.* FROM runs r LEFT JOIN scenario_runs s ON s.id = r.scenario_run_id
-       WHERE r.agent_id = ? AND r.task = ? AND r.id < ? AND r.status = 'termine' AND r.dry_run = 0 AND r.conversation_id IS NULL
-         AND r.result IS NOT NULL AND trim(r.result) != '' AND r.scenario_step IS ? AND r.scenario_item IS ?
-         AND s.scenario_id IS (SELECT scenario_id FROM scenario_runs WHERE id = ?)
-       ORDER BY r.id DESC LIMIT 1`,
+      `SELECT * FROM runs
+       WHERE agent_id = ? AND task = ? AND id < ? AND status = 'termine' AND dry_run = 0 AND conversation_id IS NULL
+         AND result IS NOT NULL AND trim(result) != ''
+       ORDER BY id DESC LIMIT 1`,
     )
-    .get(run.agent_id, run.task, run.id, run.scenario_step, run.scenario_item, run.scenario_run_id) as unknown as Run | undefined;
+    .get(run.agent_id, run.task, run.id) as unknown as Run | undefined;
 }
 
 export interface Comparison {

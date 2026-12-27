@@ -1,6 +1,6 @@
 {
   "name": "Mail",
-  "description": "Writes and sends emails from your accounts: it drafts from your instructions or sends your text as is, and attaches the files it is given (a PDF letter made by a previous step, a file from the shared folder).",
+  "description": "Writes and sends emails from your accounts: it drafts from your instructions or sends your text as is, and attaches the files it is given (a PDF letter, a file from the shared folder).",
   "harness": "modele",
   "task": "Send the requested email.",
   "tools": [

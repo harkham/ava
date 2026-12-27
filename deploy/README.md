@@ -23,11 +23,11 @@ server, pushes it to the server's local registry (`localhost:5000`), then applie
 
 ### Starting an agent from outside
 
-An external call to an agent or a scenario (`POST /hooks/<agent>`, `POST /hooks/scenarios/<number>`, with its API key in
-the `Authorization: Bearer` header) gets through without Ava's sign-in. If you add authentication in front of Ava (a
-Traefik middleware, a proxy…), a shortcut or a form will not get past it: add a second Ingress to your configuration,
-limited to the `/hooks/` path (with the trailing slash) and without that middleware. There, Ava only accepts the key of an
-agent that has one. Everything else under this path returns a 404.
+An external call to an agent (`POST /hooks/<agent>`, with its API key in the `Authorization: Bearer` header) gets through
+without Ava's sign-in. If you add authentication in front of Ava (a Traefik middleware, a proxy…), a shortcut or a form
+will not get past it: add a second Ingress to your configuration, limited to the `/hooks/` path (with the trailing slash)
+and without that middleware. There, Ava only accepts the key of an agent that has one. Everything else under this path
+returns a 404.
 
 ### Email
 

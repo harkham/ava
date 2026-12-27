@@ -25,11 +25,6 @@ export interface Run {
   conversation_id: number | null;
   /** The run that handed this task over (from one agent to another). */
   parent_run_id: number | null;
-  /** The scenario run it is a step of, and the id of that step. */
-  scenario_run_id: number | null;
-  scenario_step: string | null;
-  /** For each: the item being processed (0, 1, 2…). */
-  scenario_item: number | null;
 }
 
 export function insertRun(input: {
@@ -39,13 +34,11 @@ export function insertRun(input: {
   dryRun: boolean;
   conversationId?: number;
   parentRunId?: number;
-  scenario?: { runId: number; step: string; item?: number };
 }): number {
   const { lastInsertRowid } = db()
     .prepare(
-      `INSERT INTO runs (agent_id, trigger, task, dry_run, status, started_at, conversation_id, parent_run_id, scenario_run_id, scenario_step,
-         scenario_item)
-       VALUES (?, ?, ?, ?, 'en_cours', ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO runs (agent_id, trigger, task, dry_run, status, started_at, conversation_id, parent_run_id)
+       VALUES (?, ?, ?, ?, 'en_cours', ?, ?, ?)`,
     )
     .run(
       input.agentId,
@@ -55,9 +48,6 @@ export function insertRun(input: {
       now(),
       input.conversationId ?? null,
       input.parentRunId ?? null,
-      input.scenario?.runId ?? null,
-      input.scenario?.step ?? null,
-      input.scenario?.item ?? null,
     );
   return Number(lastInsertRowid);
 }
@@ -181,9 +171,7 @@ export function sinceVisit(since: string) {
   const at = now();
   const runs = db().prepare(`SELECT id, agent_id, status, ended_at, substr(coalesce(error, result, task), 1, 180) AS preview
     FROM runs WHERE ended_at > ? AND ended_at <= ? AND dry_run = 0 AND trigger != 'chat'
-    AND parent_run_id IS NULL AND scenario_run_id IS NULL ORDER BY ended_at DESC, id DESC LIMIT 30`).all(since, at);
-  const scenarios = db().prepare(`SELECT id, name, status, ended_at FROM scenario_runs
-    WHERE ended_at > ? AND ended_at <= ? AND dry_run = 0 ORDER BY ended_at DESC LIMIT 20`).all(since, at);
+    AND parent_run_id IS NULL ORDER BY ended_at DESC, id DESC LIMIT 30`).all(since, at);
   const pending = db().prepare(`SELECT id, agent_id, tool, substr(summary, 1, 150) AS summary FROM approvals WHERE status='en_attente' ORDER BY id DESC LIMIT 20`).all();
-  return { at, runs, scenarios, pending };
+  return { at, runs, pending };
 }

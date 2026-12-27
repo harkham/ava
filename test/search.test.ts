@@ -10,9 +10,9 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hive-recherche-'));
 process.env.DATA_DIR = dir;
 const { registerApi } = await import('../src/api.ts');
 const { db } = await import('../src/core/db.ts');
-const { loadAgents } = await import('../src/core/registry.ts');
+const { getReadyAgent, loadAgents } = await import('../src/core/registry.ts');
+const { saveSettings } = await import('../src/core/settings.ts');
 const { insertRun, finishRun } = await import('../src/core/runs.ts');
-const { createScenario } = await import('../src/core/scenarios.ts');
 const { search } = await import('../src/core/search.ts');
 const app = Fastify();
 await registerApi(app);
@@ -22,17 +22,16 @@ after(async () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('search brings together agents, scenarios and reports, without loading their configurations', async () => {
-  createScenario({ name: 'Carnet du mois', goal: 'Préparer un résumé', steps: [{ agent: 'carnet', task: 'Consigne privée' }], enabled: false, schedule: null });
+test('search brings together agents and reports, without loading their configurations', async () => {
+  saveSettings(getReadyAgent('carnet'), { task: 'Consigne privée' });
   const id = insertRun({ agentId: 'carnet', task: 'Bilan', trigger: 'planifie', dryRun: false });
   finishRun(id, 'termine', 'Les dépenses évoluent cette année.', null);
   const result = await app.inject({ method: 'POST', url: '/api/search', payload: { query: 'Carnet' } });
   assert.equal(result.statusCode, 200);
   assert.equal(result.headers['cache-control'], 'no-store');
-  assert.deepEqual([...new Set(result.json().map((r: { kind: string }) => r.kind))], ['agent', 'scenario', 'report']);
+  assert.deepEqual([...new Set(result.json().map((r: { kind: string }) => r.kind))], ['agent', 'report']);
   assert.doesNotMatch(result.body, /Consigne privée/);
   assert.equal(search('DEPEN évolu')[0]?.id, id);
-  assert.equal(search('resume')[0]?.kind, 'scenario');
   assert.match(search('#' + id)[0]!.detail, /dépenses/);
   assert.deepEqual(search('"" (*) /'), []);
   assert.doesNotThrow(() => search('carnet "*" OR NOT'));

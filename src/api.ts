@@ -469,7 +469,7 @@ export async function registerApi(app: FastifyInstance): Promise<void> {
   app.get('/api/approvals', async (req) => {
     const { status } = z.object({ status: z.enum(['en_attente', 'acceptee', 'refusee', 'echec']).optional() }).parse(req.query);
     const approvals = listApprovals(status as Approval['status'] | undefined);
-    // Only for those still to decide: the page groups them by run or by scenario.
+    // Only for those still to decide: the page groups them by run.
     const origins = originsOf(approvals.filter((a) => a.status === 'en_attente'));
     return approvals.map((a) => ({ ...a, origin: origins.get(a.id) ?? null }));
   });

@@ -1,8 +1,8 @@
-// File routes: the files of a run (produced, uploaded, received; downloadable until they are deleted) and Ava's shared
+// File routes: the files of a run (produced or uploaded; downloadable until they are deleted) and Ava's shared
 // folder (Notebook → Files: list, upload, download, delete).
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { filesOfRuns, filesOfScenarioRun, runFileData, visibleFiles } from './core/run-files.ts';
+import { runFileData, visibleFiles } from './core/run-files.ts';
 import { deleteShared, depositShared, listShared, mediaTypeOf, readShared } from './core/shared-files.ts';
 import { t } from './core/language.ts';
 
@@ -13,12 +13,7 @@ const attachment = (name: string) => `attachment; filename*=UTF-8''${encodeURICo
 
 export async function registerFilesApi(app: FastifyInstance): Promise<void> {
   // ---- The files of a run
-  app.get('/api/runs/:id/files', async (req) => {
-    const { id } = Id.parse(req.params);
-    const own = new Set(filesOfRuns([id]).map((f) => f.id));
-    return visibleFiles(id).map((f) => ({ ...f, received: !own.has(f.id) }));
-  });
-  app.get('/api/scenario-runs/:id/files', async (req) => filesOfScenarioRun(Id.parse(req.params).id));
+  app.get('/api/runs/:id/files', async (req) => visibleFiles(Id.parse(req.params).id));
   app.get('/api/run-files/:id', async (req, reply) => {
     const file = runFileData(Id.parse(req.params).id);
     if (!file) return reply.status(410).send({ error: t('File deleted at the end of its run.') });

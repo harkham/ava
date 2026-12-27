@@ -17,11 +17,6 @@ export function search(query: string) {
   const names = new Map(agents.map(a => [a.id, a.def?.name ?? a.id]));
   const foundAgents = number ? [] : agents.filter(a => matches(`${a.id} ${a.def?.name ?? ''} ${a.def?.description ?? ''}`))
     .slice(0, 6).map(a => ({ kind: 'agent', id: a.id, title: names.get(a.id)!, detail: excerpt(a.def?.description ?? '') }));
-  const scenarios = number ? [] : db().prepare('SELECT id, name, goal FROM scenarios ORDER BY name COLLATE NOCASE').all() as Array<{
-    id: number; name: string; goal: string;
-  }>;
-  const foundScenarios = scenarios.filter(s => matches(s.name + ' ' + s.goal)).slice(0, 6)
-    .map(s => ({ kind: 'scenario', id: s.id, title: s.name, detail: excerpt(s.goal) }));
 
   // Only words in quotes, no FTS operator supplied by the user.
   const expression = terms.map(term => `"${term}"*`).join(' AND ');
@@ -30,7 +25,7 @@ export function search(query: string) {
     : db().prepare(`SELECT rowid AS id, agent_id, snippet(report_search, 2, '', '', '…', 18) AS detail
         FROM report_search WHERE report_search MATCH ? ORDER BY rowid DESC LIMIT 12`).all(expression)
   ) as Array<{ id: number; agent_id: string; detail: string }>;
-  return [...foundAgents, ...foundScenarios, ...reports.map(r => ({
+  return [...foundAgents, ...reports.map(r => ({
     kind: 'report', id: r.id, title: t('{names} · Report #{id}', { names: names.get(r.agent_id) ?? r.agent_id, id: r.id }), detail: excerpt(r.detail),
   }))];
 }

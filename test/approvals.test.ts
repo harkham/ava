@@ -11,11 +11,10 @@ process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'hive-approvals-'))
 
 const { default: Fastify } = await import('fastify');
 const { registerApi } = await import('../src/api.ts');
-const { loadAgents, createAgent } = await import('../src/core/registry.ts');
+const { loadAgents } = await import('../src/core/registry.ts');
 const { setAgentToolSettings } = await import('../src/core/toolsources.ts');
 const { listApprovals, getApproval } = await import('../src/core/approvals.ts');
 const { createNote, deleteNote, getNote, listNotes } = await import('../src/core/notes.ts');
-const { createScenario, startScenario } = await import('../src/core/scenarios.ts');
 const { rejectApproval, startRun } = await import('../src/core/runner.ts');
 const { setPushSender } = await import('../src/core/push.ts');
 
@@ -26,10 +25,7 @@ const post = async (url: string, payload: unknown) => {
   return { status: response.statusCode, body: response.json() as Record<string, unknown> };
 };
 const pending = async () =>
-  (await app.inject({ url: '/api/approvals?status=en_attente' })).json() as Array<{
-    id: number;
-    origin: { runId: number; agentId: string; scenario: { runId: number; name: string } | null } | null;
-  }>;
+  (await app.inject({ url: '/api/approvals?status=en_attente' })).json() as Array<{ id: number; origin: { runId: number; agentId: string } | null }>;
 
 const message = (stop: string, content: unknown[]) =>
   ({ id: 'm', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content, stop_reason: stop, stop_details: null, usage: { input_tokens: 1, output_tokens: 1 } }) as unknown as BetaMessage;
@@ -48,8 +44,6 @@ const askFor = async (ids: number[]) => {
 before(async () => {
   await loadAgents();
   setAgentToolSettings('carnet', [{ key: 'harnais:carnet_supprimer', access: 'validation' }]);
-  await createAgent({ id: 'sorter', name: 'Sorter', description: 'Sorts.', harness: 'modele', instructions: 'x' });
-  setAgentToolSettings('sorter', [{ key: 'harnais:carnet_ecrire', access: 'validation' }]);
   setPushSender(async () => {});
 });
 beforeEach(() => {
@@ -89,7 +83,7 @@ test('declining several requests: the reason is remembered once', async () => {
   assert.equal(feedback.content.split('Keep the old notes').length - 1, 1);
 });
 
-test('each pending request says which job it comes from: the run, its handed-over tasks, or the scenario', async () => {
+test('each pending request says which job it comes from: the run, or the one that handed the task over', async () => {
   const [own] = await askFor([note()]);
   const handed = note();
   const run = await startRun('hive', {
@@ -102,28 +96,10 @@ test('each pending request says which job it comes from: the run, its handed-ove
         : message('end_turn', [{ type: 'text', text: 'Handed over.' }]);
     },
   }).done;
-  const scenario = createScenario({
-    name: 'Tidying up',
-    goal: 'The goal.',
-    steps: [{ id: 'a', agent: 'sorter', task: 'First' }, { id: 'b', agent: 'carnet', task: 'Second' }],
-    enabled: false,
-    schedule: null,
-  });
-  const second = deleting([note()]);
-  const first = async (params: ClaudeParams) =>
-    params.messages.length === 1
-      ? message('tool_use', [{ type: 'tool_use', id: 'w', name: 'carnet_ecrire', input: { titre: 'New', contenu: 'x', portee: 'global' } }])
-      : message('end_turn', [{ type: 'text', text: 'Asked.' }]);
-  const done = await startScenario(scenario.id, {
-    trigger: 'manuel',
-    claudeCall: (params) => (JSON.stringify(params.messages[0]).includes('First') ? first(params) : second(params)),
-  }).done;
-  assert.equal(done.status, 'termine', done.error ?? '');
 
   const list = await pending();
-  assert.equal(list.length, 4);
+  assert.equal(list.length, 2);
   const origins = list.sort((a, b) => a.id - b.id).map((a) => a.origin!);
-  assert.deepEqual(origins[0], { runId: getApproval(own!)!.run_id, agentId: 'carnet', scenario: null });
-  assert.deepEqual(origins[1], { runId: run.id, agentId: 'hive', scenario: null }, 'the run that handed the task over');
-  assert.deepEqual(origins.slice(2).map((o) => o.scenario), [{ runId: done.id, name: 'Tidying up' }, { runId: done.id, name: 'Tidying up' }]);
+  assert.deepEqual(origins[0], { runId: getApproval(own!)!.run_id, agentId: 'carnet' });
+  assert.deepEqual(origins[1], { runId: run.id, agentId: 'hive' }, 'the run that handed the task over');
 });

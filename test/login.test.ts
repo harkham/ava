@@ -42,7 +42,7 @@ test('every route outside the open list requires a session', async () => {
   // The open list itself is frozen here: widening it must be a decision, not an oversight.
   assert.deepEqual(
     [...OPEN_ROUTES].sort(),
-    ['/*', '/api/auth/first-login', '/api/auth/login', '/api/auth/status', '/confidentialite', '/healthz', '/hooks/:agentId', '/hooks/scenarios/:id', '/manifest.webmanifest', '/privacy'],
+    ['/*', '/api/auth/first-login', '/api/auth/login', '/api/auth/status', '/confidentialite', '/healthz', '/hooks/:agentId', '/manifest.webmanifest', '/privacy'],
   );
   // The route tree (“├── /api/agents (GET)” then “│   └── /:id (PUT)”): each level completes the path.
   const routes: Array<{ url: string; method: string }> = [];

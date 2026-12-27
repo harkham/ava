@@ -198,8 +198,8 @@ export async function checkInterface({ send, evaluate, address, conversation, re
       await send('Emulation.setDeviceMetricsOverride', { width, height: 960, deviceScaleFactor: 1, mobile });
     }
     await click('Unarchive');
-    await click('Create a scenario');
-    await wait('document.querySelector(".chat-composer textarea").value.includes("scenario")');
+    await click('Create an agent');
+    await wait('document.querySelector(".chat-composer textarea").value.includes("creating an agent")');
     await input('.chat-composer textarea', '@ca');
     await wait('!!document.querySelector(".mention-list button")');
     await evaluate('document.querySelector(".mention-list button").click()');

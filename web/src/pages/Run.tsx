@@ -69,7 +69,7 @@ export function RunPage({ id }: { id: number }) {
 
   const start = events.find(e => e.type === 'debut')?.data as { sourceId?: number; extra?: string } | undefined;
   const source = start?.sourceId;
-  const contextual = !!(start?.extra || run.scenario_run_id || run.parent_run_id || run.trigger === 'chat' || source);
+  const contextual = !!(start?.extra || run.parent_run_id || run.trigger === 'chat' || source);
 
   const relaunch = async (dryRun: boolean) => {
     try {
@@ -94,12 +94,10 @@ export function RunPage({ id }: { id: number }) {
             {run.dry_run ? <span className="badge muted">{t('Simulation')}</span> : null}
           </h1>
           <p className="lead task">{run.task}</p>
-          {(run.parent_run_id || run.conversation_id || run.scenario_run_id) && (
+          {(run.parent_run_id || run.conversation_id) && (
             <p className="run-origin">
               {run.parent_run_id ? (
                 <a href={`#/runs/${run.parent_run_id}`}>{t('Task handed over by run {parent_run_id}', { parent_run_id: run.parent_run_id })}</a>
-              ) : run.scenario_run_id ? (
-                <a href={`#/scenario-runs/${run.scenario_run_id}`}>{t('Step of a scenario: see all its steps')}</a>
               ) : (
                 <a href={`#/chat/${run.conversation_id}`}>{t('Message in the conversation')}</a>
               )}
@@ -207,7 +205,7 @@ export function RunPage({ id }: { id: number }) {
   );
 }
 
-/** The files of the run: can be downloaded until they are deleted (at the end of the run or of the scenario). */
+/** The files of the run: can be downloaded until they are deleted (at the end of the run). */
 /**
  * Your feedback on the run: added to the agent's feedback note in the notebook (pinned, read by that agent only), which
  * it reads again at each run. What you type stays here, safe from the refresh of the run every 10 seconds.
@@ -284,7 +282,7 @@ function RunFiles({ runId, status }: { runId: number; status: string }) {
             <Icon name="clip" size={14} />
             {f.purged_at ? <span className="run-file-name">{f.name}</span> : <a href={`/api/run-files/${f.id}`}>{f.name}</a>}
             <span className="muted small">
-              {fileSize(f.size)}, {f.received ? t('received from an earlier step') : f.origin === 'depose' ? t('attached at the start') : t('written by the agent')}
+              {fileSize(f.size)}, {f.origin === 'depose' ? t('attached at the start') : t('written by the agent')}
               {f.purged_at && t(', deleted at the end of the run')}
             </span>
           </li>
@@ -332,6 +330,7 @@ const TRIGGER: Record<string, string> = {
   manuel: t('From the interface'),
   planifie: t('By the schedule'),
   nouveaute: t('Because there was something new'),
+  // Only for the runs left by scenarios, which no longer exist.
   scenario: t('Step of a scenario'),
   webhook: t('From outside, with its API key'),
   cli: t('From the command line'),

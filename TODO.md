@@ -25,8 +25,6 @@ Covered by the automated tests, but not yet, or only partly, tried with the real
       conversation (the files disappear from the Files API).
 - [ ] **“Discuss”** on a report, with two questions in a row.
 - [ ] **Approvals**: a request from end to end, and one decided from the chat for a task handed over.
-- [ ] **Scenarios**: an agent chooses its outcome (`scenario_choisir_suite`), and a step followed by a “for each” gives a
-      clean list (`scenario_transmettre_liste`). Look at what a run costs, to set the cap.
 - [ ] **`tache_non_faite`**: an agent that really fails calls it.
 - [ ] **The lab**: the same task with both providers, and their costs.
 - [ ] **Prices** in `src/core/cost.ts`: compare the estimate with the bill.
@@ -37,8 +35,8 @@ Covered by the automated tests, but not yet, or only partly, tried with the real
       “Approvals”. Also an email of nearly 10 MB (Gmail's upload endpoint).
 - [ ] **Reading email and the calendar**: a Google account (Gmail API and Google Calendar API enabled), “Access” with the
       three boxes, “Test reading”, then a search and an email read by an agent; the same with an IMAP server.
-- [ ] **Files**: a scenario “Letter (`pdf_creer`) → Mail”. Check the layout of the PDF, that the right file is attached
-      without inventing a recipient and that an exact text is not changed.
+- [ ] **Files**: an agent that writes a letter (`pdf_creer`), then sends it by email. Check the layout of the PDF, that the
+      right file is attached without inventing a recipient and that an exact text is not changed.
 - [ ] **Google Drive**: `drive_lire` on a Doc and a Sheet, and `drive_creer_document`.
 - [ ] **MCP servers**: OAuth with a real service, up to the renewal after expiry. GitHub with a token. Actual Budget.
 - [ ] **“Only when there is something new”** with a real MCP server: the check on a schedule, the JSON paths and the stable
@@ -49,8 +47,7 @@ Covered by the automated tests, but not yet, or only partly, tried with the real
 
 ### On a phone
 
-- [ ] **Notifications**: “Send a test” with the app installed, the notification of a finished scenario, quiet hours and the
-      icon badge.
+- [ ] **Notifications**: “Send a test” with the app installed, the error of a scheduled agent, quiet hours and the icon badge.
 - [ ] **Voice conversation** in Chrome on Android: the microphone permission, an answer that arrives several seconds after
       the tap, and the screen staying on.
 - [ ] Mentions, archives, and resuming the chat stream after sleep.
@@ -71,24 +68,10 @@ Covered by the automated tests, but not yet, or only partly, tried with the real
 - [ ] Notebook: if it ever holds hundreds of notes, a search by meaning instead of the keyword search of `carnet_chercher`.
 - [ ] Turn an agent created on the site into a custom harness with one command (today: `npm run new-harness`, then create
       the agent again with that harness and copy its role).
+- [ ] Steps in a row are written in the role of one agent. If that is not enough one day: let an agent hand tasks to the
+      agents you choose (today, only Ava can, in the chat), and let a run wait for your decision on an action.
 - [ ] Remove the corrected AppArmor profile from `deploy/` when k3s ships containerd's fix
       ([k3s-io/k3s#15079](https://github.com/k3s-io/k3s/issues/15079)).
-
-## Scenarios
-
-- [ ] **Parameters at launch** (“city: Lyon”, “topic: gardening”), passed to all the steps, to reuse the same scenario.
-
-Later, if the need arises:
-
-- [ ] “For each” in parallel (the same agent would have to be able to run several times at once).
-- [ ] A scenario as a step of another one.
-- [ ] Two links going back to the same step in parallel: the step starts again, and its first run is paid for and then
-      forgotten.
-- [ ] In a graph with a loop, moving a step up the list can change which link goes back (and which step starts): point it out
-      in the editor.
-- [ ] The question of an “Ask” step is sent without an extract of the previous step's result (which can be read on the page of
-      the run): add a short one to the notification.
-- [ ] Editing the diagram on a phone is awkward (the list works everywhere).
 
 ## Agents to build
 

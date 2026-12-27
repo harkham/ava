@@ -1,17 +1,17 @@
-// What starts an agent or a scenario on its own, in addition to the schedule: a watched tool, or an external call.
+// What starts an agent on its own, in addition to the schedule: a watched tool, or an external call.
 import { useState, type ReactNode } from 'react';
 import { api, type HookInfo, type Settings, type WatchFilter, type WatchState } from './api';
 import { ago, ErrorBox, Setting, useData, useSaver } from './lib';
 import { t, tr } from './language';
 
-const outcomeText = (who: string): Record<WatchState['outcome'], string> => ({
-  reference: t('first result kept as the reference: {who} will run at the next change', { who }),
+const OUTCOME: Record<WatchState['outcome'], string> = {
+  reference: t('first result kept as the reference: the agent will run at the next change'),
   rien: t('nothing new'),
-  lance: t('something new, {who} was started', { who }),
-  occupe: t('something new, but {who} was already working: retried at the next check', { who }),
-  plafond: t('something new, but {who} has reached its spending cap: kept for later', { who }),
+  lance: t('something new, the agent was started'),
+  occupe: t('something new, but the agent was already working: retried at the next check'),
+  plafond: t('something new, but the agent has reached its spending cap: kept for later'),
   erreur: t('the tool failed'),
-});
+};
 
 /**
  * Only when there is something new: at each due time, Ava herself calls a read-only tool of the agent (without Claude,
@@ -19,8 +19,6 @@ const outcomeText = (who: string): Record<WatchState['outcome'], string> => ({
  */
 export function WatchSettings({
   agentId,
-  check: runCheck,
-  scenario,
   watch,
   input,
   unsaved,
@@ -29,10 +27,6 @@ export function WatchSettings({
 }: {
   /** The agent whose tool Ava calls. */
   agentId: string;
-  /** “Check now”; absent: not saved yet. */
-  check?: () => Promise<WatchState>;
-  /** For a scenario: its last check, and the choice of the agent that lends its tool. */
-  scenario?: { state: WatchState | null; picker: ReactNode };
   watch: Settings['watch'];
   input: string;
   unsaved: boolean;
@@ -44,8 +38,7 @@ export function WatchSettings({
   const [error, setError] = useState<string>();
   const tools = data?.tools ?? [];
   const tool = tools.find((t) => t.name === watch?.tool);
-  const state = scenario ? scenario.state : data?.state;
-  const who = scenario ? t('the scenario') : t('the agent');
+  const state = data?.state;
   let inputError: string | undefined;
   try {
     JSON.parse(input || '{}');
@@ -57,7 +50,7 @@ export function WatchSettings({
     setChecking(true);
     setError(undefined);
     try {
-      await runCheck!();
+      await api.checkWatch(agentId);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -71,22 +64,21 @@ export function WatchSettings({
         <input
           type="checkbox"
           checked={!!watch}
-          disabled={!watch && tools.length === 0 && !scenario}
+          disabled={!watch && tools.length === 0}
           onChange={(e) => onChange(e.target.checked ? { tool: tools[0]?.name ?? '', input: {} } : null)}
         />
         <span className="switch-track" aria-hidden />
         <span>
           {t('Only when there is something new')}
           <small>
-            {tools.length === 0 && !watch && !scenario
+            {tools.length === 0 && !watch
               ? t('First enable a read tool in the Tools tab (e.g. Runalyze): Ava will call it at each check.')
-              : t('At each check, Ava calls a tool directly (without a model, so at no cost) and only starts {who} if the result has changed.', { who })}
+              : t('At each check, Ava calls a tool directly (without a model, so at no cost) and only starts the agent if the result has changed.')}
           </small>
         </span>
       </label>
       {watch && (
         <div className="setup watch">
-          {scenario?.picker}
           <label className="field">
             <span>{t('Tool to watch')}</span>
             <select value={watch.tool} onChange={(e) => onChange({ ...watch, tool: e.target.value })} required>
@@ -126,11 +118,11 @@ export function WatchSettings({
             <span>
               {state ? (
                 <>
-                  {t('Last check {checkedAt}: {who}', { checkedAt: ago(state.checkedAt), who: outcomeText(who)[state.outcome] })}
+                  {t('Last check {checkedAt}: {who}', { checkedAt: ago(state.checkedAt), who: OUTCOME[state.outcome] })}
                   {state.outcome === 'lance' && state.runId && (
                     <>
                       {' '}
-                      (<a href={`#/${scenario ? 'scenario-runs' : 'runs'}/${state.runId}`}>{t('run no. {runId}', { runId: state.runId })}</a>)
+                      (<a href={`#/runs/${state.runId}`}>{t('run no. {runId}', { runId: state.runId })}</a>)
                     </>
                   )}
                   {state.outcome === 'erreur' && state.message && <span className="bad-text"> : {state.message}</span>}.
@@ -139,7 +131,7 @@ export function WatchSettings({
                 t('Not checked yet.')
               )}
             </span>
-            <button type="button" onClick={check} disabled={checking || unsaved || !runCheck} title={unsaved ? t('Save the settings first') : undefined}>
+            <button type="button" onClick={check} disabled={checking || unsaved} title={unsaved ? t('Save the settings first') : undefined}>
               {checking ? t('Checking…') : t('Check now')}
             </button>
           </div>
@@ -151,7 +143,7 @@ export function WatchSettings({
   );
 }
 
-/** The external call of an agent or a scenario: its address and its key. children: what the call does. */
+/** The external call of an agent: its address and its key. children: what the call does. */
 export function HookSetting({
   id,
   url,

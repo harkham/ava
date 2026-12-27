@@ -1,8 +1,7 @@
-// The library: ready-to-use agents and scenarios. A template turns nothing on by itself: the agent is created with its
-// suggested schedule but off, and a scenario opens in the editor, to be reviewed before saving.
+// The library: ready-to-use agents. A template turns nothing on by itself: the agent is created with its suggested
+// schedule but off.
 import { createFromPlan, type AgentPlan } from './agent-setup.ts';
-import { getAgent, listAgents } from './registry.ts';
-import { END, type ScenarioLink, type ScenarioStep } from './scenario-graph.ts';
+import { listAgents } from './registry.ts';
 import { listSources } from './toolsources.ts';
 import { t, translateAll } from './language.ts';
 
@@ -130,100 +129,6 @@ const AGENTS: AgentTemplate[] = [
   },
 ];
 
-interface ScenarioTemplate {
-  id: string;
-  name: string;
-  description: string;
-  goal: string;
-  maxCost: number;
-  schedule: string | null;
-  /** agent: the possible agents, in order of preference (the first one that exists is chosen). */
-  steps: Array<Omit<ScenarioStep, 'agent'> & { agent: string[] }>;
-  links: ScenarioLink[];
-}
-
-const SCENARIOS: ScenarioTemplate[] = [
-  {
-    id: 'candidatures',
-    name: 'Today’s job applications',
-    description: 'Looks for openings, writes a letter for each one, asks for your opinion, then prepares the emails.',
-    goal: 'Find job openings that suit me and prepare my applications.',
-    maxCost: 3,
-    schedule: '0 8 * * 1-5',
-    steps: [
-      { id: 'e1', agent: ['offres'], task: 'Look for openings published since yesterday that suit me.' },
-      { id: 'e2', agent: ['lettres', 'courrier'], task: 'Write a short, specific cover letter for this opening. Do not send anything.', forEach: true },
-      { id: 'e3', kind: 'demander', agent: [], task: 'Shall we send these applications?' },
-      { id: 'e4', agent: ['courrier'], task: 'Prepare one email per approved application.', waitApprovals: true, mailValidation: 'avec_accord' },
-    ],
-    links: [
-      { from: 'e1', to: 'e2', when: 'choix', choice: 'Openings' },
-      { from: 'e1', to: END, when: 'choix', choice: 'Nothing new' },
-      { from: 'e2', to: 'e3', when: 'termine' },
-      { from: 'e3', to: 'e4', when: 'choix', choice: 'Yes' },
-      { from: 'e3', to: END, when: 'choix', choice: 'No' },
-    ],
-  },
-  {
-    id: 'veille-carnet',
-    name: 'News watch, then Notebook',
-    description: 'Does today’s news watch, then files what is worth keeping in the notebook.',
-    goal: 'Follow my topics and keep a record of what matters.',
-    maxCost: 2,
-    schedule: '30 8 * * 1-5',
-    steps: [
-      { id: 'e1', agent: ['veille', 'veille-perso'], task: '' },
-      { id: 'e2', agent: ['carnet'], task: 'File in the notebook what is new and lasting in this news watch. Add to existing notes rather than creating new ones.' },
-    ],
-    links: [{ from: 'e1', to: 'e2', when: 'termine' }],
-  },
-  {
-    id: 'matin',
-    name: 'Morning roundup',
-    description: 'News and spending in parallel, then a single summary.',
-    goal: 'Start the day with a single page that gives the essentials.',
-    maxCost: 2,
-    schedule: '0 7 * * *',
-    steps: [
-      { id: 'e1', agent: ['veille', 'veille-perso'], task: '' },
-      { id: 'e2', agent: ['depenses', 'finances'], task: 'Review yesterday’s spending, in five lines at most.' },
-      { id: 'e3', agent: ['briefing', 'carnet'], task: 'Combine these results into one page: what needs action, then what’s new.' },
-    ],
-    links: [
-      { from: 'e1', to: 'e3', when: 'toujours' },
-      { from: 'e2', to: 'e3', when: 'toujours' },
-    ],
-  },
-  {
-    id: 'relecture',
-    name: 'Write, review, correct',
-    description: 'One agent writes, another reviews and sends back comments, up to two rounds, then you decide.',
-    goal: 'Produce a text that is accurate and pleasant to read.',
-    maxCost: 2,
-    schedule: null,
-    steps: [
-      { id: 'e1', agent: ['courrier', 'carnet'], task: 'Write the text described in the goal. If there are review comments, apply them.' },
-      { id: 'e2', agent: ['carnet', 'courrier'], task: 'Review this text: accuracy, clarity, tone. Return the text if it is good, otherwise the list of your comments.' },
-      { id: 'e3', kind: 'demander', agent: [], task: 'Are you happy with this text?' },
-    ],
-    links: [
-      { from: 'e1', to: 'e2', when: 'termine' },
-      { from: 'e2', to: 'e1', when: 'choix', choice: 'To fix', max: 2 },
-      { from: 'e2', to: 'e3', when: 'choix', choice: 'Good##choice' },
-    ],
-  },
-  {
-    id: 'nouveau-document',
-    name: 'New document received',
-    description: 'To run when a file arrives (Drive watch or outside call): read it, file it, notify you.',
-    goal: 'Process every new document without my having to think about it.',
-    maxCost: 1,
-    schedule: '*/30 8-20 * * *',
-    steps: [{ id: 'e1', agent: ['administratif', 'carnet'], task: 'Look at what is new, say what it is, the deadline and what needs to be done, then write it down in the notebook.' }],
-    links: [],
-  },
-];
-
 /** The tools of a template that exist here, and what is missing for it to be really useful. */
 function toolsOf(template: AgentTemplate): { keys: string[]; missing: string[] } {
   const sources = listSources();
@@ -265,12 +170,6 @@ export function listTemplates() {
         similar: similar ? { id: similar, name: names.get(similar)! } : null,
       };
     }),
-    scenarios: translateAll(SCENARIOS).map((model) => ({
-      ...model,
-      // The agent suggested for each step; empty: to be chosen in the editor.
-      steps: model.steps.map((s) => ({ ...s, agent: s.agent.find((id) => getAgent(id)?.def) ?? '' })),
-      missing: model.steps.filter((s) => s.kind !== 'demander' && !s.agent.some((id) => getAgent(id)?.def)).map((s) => s.agent[0]!),
-    })),
   };
 }
 

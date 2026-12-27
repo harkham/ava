@@ -20,7 +20,7 @@ export function markConversationViewed(id: number): void {
 const isViewed = (id: number) => Date.now() - (viewed.get(id) ?? 0) < VIEW_WINDOW_MS;
 
 /** A readable excerpt of a Markdown text, for the body of a notification. */
-export function excerpt(text: string, max = 160): string {
+function excerpt(text: string, max = 160): string {
   const plain = text
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
@@ -64,8 +64,7 @@ function onEvent(event: RunEvent): void {
     return;
   }
 
-  // An agent started on its own (schedule, something new, external call) failed: nobody saw it. (The failure of a
-  // scenario step is reported once, for the scenario: src/core/scenarios.ts.)
+  // An agent started on its own (schedule, something new, external call) failed: nobody saw it.
   if (['planifie', 'nouveaute', 'webhook'].includes(run.trigger) && run.status === 'erreur') {
     notify('erreur', {
       title: t('{agent_id}: error', { agent_id: agentName(run.agent_id) }),

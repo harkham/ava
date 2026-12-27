@@ -22,6 +22,7 @@ export type ClaudeParams = Anthropic.Beta.Messages.MessageCreateParamsNonStreami
 export type ModelCall = (params: ClaudeParams, signal: AbortSignal, onText?: (text: string) => void) => Promise<BetaMessage>;
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+/** `scenario`: only in the history, scenarios no longer exist. */
 export type Trigger = 'manuel' | 'planifie' | 'nouveaute' | 'scenario' | 'webhook' | 'cli' | 'test' | 'chat' | 'agent';
 
 /**

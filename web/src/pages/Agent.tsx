@@ -363,7 +363,7 @@ function TriggerRow({ agent, onSaved }: { agent: AgentDetail; onSaved: () => voi
   const auto = settings.enabled && !!settings.schedule;
   const info = auto
     ? `${describeCron(settings.schedule!)}${settings.watch ? t(', only when there is something new') : ''}${agent.nextRun ? t(', next {nextRun}', { nextRun: ago(agent.nextRun) }) : ''}`
-    : t('On demand: Overview tab, a task handed over by Ava, or a step in a scenario');
+    : t('On demand: Overview tab, or a task handed over by Ava');
 
   const save = () =>
     run(async () => {
@@ -391,7 +391,6 @@ function TriggerRow({ agent, onSaved }: { agent: AgentDetail; onSaved: () => voi
       <ScheduleField value={schedule} onChange={setSchedule} />
       <WatchSettings
         agentId={agent.id}
-        check={() => api.checkWatch(agent.id)}
         watch={watch}
         input={watchInput}
         unsaved={JSON.stringify(watch?.filter) !== JSON.stringify(saved.watch?.filter) || watch?.tool !== saved.watch?.tool || (!!saved.watch && watchInput !== JSON.stringify(saved.watch.input))}
@@ -550,7 +549,7 @@ function GuardRow({ agent, onSaved }: { agent: AgentDetail; onSaved: () => void 
           <ul>
             <li>{t('it keeps reading and answering as usual;')}</li>
             <li>{t('whatever it wants to change waits for your approval in “Approvals”;')}</li>
-            <li>{t('the agents it hands a task to, and the next steps of a scenario, are protected too.')}</li>
+            <li>{t('the agents it hands a task to are protected too.')}</li>
           </ul>
           <p>{t('This lasts until the end of the run or, in the chat, of the conversation.')}</p>
         </>

@@ -11,12 +11,6 @@ export interface Question {
   id: number;
   run_id: number;
   agent_id: string;
-  /** A question from an “Ask me” step: the scenario run that is waiting (run_id: the step before). */
-  scenario_run_id: number | null;
-  /** The name of this scenario (read with the question). */
-  scenario_name: string | null;
-  /** For an “Ask me” step: the result of the step it judges (run_id), to read before answering. */
-  context: string | null;
   question: string;
   choices: string[];
   answer: string | null;
@@ -41,8 +35,7 @@ function setStatus(id: number, status: Question['status'], answer: string | null
 }
 
 /**
- * Asks the question and waits for the answer; null if no one answered in time. A stopped run throws an error. For an
- * “Ask me” step of a scenario: scenarioRunId, and the title of the notification.
+ * Asks the question and waits for the answer; null if no one answered in time. A stopped run throws an error.
  */
 export function askUser(input: {
   runId: number;
@@ -50,23 +43,14 @@ export function askUser(input: {
   question: string;
   choices: string[];
   signal: AbortSignal;
-  scenarioRunId?: number;
-  title?: string;
-  /** Where the notification leads (“Approvals” by default). */
-  url?: string;
-  /** The text of the notification (the question by default). */
-  body?: string;
-  /** Called as soon as the question is asked, with its number. */
-  onAsked?: (id: number) => void;
 }): Promise<string | null> {
   const { lastInsertRowid } = db()
-    .prepare('INSERT INTO questions (run_id, agent_id, question, choices, status, created_at, scenario_run_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(input.runId, input.agentId, input.question, input.choices.length ? JSON.stringify(input.choices) : null, 'en_attente', now(), input.scenarioRunId ?? null);
+    .prepare('INSERT INTO questions (run_id, agent_id, question, choices, status, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(input.runId, input.agentId, input.question, input.choices.length ? JSON.stringify(input.choices) : null, 'en_attente', now());
   const id = Number(lastInsertRowid);
   recordEvent(input.runId, 'question', t('Question #{id}: {question}', { id, question: input.question }), { questionId: id, choices: input.choices });
   const name = getAgent(input.agentId)?.def?.name ?? input.agentId;
-  notify('validation', { title: input.title ?? t('{name} has a question for you', { name }), body: input.body ?? input.question, url: input.url ?? '#/approvals', tag: `question-${id}` });
-  input.onAsked?.(id);
+  notify('validation', { title: t('{name} has a question for you', { name }), body: input.question, url: '#/approvals', tag: `question-${id}` });
 
   return new Promise((resolve, reject) => {
     const finish = () => {
@@ -108,27 +92,18 @@ export function answerQuestion(id: number, answer: string): Question {
   return getQuestion(id)!;
 }
 
-// With, for a question from an “Ask me” step, the name of the scenario and the result being judged.
-const SELECT = `SELECT q.*, sr.name AS scenario_name, CASE WHEN q.scenario_run_id IS NOT NULL THEN r.result END AS context
-  FROM questions q LEFT JOIN scenario_runs sr ON sr.id = q.scenario_run_id LEFT JOIN runs r ON r.id = q.run_id`;
-
 export function getQuestion(id: number): Question | undefined {
-  const row = db().prepare(`${SELECT} WHERE q.id = ?`).get(id) as Record<string, unknown> | undefined;
+  const row = db().prepare('SELECT * FROM questions WHERE id = ?').get(id) as Record<string, unknown> | undefined;
   return row ? fromRow(row) : undefined;
 }
 
 export function listQuestions(status?: Question['status']): Question[] {
   const rows = (
     status
-      ? db().prepare(`${SELECT} WHERE q.status = ? ORDER BY q.id DESC LIMIT 100`).all(status)
-      : db().prepare(`${SELECT} ORDER BY q.id DESC LIMIT 100`).all()
+      ? db().prepare('SELECT * FROM questions WHERE status = ? ORDER BY id DESC LIMIT 100').all(status)
+      : db().prepare('SELECT * FROM questions ORDER BY id DESC LIMIT 100').all()
   ) as Array<Record<string, unknown>>;
   return rows.map(fromRow);
-}
-
-/** The questions asked by the “Ask me” steps of a scenario run. */
-export function scenarioQuestions(scenarioRunId: number): Question[] {
-  return (db().prepare(`${SELECT} WHERE q.scenario_run_id = ? ORDER BY q.id`).all(scenarioRunId) as Array<Record<string, unknown>>).map(fromRow);
 }
 
 export function countPendingQuestions(): number {

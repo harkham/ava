@@ -85,7 +85,7 @@ test('upload off by default, turned on per agent and limited to successful autom
   const enabled = await enable();
   assert.equal(enabled.statusCode, 200, enabled.body);
   assert.equal(enabled.json().target.folderId, folder);
-  for (const trigger of ['manuel', 'webhook', 'agent', 'cli', 'test', 'scenario'] as const) await run(trigger);
+  for (const trigger of ['manuel', 'webhook', 'agent', 'cli', 'test'] as const) await run(trigger);
   await run('planifie', true);
   await startRun(agent.id, { trigger: 'nouveaute', manualCheck: true, claudeCall: async () => response('Vérification manuelle') }).done;
   await startRun(agent.id, { trigger: 'planifie', claudeCall: async () => response('  ') }).done;

@@ -5,7 +5,6 @@ import { t, tn } from './language';
 
 const kinds = {
   agent: [t('Agent'), 'agents'],
-  scenario: [t('Scenario'), 'scenarios'],
   report: [t('Report'), 'runs'],
 } as const;
 const href = (item: SearchResult) => `#/${kinds[item.kind][1]}/${item.id}`;
@@ -51,7 +50,7 @@ export function Search({ close }: { close: () => void }) {
       onClick={e => { if (e.target === e.currentTarget) close(); }}>
       <div className="search-field">
         <Icon name="search" size={22} />
-        <input type="text" placeholder={t('Agent, scenario or report…')} maxLength={100} value={query} autoComplete="off"
+        <input type="text" placeholder={t('Agent or report…')} maxLength={100} value={query} autoComplete="off"
           role="combobox" aria-label={t('Search Ava')} aria-expanded="true" aria-controls="search-results"
           aria-activedescendant={items.length ? `search-${active}` : undefined}
           onChange={e => {
@@ -79,7 +78,7 @@ export function Search({ close }: { close: () => void }) {
       <div className="search-results" role="listbox" aria-label={t('Results')} id="search-results">
         {items.map((item, i) => (
           <a role="option" id={`search-${i}`} key={href(item)} aria-selected={i === active} href={href(item)} onClick={close} tabIndex={-1}>
-            {item.kind === 'agent' ? <AgentEmblem id={String(item.id)} /> : <Icon name={item.kind === 'scenario' ? 'flow' : 'document'} />}
+            {item.kind === 'agent' ? <AgentEmblem id={String(item.id)} /> : <Icon name="document" />}
             <span><strong>{item.title}</strong><small>{item.detail}</small></span>
             <small>{kinds[item.kind][0]}</small>
           </a>

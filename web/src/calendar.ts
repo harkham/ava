@@ -4,7 +4,7 @@ type RunStatus = 'en_cours' | 'termine' | 'erreur' | 'annule' | 'interrompu';
 /** What /api/calendar returns (copied here: api.ts talks to the browser, which the tests do not have). */
 interface CalendarData {
   past: Array<{ id: number; agentId: string; agentName: string; status: RunStatus; startedAt: string }>;
-  upcoming: Array<{ kind: 'agent' | 'scenario'; id: string; name: string; at: string[] }>;
+  upcoming: Array<{ id: string; name: string; at: string[] }>;
 }
 
 export const dayKey = (date: Date): string =>
@@ -18,7 +18,7 @@ export function monthGrid(year: number, month: number): Date[] {
   return Array.from({ length: weeks * 7 }, (_, i) => new Date(year, month, 1 - before + i));
 }
 
-/** An agent or a scenario, on a given day: its past runs, or the ones planned. */
+/** An agent, on a given day: its past runs, or the ones planned. */
 export interface DayEntry {
   key: string;
   name: string;
@@ -57,7 +57,7 @@ export function entriesByDay(data: CalendarData): Map<string, DayEntry[]> {
   }
   for (const u of data.upcoming) {
     for (const at of u.at) {
-      entry(at, `prevu-${u.kind}-${u.id}`, () => ({ name: u.name, href: `#/${u.kind === 'agent' ? 'agents' : 'scenarios'}/${u.id}`, planned: true }));
+      entry(at, `prevu-${u.id}`, () => ({ name: u.name, href: `#/agents/${u.id}`, planned: true }));
     }
   }
   return new Map([...days].map(([day, entries]) => [day, [...entries.values()].sort((a, b) => a.at[0]!.localeCompare(b.at[0]!))]));

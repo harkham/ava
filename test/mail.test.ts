@@ -1,5 +1,4 @@
-// Sending emails (Mail pack) and waiting for your decisions in a scenario, with a fake SMTP server and a fake Claude:
-// no network calls.
+// Sending emails (Mail pack), with a fake SMTP server and a fake Claude: no network calls.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -20,7 +19,6 @@ const { getSecret } = await import('../src/core/vault.ts');
 const { setAgentToolSettings, listSources } = await import('../src/core/toolsources.ts');
 const { startRun, acceptApproval, rejectApproval } = await import('../src/core/runner.ts');
 const { listApprovals } = await import('../src/core/approvals.ts');
-const { createScenario, setApprovalWait, startScenario, stepRuns, cancelScenarioRun } = await import('../src/core/scenarios.ts');
 
 type Sent = Parameters<Parameters<typeof setMailSender>[0]>;
 const outbox: Array<{ account: Sent[0]; password: string; message: Sent[2] }> = [];
@@ -37,14 +35,6 @@ const reply = (text: string) => message('end_turn', [{ type: 'text', text }]);
 /** Claude sends an email (mail_envoyer tool), then answers. */
 const mailing = (input: Record<string, unknown>) => async (params: ClaudeParams) =>
   params.messages.length === 1 ? message('tool_use', [{ type: 'tool_use', id: 't1', name: 'mail_envoyer', input }]) : reply('Fait.');
-const firstText = (params: ClaudeParams) => {
-  const content = params.messages[0]!.content ?? '';
-  return typeof content === 'string' ? content : content.map((b) => ('text' in b ? b.text : '')).join('');
-};
-const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
-const until = async (condition: () => boolean) => {
-  for (let i = 0; i < 200 && !condition(); i++) await tick();
-};
 
 const app = Fastify();
 app.setErrorHandler((error: Error & { statusCode?: number }, _req, reply) => reply.status(error.statusCode ?? 500).send({ error: error.message }));
@@ -257,58 +247,6 @@ test('with your approval: nothing is sent before you approve, the attachment wai
   assert.ok(filesOfRuns([run.id])[0]!.purged_at, 'deleted once decided');
 });
 
-test('scenario: “wait for my decisions” waits for your approval, then the next step knows your decision', async () => {
-  setAgentToolSettings('courrier', [{ key: 'pack:mail:mail_envoyer', access: 'validation' }]);
-  const s = createScenario({
-    name: 'Envoi',
-    goal: 'Envoyer et en rendre compte.',
-    steps: [
-      { id: 'e1', agent: 'courrier', task: 'Envoie', waitApprovals: true },
-      { id: 'e2', agent: 'offres', task: 'Rends compte' },
-    ],
-    links: [{ from: 'e1', to: 'e2', when: 'termine' }],
-    maxCost: null,
-    enabled: false,
-    schedule: null,
-  });
-  const seen: ClaudeParams[] = [];
-  const claude = async (params: ClaudeParams) => {
-    seen.push(params);
-    if (firstText(params).startsWith('Envoie')) return mailing({ a: ['rh@entreprise.fr'], objet: 'Candidature', texte: 't' })(params);
-    return reply('Compte rendu.');
-  };
-  const { scenarioRunId, done } = startScenario(s.id, { trigger: 'manuel', claudeCall: claude });
-  await until(() => listApprovals('en_attente').length === 1);
-  await tick();
-  assert.equal(stepRuns(scenarioRunId).length, 1, 'the next step waits for your decision');
-  const before = outbox.length;
-  await acceptApproval(listApprovals('en_attente')[0]!.id);
-  const run = await done;
-  assert.equal(run.status, 'termine', run.error ?? '');
-  assert.equal(outbox.length, before + 1);
-  assert.match(firstText(seen.at(-1)!), /The user’s decisions on its actions:\n- Email from Perso \(moi@exemple\.fr\) to rh@entreprise\.fr: “Candidature”: approved/);
-
-  // Rejected: the scenario continues, and the next step knows it. Stopped while waiting: it stops.
-  const refused = startScenario(s.id, { trigger: 'manuel', claudeCall: claude });
-  await until(() => listApprovals('en_attente').length === 1);
-  rejectApproval(listApprovals('en_attente')[0]!.id);
-  assert.equal((await refused.done).status, 'termine');
-  assert.match(firstText(seen.at(-1)!), /“Candidature”: rejected/);
-
-  const stopped = startScenario(s.id, { trigger: 'manuel', claudeCall: claude });
-  await until(() => listApprovals('en_attente').length === 1);
-  cancelScenarioRun(stopped.scenarioRunId);
-  assert.equal((await stopped.done).status, 'annule');
-  rejectApproval(listApprovals('en_attente')[0]!.id);
-
-  // No decision in time: the step fails, the action stays in “Approvals”.
-  setApprovalWait(60);
-  const late = await startScenario(s.id, { trigger: 'manuel', claudeCall: claude }).done;
-  setApprovalWait(12 * 3600_000);
-  assert.deepEqual([late.status, late.error], ['erreur', 'Step 1 (Mail): No decision in time: 1 action(s) still in “Approvals”.']);
-  assert.equal(listApprovals('en_attente').length, 1);
-});
-
 test('at launch: the approval chosen replaces the agent’s; the form sets what can be sent', async () => {
   const { db } = await import('../src/core/db.ts');
   db().prepare('DELETE FROM mail_sent').run();
@@ -368,25 +306,4 @@ test('at launch: the approval chosen replaces the agent’s; the form sets what 
   await tryLocked({ ...ok, texte: 'Bonjour, \r\nCi-joint.\u00a0' });
   assert.equal(outbox.length, count + 1);
   assert.deepEqual([outbox.at(-1)!.message.to, outbox.at(-1)!.message.cc], [['RH@entreprise.fr', 'direction@entreprise.fr'], ['moi@exemple.fr']]);
-});
-
-test('scenario: the approval chosen for a step replaces the agent’s', async () => {
-  const { db } = await import('../src/core/db.ts');
-  db().prepare('DELETE FROM mail_sent').run();
-  setAgentToolSettings('courrier', [{ key: 'pack:mail:mail_envoyer', access: 'validation' }]);
-  const s = createScenario({
-    name: 'Direct',
-    goal: 'Envoyer sans attendre.',
-    steps: [{ id: 'e1', agent: 'courrier', task: 'Envoie', mailValidation: 'direct' }],
-    links: [],
-    maxCost: null,
-    enabled: false,
-    schedule: null,
-  });
-  assert.equal(s.steps[0]!.mailValidation, 'direct', 'kept when saving');
-  const before = outbox.length;
-  const pending = listApprovals('en_attente').length;
-  const run = await startScenario(s.id, { trigger: 'manuel', claudeCall: mailing({ a: ['x@y.fr'], objet: 'Étape directe', texte: 't' }) }).done;
-  assert.equal(run.status, 'termine', run.error ?? '');
-  assert.deepEqual([outbox.length, listApprovals('en_attente').length], [before + 1, pending]);
 });

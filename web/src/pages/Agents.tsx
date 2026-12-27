@@ -56,7 +56,7 @@ function AgentCard({ agent, favorites }: { agent: AgentSummary; favorites: Favor
         <span className="model-name" title={agent.settings?.model}>{model}</span>
       </div>
       <span className="agent-tools">
-        <Star kind="agent" id={agent.id} name={agent.name} favorites={favorites} />
+        <Star id={agent.id} name={agent.name} favorites={favorites} />
         {!agent.error && (
           <a className="agent-edit" href={href + '/settings'} aria-label={t('Settings of {name}', { name: agent.name })} title={t('Settings')}>
             <Icon name="settings" />
@@ -96,7 +96,7 @@ export function AgentsPage({ overview }: { overview?: Overview }) {
       // Storage unavailable, the view can still be used.
     }
   }
-  const visible = favoritesFirst(filterAgents(agents ?? [], filter, query), 'agent', favorites);
+  const visible = favoritesFirst(filterAgents(agents ?? [], filter, query), favorites);
   return (
     <>
       <header className="page-head agents-head">

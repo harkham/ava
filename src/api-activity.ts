@@ -12,7 +12,6 @@ import { flushHeld, isQuiet } from './core/push.ts';
 import { getAgent } from './core/registry.ts';
 import { journalInfo } from './core/retention.ts';
 import { getRun } from './core/runs.ts';
-import { getScenario } from './core/scenarios.ts';
 import { upcomingRuns } from './core/scheduler.ts';
 import { setUpdates, updateInfo } from './core/updates.ts';
 import { t } from './core/language.ts';
@@ -34,11 +33,10 @@ export async function registerActivityApi(app: FastifyInstance): Promise<void> {
     const from = new Date(start);
     const to = new Date(end);
     if (to <= from || to.getTime() - from.getTime() > 43 * DAY) throw httpError(400, t('Invalid period: 6 weeks at most.'));
-    const nameOf = (kind: 'agent' | 'scenario', id: string) => (kind === 'agent' ? getAgent(id)?.def?.name : getScenario(Number(id))?.name) ?? id;
     return {
       past: runsBetween(from, to),
       upcoming: to.getTime() < Date.now() ? [] : upcomingRuns(to)
-        .map((u) => ({ kind: u.kind, id: u.id, name: nameOf(u.kind, u.id), at: u.at.filter((at) => at >= from.toISOString()) }))
+        .map((u) => ({ id: u.id, name: getAgent(u.id)?.def?.name ?? u.id, at: u.at.filter((at) => at >= from.toISOString()) }))
         .filter((u) => u.at.length > 0),
     };
   });
@@ -49,13 +47,13 @@ export async function registerActivityApi(app: FastifyInstance): Promise<void> {
     return { comparison: compareRun(id) };
   });
 
-  // ---- Favorites: shared between your devices.
-  const favorites = () => db().prepare('SELECT kind, id FROM favorites ORDER BY kind, id').all();
-  const Favorite = z.object({ kind: z.enum(['agent', 'scenario']), id: z.string().min(1).max(64) });
+  // ---- Favorites: shared between your devices. (The table can still hold scenarios, which no longer exist.)
+  const favorites = () => db().prepare("SELECT kind, id FROM favorites WHERE kind = 'agent' ORDER BY id").all();
+  const Favorite = z.object({ kind: z.literal('agent'), id: z.string().min(1).max(64) });
   app.get('/api/favorites', async () => favorites());
   app.put('/api/favorites/:kind/:id', async (req) => {
     const { kind, id } = Favorite.parse(req.params);
-    if (kind === 'agent' ? !getAgent(id) : !getScenario(Number(id))) throw httpError(404, t('Not found.'));
+    if (!getAgent(id)) throw httpError(404, t('Not found.'));
     db().prepare('INSERT OR IGNORE INTO favorites (kind, id) VALUES (?, ?)').run(kind, id);
     return favorites();
   });

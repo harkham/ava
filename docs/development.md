@@ -97,6 +97,7 @@ src/
     templates.ts, agent-setup.ts  the library, and creating a complete agent
     history.ts        a long conversation, without the bulk of its old tool results
     hive-settings.ts, retention.ts  shared settings (language, quiet hours, logs) and log cleanup
+    updates.ts        whether a new version of Ava is out (asks GitHub once a day)
     language.ts       the server's texts in Ava's language: t(), and translateAll() for constants
     mail.ts           sending email: SMTP or Google accounts (Gmail API), attachments, daily limit
     run-files.ts      the files of a run: isolated, passed from step to step, deleted at the end

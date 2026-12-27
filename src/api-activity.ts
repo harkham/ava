@@ -14,6 +14,7 @@ import { journalInfo } from './core/retention.ts';
 import { getRun } from './core/runs.ts';
 import { getScenario } from './core/scenarios.ts';
 import { upcomingRuns } from './core/scheduler.ts';
+import { setUpdates, updateInfo } from './core/updates.ts';
 import { t } from './core/language.ts';
 
 const httpError = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
@@ -82,4 +83,8 @@ export async function registerActivityApi(app: FastifyInstance): Promise<void> {
     saveJournalDays(z.object({ days: z.number().int().min(7).max(3650).nullable() }).parse(req.body).days);
     return journalInfo();
   });
+  app.get('/api/settings/updates', async () => updateInfo());
+  app.put('/api/settings/updates', async (req) =>
+    setUpdates(z.object({ check: z.boolean(), hidden: z.string().regex(/^\d+\.\d+\.\d+$/) }).partial().parse(req.body)),
+  );
 }

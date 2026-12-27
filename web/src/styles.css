@@ -593,6 +593,7 @@ code,
 .build-info { font: 0.75rem/1.5 var(--mono); color: var(--muted); }
 .build-info a { color: inherit; }
 .sidebar-foot .build-info { display: block; text-align: center; padding-bottom: 5px; }
+.build-info .build-update { display: block; color: var(--honey); }
 .brand {
   display: flex;
   align-items: center;
@@ -5445,6 +5446,26 @@ body:has(.search-dialog[open]) { overflow: hidden; }
 .today-metrics .alert :is(strong, .icon) { color: var(--bad); }
 .backup-alert { display: flex; gap: 10px; text-decoration: none; white-space: normal; }
 .backup-alert .icon { flex: none; margin-top: 2px; }
+/* A new version: a line, not an alert. */
+.update-notice {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  margin-bottom: 16px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid color-mix(in srgb, var(--honey) 35%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--honey) 8%, transparent);
+}
+.update-notice > .icon { flex: none; color: var(--honey); }
+.update-notice > button { margin-left: auto; }
+.update-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+@media (max-width: 860px) {
+  .update-notice { flex-wrap: wrap; }
+  .update-notice > span:nth-child(2) { flex: 1; }
+  .update-notice > button { order: 1; }
+  .update-links { order: 2; flex-basis: 100%; padding-left: 30px; }
+}
 .today-grid h2 {
   display: flex;
   align-items: center;

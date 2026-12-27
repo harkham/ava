@@ -115,7 +115,15 @@ export async function checkInterface({ send, evaluate, address, conversation, re
     await inspect('watch');
     await infoTip('protection-tip');
     await page('#/today', '.widget-nouveautes .today-row');
+    // The notice of a new version, hidden on the phone at the end; it stays next to the version number.
+    await wait('document.querySelector(".update-notice")?.innerText.includes("Ava 99.0.0 is available")');
+    assert.equal(await evaluate('document.querySelector(".build-update").textContent'), '99.0.0 is available');
     await inspect('today');
+    if (mobile) {
+      await evaluate('document.querySelector(".update-notice button").click()');
+      await wait('!document.querySelector(".update-notice")');
+      await wait('fetch("/api/settings/updates").then((r) => r.json()).then((u) => u.available.hidden)');
+    }
     // Two requests from the same run: the list to confirm, canceled on the computer, accepted on the phone.
     await page('#/approvals', '.approval-job');
     await inspect('approvals');
@@ -134,6 +142,9 @@ export async function checkInterface({ send, evaluate, address, conversation, re
     await page('#/settings', 'select:has(option[lang])');
     await evaluate('document.querySelector("select:has(option[lang])").scrollIntoView({ block: "center" })');
     await inspect('settings');
+    await page('#/settings/data', '#setting-updates');
+    await evaluate('document.querySelector("#setting-updates").scrollIntoView({ block: "center" })');
+    await inspect('settings-updates');
     // An address from before version 0.3, as in an old notification.
     await page('#/laboratoire/' + report, '.lab-source');
     await click('+ Add a variant');

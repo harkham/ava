@@ -39,6 +39,7 @@ import { agentMonthCost, getRun, lastRun, listRuns, historyPage, sinceVisit, mon
 import { disableReports, enableReports, reportStatus } from './core/report-exports.ts';
 import { nextRunOf, previewSchedule, refreshSchedules } from './core/scheduler.ts';
 import { search } from './core/search.ts';
+import { updateInfo } from './core/updates.ts';
 import { getSettings, saveSettings } from './core/settings.ts';
 import { listState } from './core/state.ts';
 import { toToolDefinition } from './core/tools.ts';
@@ -118,6 +119,7 @@ export async function registerApi(app: FastifyInstance): Promise<void> {
     apiKey: KEYS[providerOf(generalModel())].status().source,
     provider: PROVIDER_NAME[providerOf(generalModel())],
     generalModel: generalModel(),
+    update: updateInfo().available,
   }));
 
   // ---- Settings: each provider's key (stored in the vault, never sent back), and the general model

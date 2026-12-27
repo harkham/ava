@@ -14,6 +14,7 @@ import { nextRunOf } from './scheduler.ts';
 import { getSettings } from './settings.ts';
 import { getAgentToolSettings, listSources } from './toolsources.ts';
 import { getWatchState, watchableTools } from './watch.ts';
+import { updateInfo } from './updates.ts';
 import { t } from './language.ts';
 
 interface Connection {
@@ -143,7 +144,7 @@ export function diagnostic() {
     return [{ name: PROVIDER_NAME[id], state: key ? t('Key configured') : t('Missing key'), problem: !key, href: '#/settings/data', checkedAt: null }];
   });
   return {
-    at: now(), ...stats(), approvals: countPendingApprovals(), questions: countPendingQuestions(), backupOverdue: overdueBackup(), agents,
+    at: now(), ...stats(), approvals: countPendingApprovals(), questions: countPendingQuestions(), backupOverdue: overdueBackup(), update: updateInfo(), agents,
     connections: [...providers, ...connections.filter(c => used.has(c) || c.mcp || !c.problem || c.checkedAt)],
   };
 }

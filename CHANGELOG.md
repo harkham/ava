@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.5.0](https://github.com/harkham/ava/compare/v0.4.0...v0.5.0) (2026-12-27)
+
+
+### Features
+
+* **approvals:** accept or decline several requests at once ([#6](https://github.com/harkham/ava/issues/6)) ([0bc84ba](https://github.com/harkham/ava/commit/0bc84ba37eca00f26dde14ae9cd67f96b873a4bf))
+* **docker:** publish an image with each version, and a compose file ([#8](https://github.com/harkham/ava/issues/8)) ([8ad574c](https://github.com/harkham/ava/commit/8ad574c61fe12a82194cd8108d50e37a0be0023e))
+* **interface:** tell when a new version of Ava is out ([#7](https://github.com/harkham/ava/issues/7)) ([4c3be7b](https://github.com/harkham/ava/commit/4c3be7b454c6691731bd16180e765ccd9e4f48e8))
+* **scenarios:** carry the protection from one step to the next ([#5](https://github.com/harkham/ava/issues/5)) ([d91740c](https://github.com/harkham/ava/commit/d91740c034f13a8e88006f9c43ffd521b4cbfbec))
+* **tools:** read emails and Google Calendar ([#9](https://github.com/harkham/ava/issues/9)) ([2d5af33](https://github.com/harkham/ava/commit/2d5af33470a2e3ec3c9676226b02a18b66a5cfa2))
+
+
+### Fixes
+
+* **chat:** keep a long title clear of the buttons around it ([#10](https://github.com/harkham/ava/issues/10)) ([71b1fea](https://github.com/harkham/ava/commit/71b1fea890bb3b616b5757be1f6e1777a1c54e5c))
+
 ## [0.4.0](https://github.com/harkham/ava/compare/v0.3.2...v0.4.0) (2026-12-27)
 
 

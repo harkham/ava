@@ -119,6 +119,29 @@ export async function checkInterface({ send, evaluate, address, conversation, re
     await page('#/settings', 'select:has(option[lang])');
     await evaluate('document.querySelector("select:has(option[lang])").scrollIntoView({ block: "center" })');
     await inspect('settings');
+    // What Ava may do with an account: the boxes ticked are what is asked of Google; a reading server for SMTP.
+    const source = (name: string) => `[...document.querySelectorAll('.source-row-head')].find((b) => b.querySelector('.source-name').textContent === '${name}')`;
+    const tickedRights = async () => new URL(await evaluate('document.querySelector(".google-rights a.primary").href')).searchParams.get('rights');
+    await page('#/tools', '.source-row-head');
+    await evaluate(source('Mail') + '.click()');
+    await click('Access');
+    assert.equal(await tickedRights(), 'send,read');
+    await evaluate('document.querySelector(".google-rights").scrollIntoView({ block: "center" })');
+    await inspect('mail-rights');
+    await click('Cancel');
+    await click('Add an SMTP account');
+    await evaluate('document.querySelector(".mail-form input[type=checkbox]").click()');
+    await wait('!!document.querySelector(".mail-form input[placeholder=\\"imap.example.com\\"]")');
+    await evaluate('document.querySelector(".mail-form input[type=checkbox]").scrollIntoView({ block: "center" })');
+    await inspect('mail-reading');
+    await evaluate(source('Mail') + '.click()');
+    await evaluate(source('Google Calendar') + '.click()');
+    await evaluate(source('Google Calendar') + '.scrollIntoView()');
+    await evaluate('scrollBy(0, -80)');
+    await inspect('google-calendar');
+    await click('Allow the calendar');
+    assert.equal(await tickedRights(), 'send,read,calendar');
+    await evaluate(source('Google Calendar') + '.click()');
     // An address from before version 0.3, as in an old notification.
     await page('#/laboratoire/' + report, '.lab-source');
     await click('+ Add a variant');

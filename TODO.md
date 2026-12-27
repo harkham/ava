@@ -35,6 +35,8 @@ Covered by the automated tests, but not yet, or only partly, tried with the real
 
 - [ ] **Email**: an SMTP account and a Google account, “Send a test”, then an email with an attachment accepted in
       “Approvals”. Also an email of nearly 10 MB (Gmail's upload endpoint).
+- [ ] **Reading email and the calendar**: a Google account (Gmail API and Google Calendar API enabled), “Access” with the
+      three boxes, “Test reading”, then a search and an email read by an agent; the same with an IMAP server.
 - [ ] **Files**: a scenario “Letter (`pdf_creer`) → Mail”. Check the layout of the PDF, that the right file is attached
       without inventing a recipient and that an exact text is not changed.
 - [ ] **Google Drive**: `drive_lire` on a Doc and a Sheet, and `drive_creer_document`.
@@ -94,5 +96,5 @@ Later, if the need arises:
 
 - [ ] **Spending** with Actual Budget: transactions without a category → category suggested → applied or sent for approval,
       and a rule suggested after several identical corrections. The `actual-mcp` server of the catalog already has the tools.
-- [ ] **Reading email**: read-only first (summary, sorting, invoices). Any outgoing action goes through approval, because the
-      content of an email is not trustworthy (prompt injection).
+- [ ] **Sorting email**: an agent that reads the emails (`mail_chercher`, `mail_lire`), with a summary in the morning and the
+      invoices set aside. Reading the content of an attachment is still missing.

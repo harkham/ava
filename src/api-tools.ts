@@ -11,7 +11,8 @@ import { disconnectOAuth, finishOAuth, oauthStatus, saveOAuthClient, startOAuth 
 import { browseRegistry, startSync, syncState } from './core/mcp-registry.ts';
 import { declaredTools, getAgent, getReadyAgent } from './core/registry.ts';
 import { accessChoices } from './core/tools.ts';
-import { connectGoogleMailAccount, getMailAccount, googleMailAddresses } from './core/mail.ts';
+import { RIGHTS, rightsList, rightsOf, rightsText } from './core/google-accounts.ts';
+import { accountRights, connectGoogleMailAccount, findGoogleAccount, getMailAccount, googleMailAddresses } from './core/mail.ts';
 import { getAgentToolSettings, listSources, setAgentToolSettings } from './core/toolsources.ts';
 import { deleteSecret, listSecrets, resolveTemplate, setSecret } from './core/vault.ts';
 import {
@@ -252,12 +253,16 @@ export async function registerToolsApi(app: FastifyInstance): Promise<void> {
       return reply.redirect(backToTools('google-error', error));
     }
   });
-  // A Google mail account (Tools → Mail): same OAuth client and same return address as Drive. ?account=<number>:
-  // “Reconnect” this account, Google suggests its address.
+  // A Google account for mail or the calendar (Tools → Mail, Tools → Google Calendar): same OAuth client and same return address
+  // as Drive. ?rights=send,read,calendar: what is asked of Google. ?account=<number>: “Reconnect” this account, Google
+  // suggests its address; without rights, those it has.
   app.get('/api/oauth/google/mail/start', async (req, reply) => {
-    const { account } = z.object({ account: z.coerce.number().int().optional() }).parse(req.query);
+    const { account: id, rights } = z
+      .object({ account: z.coerce.number().int().optional(), rights: z.string().transform((list) => list.split(',')).pipe(z.array(z.enum(RIGHTS)).min(1)).optional() })
+      .parse(req.query);
     try {
-      return reply.redirect(authorizationUrl('mail', account ? getMailAccount(account)?.from_address : undefined));
+      const account = id ? getMailAccount(id) : undefined;
+      return reply.redirect(authorizationUrl('mail', account?.from_address, rights ?? (account ? rightsList(accountRights(account)) : ['send'])));
     } catch (error) {
       return reply.redirect(backToTools('google-error', error));
     }
@@ -268,9 +273,17 @@ export async function registerToolsApi(app: FastifyInstance): Promise<void> {
       if (error || !code) throw new Error(error === 'access_denied' ? t('Connection refused.') : (error ?? t('Incomplete response from Google.')));
       const result = await handleCallback(code, state);
       if (result.purpose === 'mail') {
-        const { account, reconnected } = connectGoogleMailAccount(result.email, result.refreshToken);
+        const existing = findGoogleAccount(result.email);
+        const before = existing ? rightsList(accountRights(existing)) : [];
+        // “Add” with an address that is already there: its new token replaces the old one, and must keep its rights.
+        // Google is asked again for all of them together.
+        if (!result.known && before.some((right) => !result.granted.includes(right))) {
+          return reply.redirect(authorizationUrl('mail', result.email, RIGHTS.filter((right) => before.includes(right) || result.granted.includes(right))));
+        }
+        const { account, reconnected } = connectGoogleMailAccount(result.email, result.refreshToken, rightsOf(result.granted));
         const text = reconnected ? t('The Google account {from_address} is reconnected.', { from_address: account.from_address }) : t('Google account added: {from_address}.', { from_address: account.from_address });
-        return reply.redirect(`${config.publicUrl}/#/tools/mail-ok/${encodeURIComponent(text)}`);
+        const missing = result.missing.length > 0 ? ` ${t('Not granted at Google: {rights}.', { rights: rightsText(rightsOf(result.missing)) })}` : '';
+        return reply.redirect(`${config.publicUrl}/#/tools/mail-ok/${encodeURIComponent(text + missing)}`);
       }
       return reply.redirect(`${config.publicUrl}/#/tools/google-ok`);
     } catch (e) {

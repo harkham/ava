@@ -68,7 +68,7 @@ All of this is optional. Add each service when you need it.
 Ava talks directly to the Google API with your own OAuth client: your files do not go through any third party.
 
 1. In the Google Cloud console, enable the Google Drive API for a project. Also enable the Google Sheets API for
-   spreadsheets, and the Gmail API to send email from a Google account.
+   spreadsheets, the Gmail API to send or read email with a Google account, and the Google Calendar API for the calendar.
 2. Configure the OAuth consent screen (type “External”) and add your address as a test user.
 3. Create an OAuth client ID of type “Web application”, with the redirect URI shown in Ava (`HIVE_URL` +
    `/api/oauth/google/callback`).
@@ -86,13 +86,22 @@ To restrict agents to one folder, paste the link to that folder in Tools → Goo
 
 ### Email
 
-Sending accounts are set up in Tools → Mail.
+Accounts are set up in Tools → Mail.
 - **A Google account** takes one click, with the OAuth client created above and the Gmail API enabled. There is no
-  password, and the authorization only covers sending: Ava can neither read nor delete your email.
-- **An SMTP account** needs its server (port 465 or 587), its username and its password, which is stored in the vault.
-  Gmail over SMTP requires an app password.
+  password. You tick what Ava may do (send, read), then accept the same thing at Google. Ava can never change or delete
+  your email.
+- **An SMTP account** needs its server (port 465 or 587), its username and its password, which is stored in the vault. To
+  let Ava read its emails too, add its IMAP server (port 993). Gmail over SMTP requires an app password.
 
-“Send a test” checks right away that the account works. By default, each email waits for your approval in “Approvals”.
+“Send a test” and “Test reading” check right away that the account works. By default, each email waits for your approval in
+“Approvals”. Then turn on the reading tools in the Tools tab of an agent, along with its protection: an email can contain
+sentences written to manipulate it.
+
+### Google Calendar
+
+With the OAuth client created above and the Google Calendar API enabled, open Tools → Google Calendar and add a Google
+account, or allow the calendar for one that already sends email. Ava reads the calendars shown in your Google Calendar,
+and cannot change them.
 
 ### Voice
 

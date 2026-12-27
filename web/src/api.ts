@@ -528,6 +528,7 @@ export const toolsApi = {
     request<MailView>('PUT', `/api/mail/accounts/${id}`, account),
   deleteMailAccount: (id: number) => request<MailView>('DELETE', `/api/mail/accounts/${id}`),
   testMailAccount: (id: number, a?: string) => request<{ ok: boolean; message: string }>('POST', `/api/mail/accounts/${id}/test`, a ? { a } : {}),
+  testMailReading: (id: number) => request<{ ok: boolean; message: string }>('POST', `/api/mail/accounts/${id}/test-reading`),
   servers: () => request<ServersView>('GET', '/api/servers'),
   createServer: (server: ServerInput) => request<ServersView & { id: number }>('POST', '/api/servers', server),
   updateServer: (id: number, server: ServerInput) => request<ServersView>('PUT', `/api/servers/${id}`, server),
@@ -561,6 +562,11 @@ export interface SharedFile {
 }
 
 // ---- Mail (src/core/mail.ts)
+export interface MailRights {
+  send: boolean;
+  read: boolean;
+  calendar: boolean;
+}
 export interface MailAccount {
   id: number;
   label: string;
@@ -573,8 +579,13 @@ export interface MailAccount {
   daily_limit: number;
   /** smtp, or google (connected through OAuth: no server or password). */
   provider: 'smtp' | 'google';
-  /** It can send: its password, or for Google its token, is saved. */
+  /** It can be used: its password, or for Google its token, is saved. */
   hasPassword: boolean;
+  /** What Ava may do with it. calendar: Google only. */
+  rights: MailRights;
+  /** SMTP: the server Ava reads from (null: this account only sends). */
+  imap_host: string | null;
+  imap_port: number | null;
   sentLastDay: number;
 }
 export interface MailAccountInput {
@@ -588,6 +599,8 @@ export interface MailAccountInput {
   /** Missing when editing: the saved password stays. */
   password?: string;
   dailyLimit: number;
+  imapHost: string | null;
+  imapPort: number;
 }
 export interface MailView {
   accounts: MailAccount[];

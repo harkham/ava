@@ -1,5 +1,6 @@
-// Routes of the Mail pack (Tools → Mail): your SMTP accounts (the password goes to the vault and never comes back out)
-// or Google accounts (added through OAuth: src/api-tools.ts, /api/oauth/google/mail/start), and the latest emails sent.
+// Routes of the Mail and Calendar packs (Tools → Mail, Tools → Google Calendar): your SMTP accounts (the password goes to the
+// vault and never comes back out) or Google accounts (added through OAuth: src/api-tools.ts,
+// /api/oauth/google/mail/start), and the latest emails sent.
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
@@ -12,6 +13,7 @@ import {
   updateGoogleMailAccount,
   updateMailAccount,
 } from './core/mail.ts';
+import { testReading } from './core/mail-read.ts';
 import { googleStatus } from './tools/google-drive.ts';
 import { t } from './core/language.ts';
 
@@ -27,6 +29,8 @@ const Account = z.object({
   username: z.string().trim().min(1).max(200),
   password: z.string().min(1).max(500).optional(),
   dailyLimit: z.number().int().min(1).max(500).default(20),
+  imapHost: z.string().trim().max(200).nullable().optional(),
+  imapPort: z.number().int().min(1).max(65535).nullable().optional(),
 });
 
 /** A Google account: only its name, its display name and its limit. */
@@ -69,4 +73,5 @@ export async function registerMailApi(app: FastifyInstance): Promise<void> {
     const { a } = z.object({ a: z.email().optional() }).parse(req.body ?? {});
     return sendTestMail(Id.parse(req.params).id, a);
   });
+  app.post('/api/mail/accounts/:id/test-reading', async (req) => testReading(Id.parse(req.params).id));
 }

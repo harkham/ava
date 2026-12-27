@@ -50,6 +50,13 @@ await setPassword(PASSWORD);
 await import('../src/server.ts');
 const walkthrough = process.argv.includes('--test-interface');
 const ids = await fill();
+if (walkthrough) {
+  // A Google account, to look at what it may do. Nothing is asked of Google: the walkthrough stops before.
+  const { saveGoogleClient } = await import('../src/tools/google-drive.ts');
+  const { connectGoogleMailAccount } = await import('../src/core/mail.ts');
+  saveGoogleClient('fake', 'fake');
+  connectGoogleMailAccount('alex@example.org', 'fake', { send: true, read: true, calendar: false });
+}
 
 // ---- What is photographed. A page: the desktop, as a JPEG in docs/. A screen: the phone, for a sheet.
 interface Capture {

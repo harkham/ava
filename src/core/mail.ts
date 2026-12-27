@@ -1,7 +1,7 @@
-// Sending emails: your accounts (Tools → Mail) and the sending itself (mail_envoyer tool, src/tools/mail.ts). An
-// account is SMTP (server and password) or Google (connected with OAuth, limited to sending, sent through the Gmail API
-// over HTTPS). Attachments come from the run (a file produced by a step, or added at launch), from Ava's shared folder,
-// or are written on the spot. An account's password (or its Google token) is stored in the vault; neither it nor the
+// Your mail accounts (Tools → Mail) and sending emails (mail_envoyer tool, src/tools/mail.ts). An account is SMTP (server
+// and password) or Google (connected with OAuth, sent through the Gmail API over HTTPS). Each one has its rights: send,
+// read (src/core/mail-read.ts), and the calendar for Google (src/core/calendar.ts). Attachments come from the run (a file
+// produced by a step, or added at launch), from Ava's shared folder, or are written on the spot. An account's password (or its Google token) is stored in the vault; neither it nor the
 // text of the emails is kept anywhere else. Safeguards: a number of emails per 24 hours and per account, 10 MB of
 // attachments per email; the tool is never “read-only” (nothing is sent in a simulation) and asks for your approval by
 // default.
@@ -10,7 +10,8 @@ import { db, now, parseJson } from './db.ts';
 import { readVisibleFile } from './run-files.ts';
 import { readShared, mediaTypeOf } from './shared-files.ts';
 import { deleteSecret, getSecret, setSecret } from './vault.ts';
-import { googleAccessToken, googleStatus, revokeGoogleToken } from '../tools/google-drive.ts';
+import { googleStatus, revokeGoogleToken } from '../tools/google-drive.ts';
+import { explainGoogle, forgetAccessToken, googleRequest, rightsOf, type Right, type Rights } from './google-accounts.ts';
 import { t } from './language.ts';
 
 export type Security = 'ssl' | 'starttls';
@@ -29,6 +30,12 @@ export interface MailAccount {
   created_at: string;
   /** smtp, or google (connected with OAuth: its SMTP columns are not used). */
   provider: Provider;
+  can_send: 0 | 1;
+  can_read: 0 | 1;
+  can_calendar: 0 | 1;
+  /** SMTP: the server Ava reads from, with the same username and password (null: this account only sends). */
+  imap_host: string | null;
+  imap_port: number | null;
 }
 
 export interface MailAccountInput {
@@ -42,6 +49,9 @@ export interface MailAccountInput {
   /** Missing in an update: the saved password stays. */
   password?: string;
   dailyLimit: number;
+  /** To also read the emails of this account. */
+  imapHost?: string | null;
+  imapPort?: number | null;
 }
 
 /**
@@ -108,49 +118,19 @@ export function setMailSender(next: MailSender): void {
 
 // ---- Sending through the Gmail API (Google account): nodemailer builds the message, which is then sent as is.
 const GMAIL_SEND_URL = 'https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media';
-const googleTokens = new Map<number, { value: string; expiresAt: number }>();
-
-/** An error from the Gmail API, with what is needed to explain it (explain). */
-class GmailError extends Error {
-  readonly status: number;
-  readonly reason: string;
-  constructor(message: string, status: number, reason: string) {
-    super(message);
-    this.status = status;
-    this.reason = reason;
-  }
-}
 
 const gmailSender: MailSender = async (account, refreshToken, message) => {
   // The “stream” transport keeps the Bcc header: Gmail uses it for blind copies, then removes it from the message.
   const built = await createTransport({ streamTransport: true, buffer: true, newline: 'windows' }).sendMail(message);
   const body = new Uint8Array(built.message as Buffer);
-  // An access token refused (401): a new one, and only one more try before concluding that access was revoked.
-  for (let attempt = 1; ; attempt++) {
-    let token = googleTokens.get(account.id);
-    if (!token || token.expiresAt <= Date.now()) {
-      token = await googleAccessToken(refreshToken);
-      googleTokens.set(account.id, token);
-    }
-    const response = await fetch(GMAIL_SEND_URL, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${token.value}`, 'content-type': 'message/rfc822' },
-      body,
-      // Up to 10 MB of attachments (about 14 MB to send), from a server at home.
-      signal: AbortSignal.timeout(5 * 60_000),
-    });
-    const data = (await response.json().catch(() => ({}))) as {
-      id?: string;
-      error?: { code?: number; message?: string; status?: string; errors?: Array<{ reason?: string }>; details?: Array<{ reason?: string }> };
-    };
-    if (response.ok) return { messageId: data.id ?? null };
-    if (response.status === 401) {
-      googleTokens.delete(account.id);
-      if (attempt === 1) continue;
-    }
-    const reason = data.error?.errors?.[0]?.reason ?? data.error?.details?.find((d) => d.reason)?.reason ?? data.error?.status ?? '';
-    throw new GmailError(data.error?.message ?? t('Error {status}', { status: response.status }), response.status, reason);
-  }
+  const sent = await googleRequest<{ id?: string }>(account, refreshToken, GMAIL_SEND_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'message/rfc822' },
+    body,
+    // Up to 10 MB of attachments (about 14 MB to send), from a server at home.
+    timeoutMs: 5 * 60_000,
+  });
+  return { messageId: sent.id ?? null };
 };
 
 /** How an account sends: Gmail for a Google account, otherwise SMTP (replaceable by the tests). */
@@ -158,27 +138,42 @@ const sendWith = (account: MailAccount): MailSender => (account.provider === 'go
 
 // ---- The accounts
 
-/** hasPassword: the account can send (its password, or its token for Google, is in the vault). */
-export function listMailAccounts(): Array<MailAccount & { hasPassword: boolean; sentLastDay: number }> {
+export type MailAccountView = MailAccount & { hasPassword: boolean; sentLastDay: number; rights: Rights };
+
+/** hasPassword: the account can be used (its password, or its token for Google, is in the vault). */
+export function listMailAccounts(): MailAccountView[] {
   return (db().prepare('SELECT * FROM mail_accounts ORDER BY id').all() as unknown as MailAccount[]).map((account) => ({
     ...account,
     hasPassword: !!getSecret(credentialKey(account)),
     sentLastDay: sentLastDay(account.id),
+    rights: accountRights(account),
   }));
+}
+
+export const accountRights = (account: MailAccount): Rights => ({ send: !!account.can_send, read: !!account.can_read, calendar: !!account.can_calendar });
+
+/** The password or the token of an account; an error that says what to do if it is missing. */
+export function credentialOf(account: MailAccount): string {
+  const credential = getSecret(credentialKey(account));
+  if (!credential) throw new Error(missingCredential(account));
+  return credential;
 }
 
 export function getMailAccount(id: number): MailAccount | undefined {
   return db().prepare('SELECT * FROM mail_accounts WHERE id = ?').get(id) as unknown as MailAccount | undefined;
 }
 
+/** imap_host, imap_port, can_read: an SMTP account reads when it has a server for that. */
+const reading = (input: MailAccountInput): [string | null, number | null, number] => (input.imapHost ? [input.imapHost, input.imapPort ?? 993, 1] : [null, null, 0]);
+
 export function createMailAccount(input: MailAccountInput): MailAccount {
   if (!input.password) throw Object.assign(new Error(t('The password is required.')), { statusCode: 400 });
   const { lastInsertRowid } = db()
     .prepare(
-      `INSERT INTO mail_accounts (label, from_address, from_name, host, port, security, username, daily_limit, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO mail_accounts (label, from_address, from_name, host, port, security, username, daily_limit, imap_host, imap_port, can_read, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(input.label, input.fromAddress, input.fromName || null, input.host, input.port, input.security, input.username, input.dailyLimit, now());
+    .run(input.label, input.fromAddress, input.fromName || null, input.host, input.port, input.security, input.username, input.dailyLimit, ...reading(input), now());
   const id = Number(lastInsertRowid);
   setSecret(passwordKey(id), input.password);
   return getMailAccount(id)!;
@@ -188,36 +183,41 @@ export function updateMailAccount(id: number, input: MailAccountInput): MailAcco
   if (getMailAccount(id)?.provider === 'google') throw Object.assign(new Error(t('A Google account is edited without a server or a password.')), { statusCode: 400 });
   const { changes } = db()
     .prepare(
-      `UPDATE mail_accounts SET label = ?, from_address = ?, from_name = ?, host = ?, port = ?, security = ?, username = ?, daily_limit = ?
+      `UPDATE mail_accounts SET label = ?, from_address = ?, from_name = ?, host = ?, port = ?, security = ?, username = ?, daily_limit = ?,
+         imap_host = ?, imap_port = ?, can_read = ?
        WHERE id = ? AND provider = 'smtp'`,
     )
-    .run(input.label, input.fromAddress, input.fromName || null, input.host, input.port, input.security, input.username, input.dailyLimit, id);
+    .run(input.label, input.fromAddress, input.fromName || null, input.host, input.port, input.security, input.username, input.dailyLimit, ...reading(input), id);
   if (changes === 0) throw Object.assign(new Error(t('Mail account #{id} not found', { id })), { statusCode: 404 });
   if (input.password) setSecret(passwordKey(id), input.password);
   return getMailAccount(id)!;
 }
 
+export const findGoogleAccount = (email: string): MailAccount | undefined =>
+  db().prepare("SELECT * FROM mail_accounts WHERE provider = 'google' AND lower(from_address) = lower(?)").get(email) as unknown as MailAccount | undefined;
+
 /**
  * A Google account, after consent was given at Google: added, or reconnected if its address is already there (no
  * duplicate). The sending address is that of the Google account. Its initial name is “Gmail” (the address if that is
- * taken); it can be changed afterwards.
+ * taken); it can be changed afterwards. rights: what Google has just granted; it replaces what the account had, like its
+ * token.
  */
-export function connectGoogleMailAccount(email: string, refreshToken: string): { account: MailAccount; reconnected: boolean } {
-  const existing = db().prepare("SELECT * FROM mail_accounts WHERE provider = 'google' AND lower(from_address) = lower(?)").get(email) as
-    | MailAccount
-    | undefined;
+export function connectGoogleMailAccount(email: string, refreshToken: string, rights: Rights = rightsOf(['send'])): { account: MailAccount; reconnected: boolean } {
+  const granted = [Number(rights.send), Number(rights.read), Number(rights.calendar)];
+  const existing = findGoogleAccount(email);
   if (existing) {
     setSecret(googleKey(existing.id), refreshToken);
-    googleTokens.delete(existing.id);
-    return { account: existing, reconnected: true };
+    forgetAccessToken(existing.id);
+    db().prepare('UPDATE mail_accounts SET can_send = ?, can_read = ?, can_calendar = ? WHERE id = ?').run(...granted, existing.id);
+    return { account: getMailAccount(existing.id)!, reconnected: true };
   }
   const taken = db().prepare('SELECT 1 FROM mail_accounts WHERE lower(label) = ?').get('gmail');
   const { lastInsertRowid } = db()
     .prepare(
-      `INSERT INTO mail_accounts (label, from_address, from_name, host, port, security, username, daily_limit, created_at, provider)
-       VALUES (?, ?, NULL, 'gmail.googleapis.com', 443, 'ssl', ?, 20, ?, 'google')`,
+      `INSERT INTO mail_accounts (label, from_address, from_name, host, port, security, username, daily_limit, created_at, provider, can_send, can_read, can_calendar)
+       VALUES (?, ?, NULL, 'gmail.googleapis.com', 443, 'ssl', ?, 20, ?, 'google', ?, ?, ?)`,
     )
-    .run(taken ? email : 'Gmail', email, email, now());
+    .run(taken ? email : 'Gmail', email, email, now(), ...granted);
   const id = Number(lastInsertRowid);
   setSecret(googleKey(id), refreshToken);
   return { account: getMailAccount(id)!, reconnected: false };
@@ -255,7 +255,7 @@ export async function deleteMailAccount(id: number): Promise<{ revokeSkipped: bo
     const driveAccount = googleStatus().account?.toLowerCase();
     revokeSkipped = !!token && driveAccount === account.from_address.toLowerCase();
     if (token && !revokeSkipped) await revokeGoogleToken(token);
-    googleTokens.delete(id);
+    forgetAccessToken(id);
   }
   db().prepare('DELETE FROM mail_accounts WHERE id = ?').run(id);
   deleteSecret(passwordKey(id));
@@ -268,17 +268,32 @@ function sentLastDay(accountId: number): number {
   return (db().prepare('SELECT count(*) AS n FROM mail_sent WHERE account_id = ? AND sent_at >= ?').get(accountId, since) as { n: number }).n;
 }
 
-/** The account asked for (by its name or its address), or the first one if none is asked for. */
-function findAccount(wanted: string | undefined): MailAccount {
-  const accounts = db().prepare('SELECT * FROM mail_accounts ORDER BY id').all() as unknown as MailAccount[];
-  if (accounts.length === 0) throw new Error(t('No mail account configured: add one in Tools → Mail.'));
-  if (!wanted) return accounts[0]!;
+/**
+ * The accounts that have a right, or only the one asked for (by its name or its address). An error says what is missing:
+ * no account, no account with this right, or an unknown name.
+ */
+export function accountsWith(right: Right, wanted?: string): MailAccount[] {
+  const all = db().prepare('SELECT * FROM mail_accounts ORDER BY id').all() as unknown as MailAccount[];
+  const accounts = all.filter((a) => accountRights(a)[right]);
+  if (accounts.length === 0) {
+    throw new Error(
+      right === 'calendar'
+        ? t('No calendar connected: add a Google account in Tools → Google Calendar.')
+        : right === 'read'
+          ? t('No mail account that Ava may read: allow it in Tools → Mail.')
+          : t('No mail account configured: add one in Tools → Mail.'),
+    );
+  }
+  if (!wanted) return accounts;
   const key = wanted.trim().toLowerCase();
   // The name first: a Google account and an old SMTP account can have the same address.
   const found = accounts.find((a) => a.label.toLowerCase() === key) ?? accounts.find((a) => a.from_address.toLowerCase() === key);
   if (!found) throw new Error(t('Unknown mail account: {wanted}. Accounts: {accounts}.', { wanted, accounts: accounts.map((a) => `${a.label} (${a.from_address})`).join(', ') }));
-  return found;
+  return [found];
 }
+
+/** The sending account asked for, or the first one if none is asked for. */
+const findAccount = (wanted: string | undefined): MailAccount => accountsWith('send', wanted)[0]!;
 
 const TEXT_TYPES: Record<string, string> = {
   csv: 'text/csv',
@@ -330,7 +345,7 @@ function buildAttachments(inputs: AttachmentInput[], runId: number | null): Mess
 /** An understandable SMTP error message (the most common: a password refused). */
 function explain(error: unknown, account: MailAccount): Error {
   const e = error as { code?: string; responseCode?: number; message?: string };
-  if (account.provider === 'google') return explainGoogle(error, account);
+  if (account.provider === 'google') return explainGoogle(error, account, 'send');
   if (e.code === 'EAUTH' || e.responseCode === 535) {
     return new Error(
       t('The server {host} refuses the username or password of “{label}”. For Gmail, you need an app password (with two-step verification), not the account password; or add it as a Google account instead.', { host: account.host, label: account.label }),
@@ -340,28 +355,6 @@ function explain(error: unknown, account: MailAccount): Error {
     return new Error(t('Cannot reach {host}:{port} ({code}): check the server, the port and the security setting.', { host: account.host, port: account.port, code: e.code }));
   }
   return new Error(t('Sending refused by {host}: {message}', { host: account.host, message: e.message ?? String(error) }));
-}
-
-/** The errors of a Google account: access revoked or expired, Gmail API not enabled, quota. */
-function explainGoogle(error: unknown, account: MailAccount): Error {
-  const e = error as { code?: string; status?: number; reason?: string; message?: string; name?: string };
-  const message = e.message ?? String(error);
-  if (e.code === 'invalid_grant' || e.status === 401) {
-    return new Error(
-      t('Google access for “{label}” was removed or has expired: reconnect this account (Tools → Mail, “Reconnect”). If this happens every week, move the Google app to production (docs/installation.md, “Google Drive”).', { label: account.label }),
-    );
-  }
-  if (e.status === 403 && /accessNotConfigured|SERVICE_DISABLED|has not been used|is disabled/i.test(`${e.reason} ${message}`)) {
-    return new Error(t('The Gmail API is not enabled in your Google Cloud project (the one used for Google Drive): enable it, wait a minute, then try again.'));
-  }
-  if (e.status === 403 && /insufficient|scope/i.test(`${e.reason} ${message}`)) {
-    return new Error(t('Google does not allow sending for “{label}”: reconnect this account and accept sending emails.', { label: account.label }));
-  }
-  if (e.status === 429 || /rateLimitExceeded|userRateLimitExceeded|dailyLimitExceeded/.test(e.reason ?? '')) {
-    return new Error(t('Gmail is limiting sends from “{label}” for now: try again later. ({message})', { label: account.label, message }));
-  }
-  if (e.name === 'TimeoutError' || e.name === 'TypeError') return new Error(t('Cannot reach Gmail ({message}): check the server’s connection.', { message }));
-  return new Error(t('Sending refused by Gmail for “{label}”: {message}', { label: account.label, message }));
 }
 
 const fromOf = (account: MailAccount) => (account.from_name ? `"${account.from_name.replaceAll('"', '')}" <${account.from_address}>` : account.from_address);
@@ -383,8 +376,7 @@ const missingCredential = (account: MailAccount) =>
 /** Sends an email, and records it (for the daily limit). */
 export async function sendMail(mail: OutgoingMail, runId: number | null): Promise<{ account: MailAccount; messageId: string | null; attachments: string[] }> {
   const account = findAccount(mail.account);
-  const password = getSecret(credentialKey(account));
-  if (!password) throw new Error(missingCredential(account));
+  const password = credentialOf(account);
   const used = sentLastDay(account.id);
   if (used >= account.daily_limit) {
     throw new Error(t('Limit reached for “{label}”: {daily_limit} emails in 24 hours. You can change it in Tools → Mail.', { label: account.label, daily_limit: account.daily_limit }));

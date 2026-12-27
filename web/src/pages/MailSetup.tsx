@@ -1,19 +1,20 @@
-// Tools → Mail: your sending accounts (Google, connected in one click, or SMTP) and the last emails sent. The
-// attachments come from each email (Mail's form, files of a scenario, shared folder), not from here.
+// Tools → Mail: your accounts (Google, connected in one click, or SMTP), what Ava may do with each one (send, read) and
+// the last emails sent. The attachments come from each email (Mail's form, files of a scenario, shared folder), not from
+// here.
 import { useState } from 'react';
 import { toolsApi, type MailAccount, type MailAccountInput, type MailView } from '../api';
 import { ago, dateTime, ErrorBox, useData } from '../lib';
-import { GoogleClientForm } from './GoogleClient';
-import { t, tr } from '../language';
+import { GoogleClientSetup, GoogleRights } from './GoogleAccess';
+import { t } from '../language';
 
 // The settings of the common providers (the password itself is often an “app password”).
-const PROVIDERS: Array<{ name: string; host: string; port: number; security: 'ssl' | 'starttls'; hint?: string }> = [
-  { name: 'Gmail', host: 'smtp.gmail.com', port: 465, security: 'ssl', hint: t('App password: Google Account → Security → 2-Step Verification → App passwords.') },
-  { name: 'OVH', host: 'ssl0.ovh.net', port: 465, security: 'ssl' },
-  { name: 'Infomaniak', host: 'mail.infomaniak.com', port: 465, security: 'ssl' },
+const PROVIDERS: Array<{ name: string; host: string; port: number; security: 'ssl' | 'starttls'; imap: string; hint?: string }> = [
+  { name: 'Gmail', host: 'smtp.gmail.com', port: 465, security: 'ssl', imap: 'imap.gmail.com', hint: t('App password: Google Account → Security → 2-Step Verification → App passwords.') },
+  { name: 'OVH', host: 'ssl0.ovh.net', port: 465, security: 'ssl', imap: 'ssl0.ovh.net' },
+  { name: 'Infomaniak', host: 'mail.infomaniak.com', port: 465, security: 'ssl', imap: 'mail.infomaniak.com' },
 ];
 
-const empty = (): MailAccountInput => ({ label: '', fromAddress: '', fromName: '', host: '', port: 465, security: 'ssl', username: '', password: '', dailyLimit: 20 });
+const empty = (): MailAccountInput => ({ label: '', fromAddress: '', fromName: '', host: '', port: 465, security: 'ssl', username: '', password: '', dailyLimit: 20, imapHost: null, imapPort: 993 });
 const fromAccount = (a: MailAccount): MailAccountInput => ({
   label: a.label,
   fromAddress: a.from_address,
@@ -24,6 +25,8 @@ const fromAccount = (a: MailAccount): MailAccountInput => ({
   username: a.username,
   password: '',
   dailyLimit: a.daily_limit,
+  imapHost: a.imap_host,
+  imapPort: a.imap_port ?? 993,
 });
 
 export function MailSetup({ onChange }: { onChange: () => void }) {
@@ -33,8 +36,8 @@ export function MailSetup({ onChange }: { onChange: () => void }) {
   const [result, setResult] = useState<{ ok: boolean; message: string }>();
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<string>();
-  // The Google OAuth client ID, to create once (without Drive: it is only used for sending).
-  const [googleClient, setGoogleClient] = useState(false);
+  // The Google account whose rights are being chosen, or a new one (first, once, the Google OAuth client ID).
+  const [access, setAccess] = useState<MailAccount | 'new'>();
   if (!data) return <ErrorBox message={error} />;
 
   async function act(call: () => Promise<MailView | { ok: boolean; message: string }>) {
@@ -56,7 +59,7 @@ export function MailSetup({ onChange }: { onChange: () => void }) {
 
   const save = () =>
     act(async () => {
-      const value = { ...form!.value, fromName: form!.value.fromName?.trim() || null, ...(form!.value.password ? {} : { password: undefined }) };
+      const value = { ...form!.value, fromName: form!.value.fromName?.trim() || null, imapHost: form!.value.imapHost?.trim() || null, ...(form!.value.password ? {} : { password: undefined }) };
       const view = form!.google
         ? await toolsApi.updateGoogleMailAccount(form!.id!, { label: value.label, fromName: value.fromName, dailyLimit: value.dailyLimit })
         : form!.id === null
@@ -70,8 +73,8 @@ export function MailSetup({ onChange }: { onChange: () => void }) {
 
   return (
     <div className="mail-setup">
-      <h3>{t('Sending accounts')}</h3>
-      {data.accounts.length === 0 && !form && <p className="muted small">{t('No accounts: add the one agents will send their emails from.')}</p>}
+      <h3>{t('Mail accounts')}</h3>
+      {data.accounts.length === 0 && !form && <p className="muted small">{t('No accounts: add the one agents will send their emails from, or read.')}</p>}
       {data.accounts.map((account) => (
         <div key={account.id} className="mail-account">
           <span>
@@ -81,19 +84,32 @@ export function MailSetup({ onChange }: { onChange: () => void }) {
           <span className="muted small">
             {account.provider === 'google' && !account.hasPassword
               ? t('to reconnect')
-              : t('{sentLastDay} of {daily_limit} in 24 h', { sentLastDay: account.sentLastDay, daily_limit: account.daily_limit })}
+              : [
+                  account.rights.read && t('reading allowed'),
+                  !account.rights.send && !account.rights.read && t('calendar only'),
+                  account.rights.send && t('{sentLastDay} of {daily_limit} in 24 h', { sentLastDay: account.sentLastDay, daily_limit: account.daily_limit }),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
           </span>
           <span className="row">
-            <button disabled={busy} onClick={() => act(() => toolsApi.testMailAccount(account.id))}>
-              {t('Send a test')}
-            </button>
+            {account.rights.send && (
+              <button disabled={busy} onClick={() => act(() => toolsApi.testMailAccount(account.id))}>
+                {t('Send a test')}
+              </button>
+            )}
+            {account.rights.read && (
+              <button disabled={busy} onClick={() => act(() => toolsApi.testMailReading(account.id))}>
+                {t('Test reading')}
+              </button>
+            )}
             <button className="ghost" onClick={() => setForm({ id: account.id, value: fromAccount(account), google: account.provider === 'google' })}>
               {t('Edit')}
             </button>
             {account.provider === 'google' && (
-              <a className="button ghost" href={`/api/oauth/google/mail/start?account=${account.id}`} title={t('Grant access again at Google')}>
-                {t('Reconnect')}
-              </a>
+              <button className="ghost" title={t('What Ava may do, or grant access again at Google')} onClick={() => setAccess(account)}>
+                {t('Access##Google account')}
+              </button>
             )}
             {confirm === `compte-${account.id}` ? (
               <button className="danger" disabled={busy} onClick={() => act(() => toolsApi.deleteMailAccount(account.id))}>
@@ -146,7 +162,7 @@ export function MailSetup({ onChange }: { onChange: () => void }) {
                     value=""
                     onChange={(e) => {
                       const provider = PROVIDERS.find((p) => p.name === e.target.value);
-                      if (provider) setForm({ ...form, value: { ...form.value, host: provider.host, port: provider.port, security: provider.security }, hint: provider.hint });
+                      if (provider) setForm({ ...form, value: { ...form.value, host: provider.host, port: provider.port, security: provider.security, ...(form.value.imapHost !== null ? { imapHost: provider.imap } : {}) }, hint: provider.hint });
                     }}
                   >
                     <option value="">{t('Fill in for…')}</option>
@@ -209,6 +225,28 @@ export function MailSetup({ onChange }: { onChange: () => void }) {
                   <input type="number" min={1} max={500} value={form.value.dailyLimit} onChange={(e) => set({ dailyLimit: Number(e.target.value) })} />
                 </label>
               </div>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={form.value.imapHost !== null}
+                  onChange={(e) => set({ imapHost: e.target.checked ? (PROVIDERS.find((p) => p.host === form.value.host)?.imap ?? '') : null })}
+                />
+                <span>
+                  {t('Ava may also read the emails received')} <small className="muted">{t('search and read, never change or delete')}</small>
+                </span>
+              </label>
+              {form.value.imapHost !== null && (
+                <div className="row form-pair">
+                  <label className="field">
+                    <span>{t('IMAP server (same username and password)')}</span>
+                    <input value={form.value.imapHost} onChange={(e) => set({ imapHost: e.target.value })} placeholder={t('imap.example.com')} required />
+                  </label>
+                  <label className="field narrow">
+                    <span>{t('Port (SSL/TLS)')}</span>
+                    <input type="number" min={1} max={65535} value={form.value.imapPort} onChange={(e) => set({ imapPort: Number(e.target.value) })} required />
+                  </label>
+                </div>
+              )}
               {form.hint && <p className="muted small">{form.hint}</p>}
               <p className="muted small">{t('The password is kept in Ava’s vault; it never appears here again.')}</p>
             </>
@@ -222,27 +260,30 @@ export function MailSetup({ onChange }: { onChange: () => void }) {
             </button>
           </div>
         </form>
+      ) : access && data.googleReady ? (
+        <GoogleRights
+          key={access === 'new' ? 'new' : access.id}
+          {...(access === 'new' ? {} : { account: access })}
+          initial={access === 'new' ? { send: true, read: false, calendar: false } : access.rights}
+          onClose={() => setAccess(undefined)}
+        />
       ) : (
         <>
           <div className="row">
-            {data.googleReady ? (
-              <a className="button primary" href="/api/oauth/google/mail/start">
-                {t('Add a Google account')}
-              </a>
-            ) : (
-              <button className={googleClient ? '' : 'primary'} onClick={() => setGoogleClient(!googleClient)} aria-expanded={googleClient}>
-                {t('Add a Google account')}
-              </button>
-            )}
+            <button className="primary" onClick={() => setAccess(access ? undefined : 'new')} aria-expanded={!!access}>
+              {t('Add a Google account')}
+            </button>
             <button onClick={() => setForm({ id: null, value: empty() })}>{t('Add an SMTP account')}</button>
           </div>
           <p className="muted small">
-            {t('SMTP: nothing to set up in Google Cloud. For a Gmail address, with an app password; also works with OVH, Infomaniak or any other outgoing mail server.')}
+            {t('SMTP: nothing to set up in Google Cloud. For a Gmail address, with an app password; also works with OVH, Infomaniak or any other mail server.')}
           </p>
           <p className="muted small">
-            {t('Google: you choose your address and accept at Google, without a password. Ava can only send, not read or delete your emails.{extra}', { extra: data.googleReady ? t(' The Gmail API must be enabled in your Google Cloud project.') : t(' First, once, you need a Google OAuth client ID:') })}
+            {data.googleReady
+              ? t('Google: you choose your address and accept at Google, without a password. You choose what Ava may do: send, read, or both. Ava can never change or delete your emails.')
+              : t('Google: you choose your address and accept at Google, without a password. First, once, you need a Google OAuth client ID.')}
           </p>
-          {!data.googleReady && googleClient && <GoogleClientForMail onSaved={() => act(toolsApi.mail)} />}
+          {!data.googleReady && access && <GoogleClientSetup onSaved={() => act(toolsApi.mail)} />}
         </>
       )}
       {result && <p className={result.ok ? 'notice' : 'error-box'}>{result.message}</p>}
@@ -271,25 +312,6 @@ export function MailSetup({ onChange }: { onChange: () => void }) {
           </ul>
         </>
       )}
-    </div>
-  );
-}
-
-/** The Google OAuth client ID, from Tools → Mail: the same one as Google Drive's, which is not required. */
-function GoogleClientForMail({ onSaved }: { onSaved: () => void }) {
-  const { data: status } = useData(toolsApi.google, []);
-  if (!status) return null;
-  return (
-    <div className="setup">
-      <GoogleClientForm
-        redirectUri={status.redirectUri}
-        enableApi={
-          <>
-            {tr('In the <a>Google Cloud console</a>, enable the Gmail API for a project (create one if needed). Google Drive is not required.', { a: (x) => <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com">{x}</a> })}
-          </>
-        }
-        onSaved={onSaved}
-      />
     </div>
   );
 }

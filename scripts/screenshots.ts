@@ -141,6 +141,14 @@ async function checkOrCapture() {
     return;
   }
 
+  if (process.argv.includes('--demo')) {
+    // Imported here: it reads the database, whose folder is set above.
+    const { recordDemo } = await import('./demo.ts');
+    await recordDemo({ send, evaluate, address: ADDRESS, folder: images, output: path.join(root, 'docs/demo.webp') });
+    browser.close();
+    return;
+  }
+
   const takeShot = async (c: Capture, scale: number, format: 'jpeg' | 'png') => {
     await send('Emulation.setDeviceMetricsOverride', { width: c.width, height: c.height, deviceScaleFactor: scale, mobile: !!c.phone });
     await send('Emulation.setTouchEmulationEnabled', { enabled: !!c.phone });

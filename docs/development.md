@@ -58,6 +58,7 @@ and its import of `src/tools/carnet.ts` (`carnetTools`) becomes `src/tools/noteb
 | `npm test` | tests only, with a fake Claude: nothing is billed |
 | `npm run test:interface` | walk through the interface at desktop and phone sizes in headless Chrome, on a throwaway Ava |
 | `npm run screenshots` | retake the README screenshots (`docs/*.jpg`) on made-up data, with headless Chrome |
+| `npm run demo` | record the README animation (`docs/demo.webp`) again, on the same data; needs `img2webp`, from the WebP tools |
 | `npm run restore -- <.enc file> <new folder>` | restore a backup and check that it is complete |
 | `npm run forgot-password` | erase Ava's password and close all sessions |
 
@@ -125,5 +126,5 @@ src/
 web/                  the interface (React, Vite); public/: the app's manifest, service worker and icons
 test/                 the tests (fake Claude and fake OpenAI, real local MCP server, simulated Google and registry)
 deploy/               deployment on Kubernetes (k3s)
-docs/                 this documentation, and the README screenshots (npm run screenshots)
+docs/                 this documentation, the README screenshots (npm run screenshots) and its animation (npm run demo)
 ```

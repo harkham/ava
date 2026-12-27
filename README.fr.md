@@ -27,7 +27,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/chat.jpg" alt="La page Chat, en anglais : Ava a demandé les chiffres de novembre à l'agent des dépenses, puis préparé un mail qui attend ton accord sous sa réponse." width="900">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/chat.jpg">
+    <img src="docs/demo.webp" alt="Vingt secondes avec Ava, en anglais : une question tapée dans le chat, l'agent des dépenses trouve les chiffres, Ava prépare un mail, et il part une fois accepté depuis le téléphone." width="900">
+  </picture>
 </p>
 
 Ava est une plateforme d'agents IA auto-hébergée. Tu lui parles dans un chat, au clavier ou à la voix. Elle répond
@@ -40,6 +43,8 @@ Tout tourne dans un seul processus Node avec une base SQLite. Il n'y a ni file d
 ## Ce que fait Ava
 
 ### Discuter avec Ava
+
+![La page Chat, en anglais : Ava a demandé les chiffres de novembre à l'agent des dépenses, puis préparé un mail qui attend ton accord sous sa réponse.](docs/chat.jpg)
 
 Ava répond avec ton carnet et le web, sources citées, ou sollicite plusieurs agents et fait la synthèse. Tu peux joindre
 des fichiers, dicter, ou tenir une vraie conversation vocale. Demande-lui « Crée-moi un agent qui… » : elle propose son
@@ -56,7 +61,7 @@ de la semaine.
 
 ### Tu gardes la main
 
-![La page À valider, en anglais : un scénario attend une réponse, et une suppression de note attend un accord.](docs/approvals.jpg)
+![La page À valider, en anglais : un scénario attend une réponse, et deux suppressions de notes attendent un accord, une par une ou ensemble.](docs/approvals.jpg)
 
 Tu règles le niveau d'accès de chaque outil, agent par agent : lecture, écriture ou **avec ton accord**. Dans ce dernier
 cas, l'action attend avec ses paramètres exacts et ne s'exécute que si tu l'acceptes. La simulation lance un agent sans

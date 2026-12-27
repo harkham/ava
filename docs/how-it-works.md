@@ -258,12 +258,17 @@ request says. MCP tools that write are set to “with your approval”.
   - **It follows the tasks handed over**: an agent that receives a task from a protected agent that has read outside
     content is protected for that run, whatever its own setting. A mention (`@spending …`) passes on your own words, so
     the agent's own setting applies.
+  - **It follows the steps of a scenario**: once a protected step has read outside content, the steps that receive what it
+    returned are protected too, whatever the setting of their agent: directly, after an “Ask me” step, through a loop
+    back, or on the path planned for a failure. The run page says so. It also wins over “Sent
+    directly” in the emails of a step. A first step that receives only your goal and its instruction has read nothing
+    yet; what triggers a scenario (something new, an external call) comes from outside. A parallel branch that received
+    nothing from a protected step keeps its own setting.
   - **In the chat, it lasts as long as the conversation**, since the history goes out again with each message. A new
     conversation starts afresh. Ava does not know what older conversations had read, so they count as having read
     outside content.
   - **It is on for Ava**, for agents from the library and for those created from the chat. It is off for the others, and
     stays off for an Ava whose settings were saved before it became the default: that choice is yours.
-  - **Its limit**: each step of a scenario follows the setting of its own agent.
 - **Simulating with the current tools** starts a new task, according to the access levels below.
 
 ### The lab

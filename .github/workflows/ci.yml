@@ -38,8 +38,8 @@ jobs:
           docker compose logs ava | grep 'First sign-in code'
       - name: The data survives a new container
         run: |
-          before=$(docker compose exec -T ava sha256sum /data/vault.key)
+          before=$(docker compose exec -T ava stat -c %i /data/hive.db)
           docker compose up --detach --wait --wait-timeout 60 --pull never --force-recreate
-          test "$before" = "$(docker compose exec -T ava sha256sum /data/vault.key)"
+          test "$before" = "$(docker compose exec -T ava stat -c %i /data/hive.db)"
       - if: failure()
         run: docker compose logs

@@ -60,7 +60,7 @@ docker compose --profile https up -d
 If you already have a reverse proxy, leave the profile out and point the proxy to `127.0.0.1:3000`.
 
 Useful commands:
-- keep a copy of the vault key: `docker compose exec ava cat /data/vault.key`;
+- keep a copy of the vault key, created with your first API key: `docker compose exec ava cat /data/vault.key`;
 - forgotten password: `docker compose exec ava node src/forgot-password.ts`, then `docker compose logs ava`;
 - start again from nothing: `docker compose down -v` **deletes all of Ava's data**.
 

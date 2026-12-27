@@ -537,6 +537,15 @@ const migrations: string[] = [
   -- already exist: they count as exposed.
   ALTER TABLE conversations ADD COLUMN exposed INTEGER NOT NULL DEFAULT 1;
   `,
+  `
+  -- What each mail account may do: send (as before), read its emails (with its IMAP server for an SMTP account), and
+  -- read the calendar (Google).
+  ALTER TABLE mail_accounts ADD COLUMN can_send INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE mail_accounts ADD COLUMN can_read INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE mail_accounts ADD COLUMN can_calendar INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE mail_accounts ADD COLUMN imap_host TEXT;
+  ALTER TABLE mail_accounts ADD COLUMN imap_port INTEGER;
+  `,
 ];
 
 let database: DatabaseSync | undefined;

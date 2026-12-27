@@ -195,6 +195,7 @@ export async function fill(): Promise<{ conversation: number; news: number; scen
   note('Contacts', 'Camille, the association’s treasurer: camille@example.org.', { pinned: false });
   note('Community garden', 'Watering on Tuesdays and Fridays in July and August. The neighbor on the 2nd floor has the key to the shed.', { pinned: false });
   const duplicate = createNote({ title: 'Grocery budget', content: 'Groceries: €400 a month.', author: 'spending', scope: 'global', pinned: false });
+  const outdated = createNote({ title: 'Review on the 5th', content: 'Send the monthly review on the 5th.', author: 'reports', scope: 'global', pinned: false });
 
   // ---- Older conversations, for the chat list.
   for (const [title, responseText, days] of [
@@ -288,14 +289,18 @@ export async function fill(): Promise<{ conversation: number; news: number; scen
   dateAt(sending.id, daysAgo(3), 11);
   db().prepare('UPDATE conversations SET created_at = ?, updated_at = ? WHERE id = ?').run(daysAgo(14).toISOString(), daysAgo(3).toISOString(), conversation.id);
 
-  // ---- Notebook tidies the notebook: a deletion waits for your approval.
+  // ---- Notebook tidies the notebook: two deletions wait for your approval, to decide together.
   {
     const r = await startRun('carnet', {
       trigger: 'planifie',
       task: 'Read through the notebook and suggest some tidying up.',
       claudeCall: fakeClaude([
-        call('“Grocery budget” repeats the monthly budget.', toolUse('carnet_supprimer', { id: duplicate.id, raison: 'duplicate of “Monthly budget”, which already covers groceries (€400)' })),
-        finished('One duplicate note: deleting it is waiting for your approval. Everything else is up to date.'),
+        call(
+          '“Grocery budget” repeats the monthly budget, and the review now goes out on the 1st.',
+          toolUse('carnet_supprimer', { id: duplicate.id, raison: 'duplicate of “Monthly budget”, which already covers groceries (€400)' }),
+          toolUse('carnet_supprimer', { id: outdated.id, raison: 'outdated, the review goes out on the 1st' }),
+        ),
+        finished('Two notes to delete, a duplicate and an outdated one: both are waiting for your approval. Everything else is up to date.'),
       ]),
     }).done;
     dateAt(r.id, new Date('2026-11-29T08:00:02Z'), 23);

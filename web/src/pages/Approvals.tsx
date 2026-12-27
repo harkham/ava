@@ -1,5 +1,5 @@
 // “Approvals”: the actions that agents have requested and that are waiting for your decision.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { api, type AgentSummary, type Approval, type Question } from '../api';
 import { ago, dateTime, EmptyState, ErrorBox, Fold, Json, useData } from '../lib';
 import { Markdown } from '../markdown';
@@ -258,26 +258,146 @@ export function ApprovalCard({
   );
 }
 
+/** Your decisions on requests, one or several at once: which ones are being handled, and what went wrong. */
+export function useDecisions(onDecided: () => unknown) {
+  const [busy, setBusy] = useState<number[]>([]);
+  const [error, setError] = useState<string>();
+  async function run(ids: number[], action: () => Promise<string | undefined | void>) {
+    setBusy(ids);
+    setError(undefined);
+    try {
+      setError((await action()) || undefined);
+    } catch (e) {
+      // Already decided elsewhere, for example: the reloaded list shows where it stands.
+      setError(e instanceof Error ? e.message : String(e));
+    }
+    await onDecided();
+    setBusy([]);
+  }
+  const decide = (id: number, accept: boolean, reason?: string) =>
+    run([id], async () => {
+      await (accept ? api.accept(id) : api.reject(id, reason));
+    });
+  const decideAll = (approvals: Approval[], accept: boolean, reason?: string) => {
+    const ids = approvals.map((a) => a.id);
+    return run(ids, async () => {
+      if (!accept) return void (await api.rejectAll(ids, reason));
+      const { failed, left } = await api.acceptAll(ids);
+      if (!failed) return;
+      const name = approvals.find((a) => a.id === failed.id);
+      const failure = t('“{action}” failed: {error}', { action: name?.summary ?? name?.tool ?? failed.id, error: failed.error });
+      return left > 0 ? `${failure} ${tn(left, 'The next action is still waiting for you.', 'The {n} next actions are still waiting for you.')}` : failure;
+    });
+  };
+  return { busy, error, decide, decideAll };
+}
+
+/**
+ * Several requests from the same job: accept or decline them together, after seeing the list. The list is the one shown
+ * when you ask to confirm: a request that arrives in the meantime is not part of it.
+ */
+export function DecideAll({ title, approvals, agentName, busy, onDecide }: {
+  title?: ReactNode;
+  /** The pending ones, in the order they will run. */
+  approvals: Approval[];
+  agentName: (approval: Approval) => string;
+  busy: boolean;
+  onDecide: (approvals: Approval[], accept: boolean, reason?: string) => void;
+}) {
+  const [asked, setAsked] = useState<{ accept: boolean; list: Approval[] }>();
+  const [reason, setReason] = useState('');
+  const waiting = new Set(approvals.map((a) => a.id));
+  // What was decided meanwhile (on another device) leaves the list by itself.
+  const list = asked?.list.filter((a) => waiting.has(a.id)) ?? [];
+  const several = new Set(list.map((a) => a.agent_id)).size > 1;
+  if (!asked || list.length === 0) {
+    return (
+      <div className="decide-all">
+        {title && <h2>{title}</h2>}
+        <div className="row">
+          <button disabled={busy} onClick={() => setAsked({ accept: true, list: approvals })}>
+            {t('Accept all ({n})', { n: approvals.length })}
+          </button>
+          <button className="ghost" disabled={busy} onClick={() => setAsked({ accept: false, list: approvals })}>
+            {t('Decline all')}
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <form
+      className="decide-all approval"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onDecide(list, asked.accept, reason.trim() || undefined);
+      }}
+    >
+      <p className="approval-summary">
+        {asked.accept ? tn(list.length, 'Run this action?', 'Run these {n} actions?') : tn(list.length, 'Decline this action?', 'Decline these {n} actions?')}
+      </p>
+      <ol>
+        {list.map((a) => (
+          <li key={a.id}>
+            {a.summary ?? <code>{a.tool}</code>}
+            {several && <span className="muted small"> {agentName(a)}</span>}
+          </li>
+        ))}
+      </ol>
+      {asked.accept ? (
+        list.length > 1 && <p className="muted small">{t('They run one after the other, in this order. If one fails, the next ones keep waiting for you.')}</p>
+      ) : (
+        <input
+          aria-label={t('Why you decline')}
+          autoFocus
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder={t('Why? Optional: the agent will remember it.')}
+          maxLength={1000}
+        />
+      )}
+      <div className="row">
+        <button type="submit" className={asked.accept ? 'primary' : ''} disabled={busy}>
+          {asked.accept ? (busy ? t('Running…##approval') : t('Accept and run')) : t('Decline')}
+        </button>
+        <button type="button" className="ghost" disabled={busy} onClick={() => setAsked(undefined)}>
+          {t('Cancel')}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** The pending requests by job (a scenario, or a run and the tasks it handed over), the most recent job first. */
+function byJob(pending: Approval[]): Approval[][] {
+  const jobs = new Map<string, Approval[]>();
+  for (const a of pending) {
+    const { origin } = a;
+    const key = origin?.scenario ? `scenario-${origin.scenario.runId}` : origin ? `run-${origin.runId}` : `request-${a.id}`;
+    jobs.set(key, [a, ...(jobs.get(key) ?? [])]);
+  }
+  return [...jobs.values()];
+}
+
 export function ApprovalsPage({ onChange, focus }: { onChange: () => void; focus?: number }) {
   const { data: approvals, error, reload } = useData(() => api.approvals(), [], 5000);
   const { data: questions, reload: reloadQuestions } = useData(() => api.questions('en_attente'), [], 5000);
   const { data: agents } = useData(api.agents, []);
   const agentName = (id: string) => agents?.find((a) => a.id === id)?.name ?? id;
-  const [busy, setBusy] = useState<number>();
-  const [actionError, setActionError] = useState<string>();
-
-  async function decide(id: number, accept: boolean, reason?: string) {
-    setBusy(id);
-    setActionError(undefined);
-    try {
-      await (accept ? api.accept(id) : api.reject(id, reason));
-    } catch (e) {
-      setActionError(e instanceof Error ? e.message : String(e));
-    }
-    setBusy(undefined);
+  const { busy, error: actionError, decide, decideAll } = useDecisions(async () => {
     await reload();
     onChange();
-  }
+  });
+  const card = (a: Approval) => (
+    <ApprovalCard
+      key={a.id}
+      approval={a}
+      agentName={agentName(a.agent_id)}
+      agent={agents?.find((ag) => ag.id === a.agent_id)}
+      busy={busy.includes(a.id)}
+      onDecide={(accept, reason) => decide(a.id, accept, reason)}
+    />
+  );
 
   const pending = approvals?.filter((a) => a.status === 'en_attente') ?? [];
   useEffect(() => {
@@ -313,16 +433,28 @@ export function ApprovalsPage({ onChange, focus }: { onChange: () => void; focus
           {t('Questions from agents and actions that need your approval arrive here, with a notification.')}
         </EmptyState>
       )}
-      {pending.map((a) => (
-        <ApprovalCard
-          key={a.id}
-          approval={a}
-          agentName={agentName(a.agent_id)}
-          agent={agents?.find((ag) => ag.id === a.agent_id)}
-          busy={busy === a.id}
-          onDecide={(accept, reason) => decide(a.id, accept, reason)}
-        />
-      ))}
+      {byJob(pending).map((job) => {
+        const origin = job[0]!.origin;
+        if (job.length === 1 || !origin) return job.map(card);
+        return (
+          <section key={'job-' + (origin.scenario ? 's' + origin.scenario.runId : origin.runId)} className="approval-job">
+            <DecideAll
+              title={
+                origin.scenario ? (
+                  <a href={`#/scenario-runs/${origin.scenario.runId}`}>{t('Scenario “{name}”', { name: origin.scenario.name })}</a>
+                ) : (
+                  <a href={`#/runs/${origin.runId}`}>{t('{agentName}, run {id}', { agentName: agentName(origin.agentId), id: origin.runId })}</a>
+                )
+              }
+              approvals={job}
+              agentName={(a) => agentName(a.agent_id)}
+              busy={job.some((a) => busy.includes(a.id))}
+              onDecide={decideAll}
+            />
+            {job.map(card)}
+          </section>
+        );
+      })}
 
       {done.length > 0 && (
         <>

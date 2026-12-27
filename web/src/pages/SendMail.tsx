@@ -27,7 +27,7 @@ export function SendMailForm({ agent }: { agent: AgentDetail }) {
   const [error, setError] = useState<string>();
 
   if (!mail) return <ErrorBox message={mailError} />;
-  const accounts = mail.accounts;
+  const accounts = mail.accounts.filter((a) => a.rights.send);
   if (accounts.length === 0) {
     return (
       <EmptyState icon="send" title={t('No sending account')} action={<a className="button" href="#/tools">{t('Add an account in Tools → Mail')}</a>}>

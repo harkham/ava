@@ -1,7 +1,8 @@
 // The home page: what is happening, what is waiting for you, what is coming. Each block can be moved or hidden
 // (“Customize”).
 import { useEffect, useState, type ReactNode } from 'react';
-import { api, activityApi, toolsApi, type Diagnostic } from '../api';
+import { api, activityApi, toolsApi, type Diagnostic, type UpdateInfo } from '../api';
+import { HOW_TO_UPDATE } from '../version';
 import { CostChart } from '../CostChart';
 import { useFavorites } from '../favorites';
 import { AgentEmblem, ago, dateTime, ErrorBox, Icon, StatusBadge, usd, useData } from '../lib';
@@ -101,6 +102,7 @@ export function TodayPage() {
           </span>
         </a>
       )}
+      <NewVersion update={data.update} onHidden={reload} />
       {editing && (
         <div className="widget-editor">
           <p>
@@ -130,6 +132,32 @@ export function TodayPage() {
         {column('right')}
       </div>
     </>
+  );
+}
+
+/** A new version of Ava, until you hide it: that version is then no longer mentioned here, only next to the version. */
+function NewVersion({ update, onHidden }: { update: UpdateInfo; onHidden: () => void }) {
+  const { available, current } = update;
+  const [hiding, setHiding] = useState(false);
+  if (!available || available.hidden || hiding) return null;
+  const hide = () => {
+    setHiding(true);
+    void activityApi.saveUpdates({ hidden: available.version }).then(onHidden, () => setHiding(false));
+  };
+  return (
+    <div className="update-notice">
+      <Icon name="refresh" />
+      <span>
+        <strong>{t('Ava {version} is available.', { version: available.version })}</strong> {t('You have version {current}.', { current })}
+      </span>
+      <span className="update-links">
+        <a href={available.url} target="_blank" rel="noreferrer">{t('What’s new')}</a>
+        <a href={HOW_TO_UPDATE} target="_blank" rel="noreferrer">{t('How to update')}</a>
+      </span>
+      <button className="ghost icon-only" onClick={hide} aria-label={t('Hide until the next version')} title={t('Hide until the next version')}>
+        <Icon name="close" size={17} />
+      </button>
+    </div>
   );
 }
 

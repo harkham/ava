@@ -29,10 +29,11 @@ Traefik middleware, a proxy…), a shortcut or a form will not get past it: add 
 limited to the `/hooks/` path (with the trailing slash) and without that middleware. There, Ava only accepts the key of an
 agent that has one. Everything else under this path returns a 404.
 
-### Sending email
+### Email
 
-The Mail pack uses SMTP on ports 465 and 587: the NetworkPolicy of the base (`deploy/base/hive.yaml`) lets them out to the
-Internet, in addition to HTTPS. If your configuration replaces this policy, keep these two ports.
+The Mail pack uses SMTP on ports 465 and 587, and IMAP on port 993: the NetworkPolicy of the base
+(`deploy/base/hive.yaml`) lets them out to the Internet, in addition to HTTPS. If your configuration replaces this policy,
+keep these three ports.
 
 ### Connecting to your servers (Servers pack)
 

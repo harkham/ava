@@ -4,6 +4,7 @@
 - [Signing in](#signing-in)
 - [First settings](#first-settings)
 - [Connect your services](#connect-your-services)
+- [With Docker](#with-docker)
 - [On a server](#on-a-server)
 - [Backups](#backups)
 - [Updating](#updating)
@@ -26,10 +27,47 @@ npm run dev
 
 The interface opens on http://localhost:5173 and the API runs on port 3000. Data goes into `data/`.
 
+## With Docker
+
+The image is published with each version, for Intel, AMD and ARM machines (a Raspberry Pi with a 64-bit system, for
+example). You need Docker with Compose 2.24 or later, and nothing else. In an empty folder:
+
+```bash
+curl -O https://raw.githubusercontent.com/harkham/ava/main/docker-compose.yml
+docker compose up -d
+docker compose logs ava
+```
+
+The interface opens on http://localhost:3000, and the logs give the first sign-in code (see below). Everything Ava knows
+is in the `ava-data` volume.
+
+Settings go in a `.env` file in the same folder: the variables of [Configuration](#configuration), and these ones.
+
+| Variable | Role | Default |
+|---|---|---|
+| `HIVE_URL` | the address in your browser's address bar, the only one the interface accepts | `http://localhost:3000` |
+| `AVA_LISTEN` | where Ava listens on the machine: `0.0.0.0:3000` opens her to your local network, without encryption | `127.0.0.1:3000` |
+| `AVA_VERSION` | a fixed version, such as `0.5` or `0.5.0` | `latest` |
+
+**On a server with a domain**, Ava can take care of HTTPS with [Caddy](https://caddyserver.com). Point the domain to the
+server, open ports 80 and 443, then:
+
+```bash
+echo 'HIVE_URL=https://ava.example.org' >> .env
+docker compose --profile https up -d
+```
+
+If you already have a reverse proxy, leave the profile out and point the proxy to `127.0.0.1:3000`.
+
+Useful commands:
+- keep a copy of the vault key, created with your first API key: `docker compose exec ava cat /data/vault.key`;
+- forgotten password: `docker compose exec ava node src/forgot-password.ts`, then `docker compose logs ava`;
+- start again from nothing: `docker compose down -v` **deletes all of Ava's data**.
+
 ## Signing in
 
 The first time, Ava asks you to choose her language, English or French, and a password of at least 12 characters. To do
-so she needs the **first sign-in code**, printed in the terminal:
+so she needs the **first sign-in code**, printed in the terminal (with Docker, in `docker compose logs ava`):
 
 ```
 [sign-in] No password yet. First sign-in code: ABCD-EFGH-JKLM (it changes at every restart).
@@ -68,7 +106,7 @@ All of this is optional. Add each service when you need it.
 Ava talks directly to the Google API with your own OAuth client: your files do not go through any third party.
 
 1. In the Google Cloud console, enable the Google Drive API for a project. Also enable the Google Sheets API for
-   spreadsheets, and the Gmail API to send email from a Google account.
+   spreadsheets, the Gmail API to send or read email with a Google account, and the Google Calendar API for the calendar.
 2. Configure the OAuth consent screen (type “External”) and add your address as a test user.
 3. Create an OAuth client ID of type “Web application”, with the redirect URI shown in Ava (`HIVE_URL` +
    `/api/oauth/google/callback`).
@@ -86,13 +124,22 @@ To restrict agents to one folder, paste the link to that folder in Tools → Goo
 
 ### Email
 
-Sending accounts are set up in Tools → Mail.
+Accounts are set up in Tools → Mail.
 - **A Google account** takes one click, with the OAuth client created above and the Gmail API enabled. There is no
-  password, and the authorization only covers sending: Ava can neither read nor delete your email.
-- **An SMTP account** needs its server (port 465 or 587), its username and its password, which is stored in the vault.
-  Gmail over SMTP requires an app password.
+  password. You tick what Ava may do (send, read), then accept the same thing at Google. Ava can never change or delete
+  your email.
+- **An SMTP account** needs its server (port 465 or 587), its username and its password, which is stored in the vault. To
+  let Ava read its emails too, add its IMAP server (port 993). Gmail over SMTP requires an app password.
 
-“Send a test” checks right away that the account works. By default, each email waits for your approval in “Approvals”.
+“Send a test” and “Test reading” check right away that the account works. By default, each email waits for your approval in
+“Approvals”. Then turn on the reading tools in the Tools tab of an agent, along with its protection: an email can contain
+sentences written to manipulate it.
+
+### Google Calendar
+
+With the OAuth client created above and the Google Calendar API enabled, open Tools → Google Calendar and add a Google
+account, or allow the calendar for one that already sends email. Ava reads the calendars shown in your Google Calendar,
+and cannot change them.
 
 ### Voice
 
@@ -118,7 +165,8 @@ your approval. Agents that have the Servers pack can then run commands there.
 
 ## On a server
 
-Schedules, notifications and webhooks need Ava to run all the time, on a server.
+Schedules, notifications and webhooks need Ava to run all the time, on a server. The simplest way is
+[Docker with a domain](#with-docker).
 
 ### With Kubernetes (k3s)
 
@@ -136,7 +184,7 @@ This is the installation with tooling. The details are in [deploy/README.md](../
 
 For each new version, run `deploy/deploy.sh` again.
 
-### Without Kubernetes
+### Without Docker or Kubernetes
 
 ```bash
 git clone https://github.com/harkham/ava.git && cd ava
@@ -196,12 +244,18 @@ Drive). Every night at 3:00, and when you click “Back up now”, Ava sends a f
 
 ## Updating
 
+- **With Docker**: `docker compose pull && docker compose up -d` (add `--profile https` to both if you use it).
 - **On your machine**: `git pull && npm ci`, then run `npm run dev` again.
 - **On Kubernetes**: run `deploy/deploy.sh` again.
-- **Without Kubernetes**: `git pull && npm ci && npm run build`, then restart `npm start`.
+- **Without Docker or Kubernetes**: `git pull && npm ci && npm run build`, then restart `npm start`.
 
 The database updates itself at startup. The sidebar and the settings show the released version and the commit it was built
 from.
+
+**Knowing when**: once a day, Ava asks GitHub for the number of the latest release. If it is newer than hers, Today says so
+until you hide it, with links to what is new and to this section, and the number stays next to the version. The request
+sends nothing about you or your installation, and nothing is ever installed by itself. To stop asking: Settings → Models
+and data → New versions.
 
 ## Configuration
 

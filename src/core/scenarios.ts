@@ -19,6 +19,7 @@ import { askUser } from './questions.ts';
 import { getAgent, type ReadyAgent } from './registry.ts';
 import { cancelRun, isAgentRunning, rejectApproval, startRun, type ClaudeCall } from './runner.ts';
 import { getRun, type Run } from './runs.ts';
+import { getSettings } from './settings.ts';
 import { filesKeptUntil, filesOfRuns, grantRunFiles, purgeScenarioIfSettled, type RunFile } from './run-files.ts';
 import { excerpt } from './notifications.ts';
 import {
@@ -96,7 +97,19 @@ export interface StepState {
    * Started again by a loop back: from where, in which round, and what the step it comes from returned (for a loop back
    * from “Ask me”, also what the question was judging: these steps are reset with the loop).
    */
-  back: { from: string; turn: number; max: number; result: string | null; judged?: Array<{ from: string; result: string | null }> } | null;
+  back: {
+    from: string;
+    turn: number;
+    max: number;
+    result: string | null;
+    judged?: Array<{ from: string; result: string | null }>;
+    guarded?: boolean;
+  } | null;
+  /**
+   * Protected, and it has read outside content: the steps that receive what it returned are protected too, whatever the
+   * setting of their agent. Absent from the runs that started before this was recorded.
+   */
+  guarded?: boolean;
 }
 
 export interface TraceEntry {
@@ -379,6 +392,7 @@ const emptyState = (): StepState => ({
   questionId: null,
   attachRunId: null,
   back: null,
+  guarded: false,
 });
 
 /**
@@ -781,6 +795,24 @@ function runScenario(
       .flatMap((s) => filesOfRuns(states[s.id]!.passRunIds ?? []).map((file) => ({ ...file, from: s })));
   };
 
+  /**
+   * Whether the step inherits the protection: a guarded step has read outside content, and what it returned leads here
+   * (directly, after an “Ask me” step, or through a loop back). Otherwise, a text read there could have the writing
+   * done here, by an agent that is not protected.
+   */
+  const inheritsGuard = (step: ScenarioStep): boolean =>
+    !!states[step.id]!.back?.guarded ||
+    (graph.incoming.get(step.id) ?? []).some((link) => isTaken(graph, link, outcomeOf(link.from)) && passesGuard(graph.byId.get(link.from)!));
+  /** Whether the steps that follow this one inherit the protection. */
+  const passesGuard = (step: ScenarioStep): boolean => {
+    if ((step.kind ?? 'agent') === 'demander') return inheritsGuard(step);
+    const { guarded } = states[step.id]!;
+    if (guarded !== undefined) return guarded;
+    // A step kept from a run that did not record it: its agent's setting, as it is today.
+    const agent = getAgent(step.agent);
+    return (!!agent?.def && getSettings(agent as ReadyAgent).guarded) || inheritsGuard(step);
+  };
+
   /** Starts a run of the step's agent and waits for it to end. */
   const runAgent = async (
     step: ScenarioStep,
@@ -789,6 +821,9 @@ function runScenario(
     item?: number,
     received: RunFile[] = [],
   ): Promise<Run> => {
+    const state = states[step.id]!;
+    const guarded = inheritsGuard(step);
+    if (guarded && !state.passRunIds?.length) log(step, t('{step} is protected, like a step before it that read outside content: its actions wait for your approval', { step: Label(step) }));
     const started = startRun(step.agent, {
       trigger: 'scenario',
       task: step.task || undefined,
@@ -798,6 +833,9 @@ function runScenario(
       scenario: { runId: id, step: step.id, ...(item !== undefined ? { item } : {}) },
       extraTools,
       limit: overCost,
+      guarded,
+      // A first step that receives nothing but the goal and its instruction.
+      ownWords: !run.extra && inputsOf(step).length === 0,
       ...(step.mailValidation ? { accessOverrides: { mail_envoyer: step.mailValidation === 'direct' ? ('ecriture' as const) : ('validation' as const) } } : {}),
     });
     // Before the agent's first tool (the launch continues after this return): what the run can see.
@@ -807,7 +845,6 @@ function runScenario(
     );
     launches++;
     entry.runs.add(started.runId);
-    const state = states[step.id]!;
     state.runIds.push(started.runId);
     (state.passRunIds ??= []).push(started.runId);
     state.attachRunId = started.runId;
@@ -818,6 +855,8 @@ function runScenario(
       return await started.done;
     } finally {
       entry.runs.delete(started.runId);
+      // Also after a failure: the path planned for it receives the reason, in the agent's words.
+      if (started.guard.active && started.guard.exposed) state.guarded = true;
     }
   };
 
@@ -1024,6 +1063,7 @@ function runScenario(
       // Before the loop body is reset: what the question was judging, for the step that is started again.
       const judged =
         (step.kind ?? 'agent') === 'demander' ? inputsOf(step).filter((input) => !input.back).map((input) => ({ from: input.step.id, result: input.result })) : [];
+      const guarded = passesGuard(step);
       const body = loopBody(graph, link);
       // An inner loop starts from zero at each round of the one that contains it.
       for (const inner of graph.back) if (inner !== link && body.has(inner.from) && body.has(inner.to)) loopCount.delete(inner);
@@ -1036,7 +1076,7 @@ function runScenario(
           states[other.id] = { ...emptyState(), runIds: old.runIds, attachRunId: old.attachRunId };
         }
       }
-      states[target.id]!.back = { from: step.id, turn, max, result, ...(judged.length > 0 ? { judged } : {}) };
+      states[target.id]!.back = { from: step.id, turn, max, result, ...(judged.length > 0 ? { judged } : {}), ...(guarded ? { guarded } : {}) };
       log(step, t('Back to {target} (round {turn} of {max})', { target: label(target), turn, max }));
       return;
     }

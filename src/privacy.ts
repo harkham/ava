@@ -38,14 +38,15 @@ export function privacyPage(): string {
 <p>${t('Only if the person using this installation connects their Google account, and only for the tools they enable:')}</p>
 <ul>
 <li>${t('<strong>Google Drive</strong>: read their files and create new ones. Ava only modifies files it created itself. If automatic upload is turned on for an agent, Ava saves its reports in the chosen folder. After the upload is turned off, the documents remain accessible to the people and apps authorized on Google Drive. The person who created them can delete them in Drive.')}</li>
-<li>${t('<strong>Gmail</strong>: send emails on their behalf, at their request or at the request of one of their agents, with their approval by default. Ava cannot read, modify or delete their emails.')}</li>
+<li>${t('<strong>Gmail</strong>: send emails on their behalf, at their request or at the request of one of their agents, with their approval by default; and, only if they allow it, search and read the emails received. Ava cannot modify or delete their emails.')}</li>
+<li>${t('<strong>Google Calendar</strong>: only if they allow it, read their events. Ava cannot create, modify or delete them.')}</li>
 <li>${t('<strong>The account’s email address</strong>, to know which account is connected.')}</li>
 </ul>
 
 <h2>${t('Where the data goes')}</h2>
 <ul>
 <li>${t('Google access tokens are encrypted in this installation’s vault, on its server.')}</li>
-<li>${t('Content that an agent reads (a Drive document) or writes (an email) is sent to the API of the model in use (Claude by Anthropic, or OpenAI), only to carry out the requested task, under the terms of that API.')}</li>
+<li>${t('Content that an agent reads (a Drive document, an email, an event) or writes (an email) is sent to the API of the model in use (Claude by Anthropic, or OpenAI), only to carry out the requested task, under the terms of that API.')}</li>
 <li>${t('No data is sold, used for advertising, or used by Ava to train an AI model.')}</li>
 <li>${t('Ava’s use and transfer to any other app of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.')}</li>
 </ul>

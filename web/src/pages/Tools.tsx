@@ -13,6 +13,7 @@ import {
   type ToolSource,
 } from '../api';
 import { AccessBadge, ago, dateTime, EmptyState, ErrorBox, Fold, go, Icon, useData } from '../lib';
+import { CalendarSetup } from './CalendarSetup';
 import { MailSetup } from './MailSetup';
 import { ServersSetup } from './ServersSetup';
 import { GoogleClientForm } from './GoogleClient';
@@ -169,6 +170,7 @@ function SourceRow({ source, onChange }: { source: ToolSource; onChange: () => v
           <ErrorBox message={error} />
           {source.id === 'google-drive' && <GoogleSetup onChange={onChange} />}
           {source.id === 'mail' && <MailSetup onChange={onChange} />}
+          {source.id === 'agenda' && <CalendarSetup onChange={onChange} />}
           {source.id === 'serveurs' && <ServersSetup onChange={onChange} />}
           {source.details?.oauth && <McpOAuth id={source.id} oauth={source.details.oauth} onChange={onChange} />}
           {source.tools.length > 0 && (

@@ -16,6 +16,7 @@ import { refreshSchedules } from './core/scheduler.ts';
 import { startBackups } from './core/backup.ts';
 import { flushHeld } from './core/push.ts';
 import { purgeJournals } from './core/retention.ts';
+import { startUpdateChecks } from './core/updates.ts';
 import { ensureSetupCode } from './core/auth.ts';
 import { t } from './core/language.ts';
 
@@ -47,6 +48,8 @@ new Cron('30 4 * * *', { timezone: config.timezone, protect: true }, () => {
   const runs = purgeJournals();
   if (runs) console.log(t('[logs] {runs} run(s) trimmed', { runs }));
 });
+// A new version of Ava: once a day, unless it is turned off in Settings.
+startUpdateChecks();
 // No password yet: the first sign-in code, in the server logs.
 ensureSetupCode();
 

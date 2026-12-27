@@ -65,8 +65,8 @@ cap. The library has ready-made agents and scenarios to install, such as a morni
 ![The Approvals page: a scenario waits for an answer, and two note deletions wait for approval, one by one or together.](docs/approvals.jpg)
 
 You set the access level of every tool, agent by agent: read, write, or **with your approval**. In the last case the
-action waits with its exact parameters and only runs if you accept it. Simulation mode runs an agent without writing
-anything.
+action waits with its exact parameters and only runs if you accept it. Several requests from the same job are accepted
+together, after you have seen the list. Simulation mode runs an agent without writing anything.
 
 ### Scenarios
 
@@ -85,8 +85,8 @@ previous one, leave feedback the agent will read next time, or try other models 
 ### And also
 
 - **A notebook**: the shared memory of your agents. You choose who reads each note.
-- **Tools**: web, email, Google Drive, files and PDFs, SSH servers, and any MCP server, including the whole official
-  registry.
+- **Tools**: web, email (sending and reading), Google Calendar, Google Drive, files and PDFs, SSH servers, and any MCP
+  server, including the whole official registry.
 - **Your phone**: Ava installs as an app (PWA), with notifications by topic and quiet hours.
 - **A calendar and a spending page**: what ran, what comes next, and what each agent costs.
 
@@ -98,24 +98,26 @@ previous one, leave feedback the agent will read next time, or try other models 
 
 ## Quick start
 
-You need Node 24, git, and an API key from [Claude](https://platform.claude.com) or
-[OpenAI](https://platform.openai.com/api-keys) (a ChatGPT subscription is not enough).
+You need Docker, and an API key from [Claude](https://platform.claude.com) or
+[OpenAI](https://platform.openai.com/api-keys) (a ChatGPT subscription is not enough). In an empty folder:
 
 ```bash
-git clone https://github.com/harkham/ava.git
-cd ava
-npm ci
-npm run dev
+curl -O https://raw.githubusercontent.com/harkham/ava/main/docker-compose.yml
+docker compose up -d
+docker compose logs ava
 ```
 
-1. Open http://localhost:5173.
-2. Choose the language and a password. Ava asks for the **first sign-in code**, printed in the terminal.
+1. Open http://localhost:3000.
+2. Choose the language and a password. Ava asks for the **first sign-in code**, printed in the logs.
 3. Paste your API key in Settings → Models and data.
 4. Say hello in the Chat page.
 
+Without Docker, with Node 24 and git: `git clone https://github.com/harkham/ava.git`, then `npm ci` and `npm run dev` in
+the folder.
+
 Schedules, webhooks and phone notifications need Ava to run all the time, on a server with HTTPS. The
-[installation guide](docs/installation.md) covers that, along with Google Drive, email, voice, backups, updates and
-environment variables.
+[installation guide](docs/installation.md) covers that, along with Google Drive, email, calendar, voice, backups,
+updates and environment variables.
 
 ## Security and data
 

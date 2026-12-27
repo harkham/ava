@@ -258,12 +258,17 @@ request says. MCP tools that write are set to “with your approval”.
   - **It follows the tasks handed over**: an agent that receives a task from a protected agent that has read outside
     content is protected for that run, whatever its own setting. A mention (`@spending …`) passes on your own words, so
     the agent's own setting applies.
+  - **It follows the steps of a scenario**: once a protected step has read outside content, the steps that receive what it
+    returned are protected too, whatever the setting of their agent: directly, after an “Ask me” step, through a loop
+    back, or on the path planned for a failure. The run page says so. It also wins over “Sent
+    directly” in the emails of a step. A first step that receives only your goal and its instruction has read nothing
+    yet; what triggers a scenario (something new, an external call) comes from outside. A parallel branch that received
+    nothing from a protected step keeps its own setting.
   - **In the chat, it lasts as long as the conversation**, since the history goes out again with each message. A new
     conversation starts afresh. Ava does not know what older conversations had read, so they count as having read
     outside content.
   - **It is on for Ava**, for agents from the library and for those created from the chat. It is off for the others, and
     stays off for an Ava whose settings were saved before it became the default: that choice is yours.
-  - **Its limit**: each step of a scenario follows the setting of its own agent.
 - **Simulating with the current tools** starts a new task, according to the access levels below.
 
 ### The lab
@@ -297,6 +302,13 @@ asking you anything. “With your approval” (`validation`) is a choice, tool b
 
 A pending request is shown with a readable sentence when the tool provides one (“Delete note no. 3 ‘Old address’:
 outdated”), and your decision is added to the log of the run that made it.
+
+**Several requests at once**: the requests of the same job (a run and the tasks it handed over, or a scenario) are grouped
+in “Approvals”, with “Accept all” and “Decline all”, as under an answer in the chat. The list to confirm shows exactly
+what will run; a request that arrives in the meantime is not part of it. The actions run one after the other, in the order
+the agent asked for them, even if you close the page. The first failure stops there, since what follows may depend on it:
+the next actions keep waiting for you. The reason of “Decline all” is added once to the feedback note
+(`acceptApprovals`, `src/core/runner.ts`).
 
 You set the level of each tool in the agent's Tools tab, including those declared in its harness: the code gives the
 starting level, which stays visible once you have changed it. A tool that writes, set to `lecture`, also writes in
@@ -333,8 +345,8 @@ A scenario starts by hand, in simulation, on a schedule, or as follows:
 - **Only when there is something new**: each time the schedule comes up, Ava calls the read tool of an agent you choose,
   without Claude, and only starts the scenario if the result changed. The rules are the same as for an agent (the first
   result is the reference, nothing is lost if the scenario was already running, `src/core/scenario-watch.ts`). For a new
-  file, use `drive_chercher`. For a new email, use the read tool of an email MCP server, because Ava's `mail` pack only
-  sends.
+  file, use `drive_chercher`. For a new email, use `mail_chercher` with “When new items arrive” (list `messages`,
+  identifier `id`): an email that you read or delete then starts nothing.
 - **From outside**: `POST /hooks/scenarios/<number>` with the scenario's key (“External call”, below the editor). The
   rules are the same as for an agent. What is new, or the body of the call, is given to the first steps as data, and stays
   readable on the page of the run (“What triggered it”).
@@ -495,7 +507,8 @@ on, and lets you turn them all on and set their level at once. If a tool that wa
 replace it or remove its setting there.
 
 **The built-in packs** (`src/tools/packs.ts`) are code from the repository: `carnet`, `web`, `notifications`, `mail`,
-`fichiers-travail`, `serveurs`, `google-drive` and `rapports` (the reports of the other agents).
+`agenda` (Google Calendar), `fichiers-travail`, `serveurs`, `google-drive` and `rapports` (the reports of the other
+agents).
 
 **MCP servers** (Model Context Protocol) are installed from the Tools page. Ava is the MCP client: their calls go through
 `ctx.runTools`, and so through the log, simulation and approval. An MCP tool that is turned on runs: as `lecture` if the
@@ -562,9 +575,21 @@ answer. Ava (the chat) has the web from the start. For another agent, turn on th
 
 ### Email
 
-The Mail pack (`mail_envoyer` tool) sends from your accounts, set up in Tools → Mail (several addresses are possible, with
-“Send a test”). Creating a Google or SMTP account is described in the [installation guide](installation.md#email).
+The Mail pack sends from your accounts (`mail_envoyer` tool) and reads those you allow (`mail_chercher`, `mail_lire`). The
+accounts are set up in Tools → Mail (several addresses are possible, with “Send a test” and “Test reading”). Creating a
+Google or SMTP account is described in the [installation guide](installation.md#email).
 
+- **What Ava may do** is chosen account by account: send, read, or both. For a Google account, the boxes you tick are what
+  Ava asks of Google (`gmail.send`, `gmail.readonly`): a right you did not grant does not exist, whatever an agent asks.
+  “Access” changes them, or grants access again. An SMTP account reads when you give its IMAP server (port 993, SSL/TLS,
+  with the same username and password).
+- **Reading** (`src/core/mail-read.ts`): `mail_chercher` searches all the accounts allowed at once, by words, sender, date
+  or unread only (25 emails at most), and `mail_lire` returns the text of one (30,000 characters at most) with the names of
+  its attachments, not their content. With Gmail, the search covers everything received except the trash and spam; with
+  IMAP, the inbox. Nothing changes in your mailbox: an email read by an agent stays unread. Ava keeps no copy, apart from
+  what an agent reads, in the log of its run.
+- **An email is outside content**: anyone can write to you, including to manipulate an agent. Turn on the protection of the
+  agents that read your emails: once one has read an email, everything it changes or sends waits for your approval.
 - **The Mail agent**, included with Ava, has its form in the Overview tab: the sending account, the recipients, the
   subject, instructions (it writes) or your exact text, the files to attach and “Approve before sending”. The agent cannot
   change what you set in the form: the tool refuses another account, other recipients (no more, no fewer, no Bcc), another
@@ -579,9 +604,20 @@ The Mail pack (`mail_envoyer` tool) sends from your accounts, set up in Tools �
 - **Limits**: at most N emails per 24 hours and per account (20 by default), and the list of the latest ones sent
   (`src/core/mail.ts`, `src/tools/mail.ts`).
 - **Network**: a Google account goes through HTTPS (443), like Drive. An SMTP account goes through port 465 (SSL/TLS) or
-  587 (STARTTLS). On your machine, there is nothing to do. Behind a firewall, these ports must be allowed out: on
+  587 (STARTTLS), and 993 to read. On your machine, there is nothing to do. Behind a firewall, these ports must be allowed out: on
   Kubernetes, the NetworkPolicy of `deploy/base/hive.yaml` already opens them; elsewhere, open them towards your SMTP
   server. Some hosting providers block outgoing email: “Send a test” tells you right away.
+
+### Google Calendar
+
+The Google Calendar pack (`agenda_lire` tool, `src/core/calendar.ts`) reads your events from one day to another (by default
+from today to a week from now, one year at most), or those that contain some words: times in your time zone, place,
+attendees, video call link, your answer to the invitation. It covers the calendars shown in your Google Calendar, for the
+accounts you allow in Tools → Google Calendar. They are the same Google accounts as in Tools → Mail, each with its own
+rights.
+
+It is read-only (`calendar.readonly`): Ava can neither create, change nor delete an event. An invitation is written by
+someone else: it counts as outside content for the protection.
 
 ### Files
 
@@ -622,9 +658,9 @@ only edit those she created). The tools are `drive_chercher`, `drive_lister`, `d
   is not in it (by going up its parent folders), and `drive_creer_document` creates its documents there. Ava enforces the
   limit, whatever the agent asks: the Google authorization itself still covers the whole Drive. The folder is stored in the
   vault (`google.folder_id`). “Remove the limit” gives back the whole Drive.
-- **The same client is used for Google email accounts** (Tools → Mail, “Add a Google account”): each address has its own
-  authorization, limited to sending (`gmail.send`: Ava can neither read nor delete your email) and separate from Drive's
-  (disconnecting one does not disconnect the other). If an address is used for both Drive and sending, Ava never revokes it
+- **The same client is used for Google email and calendar accounts** (Tools → Mail, Tools → Google Calendar): each address
+  has its own authorization, limited to what you ticked (Ava can never change or delete an email or an event) and separate
+  from Drive's (disconnecting one does not disconnect the other). If an address is used for both, Ava never revokes it
   when you remove one of the two, because Google might remove both at once. In that case, remove the access from your
   Google account.
 
@@ -658,6 +694,11 @@ while Ava is open. A failed or late backup unfolds by itself, with the remedy wh
 **The language** (Ava group): English or French, for all of Ava. The change is immediate: the interface, errors,
 notifications, what the models read, and the agents included that you have not edited. What is already written stays in its
 language. The rules, and how to add a language, are in [languages.md](languages.md).
+
+**New versions** (Models and data group): once a day, Ava asks GitHub for the number of the latest release
+(`src/core/updates.ts`). A newer one is announced on Today, next to the version number, and to Ava herself, who can answer
+“are you up to date?”. Hiding the notice applies to that version only. The request says nothing about your installation,
+and Ava never updates by herself. The switch stops both the question and the notice.
 
 The Settings tab of an agent has the same layout, in five groups (`#/agents/<agent>/settings/work`, `model`,
 `security`, `reports`, `profile`). The model, the thinking effort and the protection are changed directly on their line,

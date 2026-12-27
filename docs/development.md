@@ -73,8 +73,8 @@ languages/            the languages (languages.ts) and their dictionaries, for t
                       docs/languages.md)
 src/
   sdk.ts              what a harness imports: defineHarness, defineTool, defineServerTool, textOf, z
-  tools/              the built-in tool packs (notebook, web, notifier, mail, work-files, servers, google-drive,
-                      reports) and their list (packs.ts), other agents as tools (agents.ts), and creating agents and
+  tools/              the built-in tool packs (notebook, web, notifier, mail, calendar, work-files, servers,
+                      google-drive, reports) and their list (packs.ts), other agents as tools (agents.ts), and creating agents and
                       scenarios from the chat (creation.ts)
   core/
     runner.ts         starts a run and prepares its ctx
@@ -98,8 +98,13 @@ src/
     templates.ts, agent-setup.ts  the library, and creating a complete agent
     history.ts        a long conversation, without the bulk of its old tool results
     hive-settings.ts, retention.ts  shared settings (language, quiet hours, logs) and log cleanup
+    updates.ts        whether a new version of Ava is out (asks GitHub once a day)
     language.ts       the server's texts in Ava's language: t(), and translateAll() for constants
-    mail.ts           sending email: SMTP or Google accounts (Gmail API), attachments, daily limit
+    mail.ts           mail accounts (SMTP or Google) and what each may do; sending, attachments, daily limit
+    mail-read.ts      searching and reading emails, through the Gmail API or IMAP (imap.ts); mime.ts decodes them
+    calendar.ts       reading the events of Google Calendar
+    google-accounts.ts  the rights of a Google account, its requests and their errors
+    days.ts           days and times in your time zone
     run-files.ts      the files of a run: isolated, passed from step to step, deleted at the end
     shared-files.ts   the shared folder (data/fichiers), with confined paths
     pdf.ts            a PDF from Markdown
@@ -125,6 +130,7 @@ src/
   server.ts, cli.ts
 web/                  the interface (React, Vite); public/: the app's manifest, service worker and icons
 test/                 the tests (fake Claude and fake OpenAI, real local MCP server, simulated Google and registry)
-deploy/               deployment on Kubernetes (k3s)
+docker-compose.yml    Ava with Docker, from the published image
+deploy/               the image (Dockerfile), and deployment on Kubernetes (k3s)
 docs/                 this documentation, the README screenshots (npm run screenshots) and its animation (npm run demo)
 ```

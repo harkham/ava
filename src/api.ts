@@ -4,7 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { checkDrive, diagnostic } from './core/diagnostic.ts';
 import { config } from './config.ts';
-import { countPendingApprovals, listApprovals, type Approval } from './core/approvals.ts';
+import { countPendingApprovals, listApprovals, originsOf, type Approval } from './core/approvals.ts';
 import { answerQuestion, countPendingQuestions, listQuestions, type Question } from './core/questions.ts';
 import { countUnreadNotifications } from './core/push.ts';
 import { MODELS } from './core/cost.ts';
@@ -34,7 +34,7 @@ import {
   type LoadedAgent,
   type ReadyAgent,
 } from './core/registry.ts';
-import { acceptApproval, cancelRun, isAgentRunning, rejectApproval, startRun } from './core/runner.ts';
+import { acceptApproval, acceptApprovals, cancelRun, isAgentRunning, rejectApproval, rejectApprovals, startRun } from './core/runner.ts';
 import { agentMonthCost, getRun, lastRun, listRuns, historyPage, sinceVisit, monthCosts, monthStart, stats } from './core/runs.ts';
 import { disableReports, enableReports, reportStatus } from './core/report-exports.ts';
 import { nextRunOf, previewSchedule, refreshSchedules } from './core/scheduler.ts';
@@ -468,7 +468,17 @@ export async function registerApi(app: FastifyInstance): Promise<void> {
   // ---- Approvals
   app.get('/api/approvals', async (req) => {
     const { status } = z.object({ status: z.enum(['en_attente', 'acceptee', 'refusee', 'echec']).optional() }).parse(req.query);
-    return listApprovals(status as Approval['status'] | undefined);
+    const approvals = listApprovals(status as Approval['status'] | undefined);
+    // Only for those still to decide: the page groups them by run or by scenario.
+    const origins = originsOf(approvals.filter((a) => a.status === 'en_attente'));
+    return approvals.map((a) => ({ ...a, origin: origins.get(a.id) ?? null }));
+  });
+  // Several at once: exactly the ones that were on the screen, never one that arrived since.
+  const Several = z.object({ ids: z.array(z.number().int().positive()).min(1).max(200) });
+  app.post('/api/approvals/accept', async (req) => acceptApprovals(Several.parse(req.body).ids));
+  app.post('/api/approvals/reject', async (req) => {
+    const { ids, reason } = Several.extend({ reason: z.string().trim().max(1000).optional() }).parse(req.body);
+    return { rejected: rejectApprovals(ids, reason || undefined) };
   });
   app.post('/api/approvals/:id/accept', async (req) => {
     await acceptApproval(Id.parse(req.params).id);

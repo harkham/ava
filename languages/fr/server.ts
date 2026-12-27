@@ -504,6 +504,8 @@ export const fr = {
   '{step} failed ({message}): the path planned for failures takes over': '{step} a échoué ({message}) : la suite prévue en cas d’échec prend le relais',
   '{step} skipped: no path leads to it': '{step} ignorée : aucun chemin n’y mène',
   '{step} is waiting for {agent} to finish its other step': '{step} attend que {agent} ait fini son autre étape',
+  '{step} is protected, like a step before it that read outside content: its actions wait for your approval':
+    '{step} est protégée, comme une étape d’avant qui a lu un contenu extérieur : ses actions attendent ton accord',
   '{extra} “{name}”: finished': '{extra} « {name} » : terminé',
   'Simulation of the scenario': 'Simulation du scénario',
   'No result to pass on.': 'Aucun résultat à transmettre.',

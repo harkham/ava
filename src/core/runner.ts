@@ -61,8 +61,13 @@ export interface StartOptions {
   parentRunId?: number;
   /** Number of chained delegations so far (0 for a run started by you). */
   depth?: number;
-  /** Protected whatever its own setting: the guarded agent that hands it the task had read outside content. */
+  /**
+   * Protected whatever its own setting: a guarded agent that had read outside content hands it the task, or was an
+   * earlier step of the scenario.
+   */
   guarded?: boolean;
+  /** `extra` holds only your own words (the first step of a scenario): it does not count as outside content. */
+  ownWords?: boolean;
   /** Scenario step: the scenario's run, the step's id, and the item being processed (for each). */
   scenario?: { runId: number; step: string; item?: number };
   /** Tools added for this run only (the scenario: choose what comes next, pass on a list). */
@@ -105,7 +110,8 @@ function failTool(onFail: (reason: string) => void): AnyTool {
   };
 }
 
-export function startRun(agentId: string, options: StartOptions): { runId: number; done: Promise<Run> } {
+/** `guard` is live: once `done` is resolved, it says whether the run was protected and what it had read. */
+export function startRun(agentId: string, options: StartOptions): { runId: number; done: Promise<Run>; guard: Readonly<Guard> } {
   const agent = getReadyAgent(agentId);
   const settings = { ...getSettings(agent), ...(options.effort ? { effort: options.effort } : {}) };
   if (options.trial) settings.model = options.trial.request.model;
@@ -151,7 +157,7 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
   // conversation may hold outside content; after that, its tools and its web searches.
   const guard: Guard = {
     active: settings.guarded || !!options.guarded,
-    exposed: !!options.extra || attachments.length > 0 || !!options.files?.length || !!conversation?.about ||
+    exposed: (!!options.extra && !options.ownWords) || attachments.length > 0 || !!options.files?.length || !!conversation?.about ||
       (options.conversationId !== undefined && isExposed(options.conversationId)) || options.trigger === 'agent',
   };
   const controller = new AbortController();
@@ -300,7 +306,7 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
     return run;
   })();
 
-  return { runId, done };
+  return { runId, done, guard };
 }
 
 async function simulateAnswer(ctx: AgentContext, request: ClaudeParams) {
@@ -382,6 +388,41 @@ export function rejectApproval(id: number, reason?: string): void {
     recordEvent(approval.run_id, 'validation', t('Request #{id} rejected{extra}', { id, extra: reason ? t(': {text}', { text: reason.replace(/\s+/g, ' ') }) : '' }));
     purgeIfSettled(approval.run_id);
   }
+}
+
+const decidable = (id: number) => getApproval(id)?.status === 'en_attente' && !accepting.has(id);
+/** In the order the agent asked for them: an action can depend on the one before it. */
+const inOrder = (ids: number[]) => [...new Set(ids)].sort((a, b) => a - b);
+
+/**
+ * Accepts these requests, one after the other. The first failure stops there: what follows may depend on it, so it keeps
+ * waiting for your decision. A request already decided elsewhere is skipped.
+ */
+export async function acceptApprovals(ids: number[]): Promise<{ accepted: number; failed: { id: number; error: string } | null; left: number }> {
+  let accepted = 0;
+  const list = inOrder(ids);
+  for (const id of list) {
+    if (!decidable(id)) continue;
+    try {
+      await acceptApproval(id);
+      accepted++;
+    } catch (error) {
+      return { accepted, failed: { id, error: explain(error) }, left: list.filter(decidable).length };
+    }
+  }
+  return { accepted, failed: null, left: 0 };
+}
+
+/** Rejects these requests. The reason is remembered once per agent, not once per request. */
+export function rejectApprovals(ids: number[], reason?: string): number {
+  const told = new Set<string>();
+  const list = inOrder(ids).filter(decidable);
+  for (const id of list) {
+    const agentId = getApproval(id)!.agent_id;
+    rejectApproval(id, told.has(agentId) ? undefined : reason);
+    told.add(agentId);
+  }
+  return list.length;
 }
 
 const TRIGGER_LABEL: Record<Trigger, string> = {

@@ -2136,6 +2136,39 @@ pre.plain {
   line-height: 1.4;
 }
 
+/* Several requests from the same job: its name and the buttons for all of them, above their cards. */
+.decide-all {
+  margin-bottom: 12px;
+}
+.decide-all:not(.approval) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.decide-all h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.decide-all:not(.approval) .row {
+  margin-left: auto;
+}
+@media (max-width: 600px) {
+  .decide-all:not(.approval) .row {
+    margin-left: 0;
+  }
+}
+.decide-all ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 1.6em;
+  overflow-wrap: anywhere;
+}
+.approval-job {
+  margin: 26px 0;
+}
+
 /* ---- Notebook */
 .split {
   display: grid;
@@ -3132,7 +3165,8 @@ a.button.primary:hover {
   top: 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* The buttons keep their width: when space runs out, the title is the one cut. */
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
   gap: 12px;
   margin: 0 -10px;
@@ -3148,6 +3182,7 @@ a.button.primary:hover {
   border-radius: 10px;
   color: var(--muted);
   font-weight: 560;
+  white-space: nowrap;
 }
 a.chat-bar-button:hover,
 .chat-bar-button[aria-expanded='true'] {
@@ -3316,8 +3351,12 @@ a.chat-bar-button:hover,
   gap: 10px;
   margin-top: 12px;
 }
-.chat-approvals .approval {
+.chat-approvals .approval,
+.chat-approvals .decide-all {
   margin: 0;
+}
+.chat-approvals .decide-all:not(.approval) .row {
+  margin-left: 0;
 }
 .chat-approval-done {
   display: flex;

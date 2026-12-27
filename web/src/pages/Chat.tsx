@@ -2,7 +2,7 @@
 // the rest over to your agents. Each message is a run (“Log” link); the tasks handed over appear under the reply.
 import { useEffect, useRef, useState } from 'react';
 import { api, chatApi, type ChatMessage, type Conversation, type ConversationAbout, type ConversationDetail, type Overview } from '../api';
-import { ApprovalCard, STATUS_LABEL } from './Approvals';
+import { ApprovalCard, DecideAll, STATUS_LABEL, useDecisions } from './Approvals';
 import { Markdown } from '../markdown';
 import { ago, base64Of, duration, ErrorBox, FileChips, go, HexGlyph, Icon, Logo, NotificationBell, useData, usd } from '../lib';
 import { DICTATION_ERRORS, SpeechRecognitionApi, useVoiceConversation, VoiceStage, voiceSupported, type Dictation } from '../voice';
@@ -388,25 +388,20 @@ function Exchange({ message: m, agentName, onChange }: { message: ChatMessage; a
  */
 function ChatApprovals({ approvals, onDecided }: { approvals: ChatMessage['approvals']; onDecided: () => void }) {
   const { data: agents } = useData(api.agents, []);
-  const [busy, setBusy] = useState<number>();
-  const [error, setError] = useState<string>();
-
-  async function decide(id: number, accept: boolean, reason?: string) {
-    setBusy(id);
-    setError(undefined);
-    try {
-      await (accept ? api.accept(id) : api.reject(id, reason));
-    } catch (e) {
-      // Already decided elsewhere, for example: the reloaded conversation shows where it stands.
-      setError(e instanceof Error ? e.message : String(e));
-    }
-    setBusy(undefined);
-    onDecided();
-  }
+  const { busy, error, decide, decideAll } = useDecisions(onDecided);
+  const pending = approvals.filter((a) => a.status === 'en_attente');
 
   return (
     <div className="chat-approvals">
       <ErrorBox message={error} />
+      {pending.length > 1 && (
+        <DecideAll
+          approvals={pending}
+          agentName={(a) => approvals.find((other) => other.id === a.id)?.agentName ?? a.agent_id}
+          busy={pending.some((a) => busy.includes(a.id))}
+          onDecide={decideAll}
+        />
+      )}
       {approvals.map((a) =>
         a.status === 'en_attente' ? (
           <ApprovalCard
@@ -414,7 +409,7 @@ function ChatApprovals({ approvals, onDecided }: { approvals: ChatMessage['appro
             approval={a}
             agentName={a.agentName}
             agent={agents?.find((agent) => agent.id === a.agent_id)}
-            busy={busy === a.id}
+            busy={busy.includes(a.id)}
             onDecide={(accept, reason) => decide(a.id, accept, reason)}
           />
         ) : (

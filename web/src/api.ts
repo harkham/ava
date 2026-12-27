@@ -261,6 +261,8 @@ export interface Approval {
   result: string | null;
   created_at: string;
   decided_at: string | null;
+  /** Where it comes from, on the “Approvals” page, as long as it is pending. */
+  origin?: { runId: number; agentId: string; scenario: { runId: number; name: string } | null } | null;
 }
 
 export type SearchResult = {
@@ -380,6 +382,9 @@ export const api = {
   adoptNote: (id: number) => request<Note>('POST', `/api/notes/${id}/adopt`),
   approvals: (status?: Approval['status']) => request<Approval[]>('GET', `/api/approvals${status ? `?status=${status}` : ''}`),
   accept: (id: number) => request<{ ok: boolean }>('POST', `/api/approvals/${id}/accept`),
+  acceptAll: (ids: number[]) =>
+    request<{ accepted: number; failed: { id: number; error: string } | null; left: number }>('POST', '/api/approvals/accept', { ids }),
+  rejectAll: (ids: number[], reason?: string) => request<{ rejected: number }>('POST', '/api/approvals/reject', { ids, ...(reason ? { reason } : {}) }),
   reject: (id: number, reason?: string) => request<{ ok: boolean }>('POST', `/api/approvals/${id}/reject`, reason ? { reason } : undefined),
   hook: (id: string) => request<{ hook: HookInfo | null }>('GET', `/api/agents/${id}/hook`),
   createHook: (id: string) => request<{ token: string; hook: HookInfo }>('POST', `/api/agents/${id}/hook`),

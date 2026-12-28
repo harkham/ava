@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/harkham/ava/compare/v0.7.0...v0.8.0) (2026-12-28)
+
+
+### Features
+
+* **tools:** call someone and send SMS, always with your approval ([#20](https://github.com/harkham/ava/issues/20)) ([05048c6](https://github.com/harkham/ava/commit/05048c6297434012dde5df90cee66710cda484a6))
+
 ## [0.7.0](https://github.com/harkham/ava/compare/v0.6.0...v0.7.0) (2026-12-27)
 
 

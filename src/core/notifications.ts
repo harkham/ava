@@ -38,6 +38,8 @@ function onEvent(event: RunEvent): void {
   // An action is waiting for your decision. A single notification for all of them (same tag): it gives the number
   // waiting.
   if (event.type === 'validation' && typeof data.approvalId === 'number') {
+    // It leaves by itself, because you have just asked for it: nothing to decide.
+    if (data.direct) return;
     const approval = getApproval(data.approvalId);
     if (!approval) return;
     const pending = countPendingApprovals();

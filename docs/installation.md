@@ -207,6 +207,10 @@ that can send SMS. The same key tells Ava what each call cost.
 “Call me” and “Send me an SMS” check that it all works, on your own phone. Then turn on the Phone pack in the Tools tab of
 an agent. [What Ava can and cannot do with it](how-it-works.md#calls-and-sms).
 
+By default, every call and every SMS waits for your approval. In Tools → Phone, you can save contacts, and let what you ask
+for yourself in the chat leave without it. Before you do, check the rules of your country: some allow automated calls only
+from certain numbers.
+
 ### Google Calendar
 
 With the OAuth client created above and the Google Calendar API enabled, open Tools → Google Calendar and add a Google

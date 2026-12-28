@@ -212,6 +212,33 @@ function Decision({ agent, busy, onDecide }: { agent?: AgentSummary; busy: boole
   );
 }
 
+/** You asked for this action in the chat: it leaves by itself at the end of the countdown, unless you cancel it. */
+function Countdown({ leavesIn, busy, onCancel, onLeft }: { leavesIn: number; busy: boolean; onCancel: () => void; onLeft?: () => void }) {
+  // The first value holds: the list is read again in the meantime, a little late each time.
+  const [end] = useState(() => Date.now() + leavesIn);
+  const [now, setNow] = useState(Date.now);
+  const seconds = Math.ceil((end - now) / 1000);
+  const gone = seconds <= 0;
+  useEffect(() => {
+    if (gone) {
+      const timer = setTimeout(() => onLeft?.(), 1500);
+      return () => clearTimeout(timer);
+    }
+    const timer = setInterval(() => setNow(Date.now()), 200);
+    return () => clearInterval(timer);
+  }, [gone]);
+  return (
+    <div className="row">
+      <span role="timer">{gone ? t('One moment…') : tn(seconds, 'You asked for it: it leaves in {n} second.', 'You asked for it: it leaves in {n} seconds.')}</span>
+      {!gone && (
+        <button disabled={busy} onClick={onCancel}>
+          {t('Cancel')}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** An action waiting for your decision: what it will do (summary, email preview, exact parameters) and the buttons. */
 export function ApprovalCard({
   approval: a,
@@ -219,12 +246,15 @@ export function ApprovalCard({
   agent,
   busy,
   onDecide,
+  onLeft,
 }: {
   approval: Approval;
   agentName: string;
   agent?: AgentSummary;
   busy: boolean;
   onDecide: (accept: boolean, reason?: string) => void;
+  /** It has just left by itself: time to see what became of it. */
+  onLeft?: () => void;
 }) {
   return (
     <article className="approval" id={`request-${a.id}`}>
@@ -249,7 +279,12 @@ export function ApprovalCard({
       ) : (
         <Json value={a.input} />
       )}
-      <Decision agent={agent} busy={busy} onDecide={onDecide} />
+      {a.result && <p className="muted">{t('It did not leave by itself: {reason}', { reason: a.result })}</p>}
+      {typeof a.leavesIn === 'number' ? (
+        <Countdown leavesIn={a.leavesIn} busy={busy} onCancel={() => onDecide(false)} onLeft={onLeft} />
+      ) : (
+        <Decision agent={agent} busy={busy} onDecide={onDecide} />
+      )}
     </article>
   );
 }
@@ -401,6 +436,7 @@ export function PendingDecisions({ approvals, agents, reload, empty }: {
       agent={agents?.find((ag) => ag.id === a.agent_id)}
       busy={busy.includes(a.id)}
       onDecide={(accept, reason) => decide(a.id, accept, reason)}
+      onLeft={() => void reload()}
     />
   );
   return (

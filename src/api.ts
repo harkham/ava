@@ -37,7 +37,7 @@ import {
   type LoadedAgent,
   type ReadyAgent,
 } from './core/registry.ts';
-import { acceptApproval, acceptApprovals, cancelRun, isAgentRunning, rejectApproval, rejectApprovals, startRun } from './core/runner.ts';
+import { acceptApproval, acceptApprovals, cancelRun, isAgentRunning, leavesIn, rejectApproval, rejectApprovals, startRun } from './core/runner.ts';
 import { agentMonthCost, getRun, lastRun, listRuns, historyPage, setOpinion, sinceVisit, monthCosts, monthStart, stats } from './core/runs.ts';
 import { disableReports, enableReports, reportStatus } from './core/report-exports.ts';
 import { pauseOf, resumeAgent } from './core/pauses.ts';
@@ -516,7 +516,7 @@ export async function registerApi(app: FastifyInstance): Promise<void> {
     // Only for those still to decide: the page groups them by run.
     const origins = originsOf(approvals.filter((a) => a.status === 'en_attente'));
     const calls = callsOfApprovals(approvals);
-    return approvals.map((a) => ({ ...a, origin: origins.get(a.id) ?? null, call: calls.get(a.id) ?? null }));
+    return approvals.map((a) => ({ ...a, origin: origins.get(a.id) ?? null, call: calls.get(a.id) ?? null, leavesIn: leavesIn(a.id) }));
   });
   // Several at once: exactly the ones that were on the screen, never one that arrived since.
   const Several = z.object({ ids: z.array(z.number().int().positive()).min(1).max(200) });

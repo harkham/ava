@@ -70,7 +70,7 @@ export const packs: Pack[] = [
     id: 'phone',
     name: 'Phone',
     description:
-      'Call someone in your name with a natural voice, and send SMS. Every call and every SMS waits for your approval. Nobody can call Ava.',
+      'Call someone in your name with a natural voice, and send SMS. Every call and every SMS waits for your approval, unless you let what you ask for in the chat leave directly. Nobody can call Ava.',
     tools: phoneTools,
     status: () => {
       const [calls, sms] = [missingForCalls() === null, missingForSms() === null];

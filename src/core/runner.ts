@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { textOf } from '../sdk.ts';
-import { decideApproval, getApproval, StillWaiting } from './approvals.ts';
+import { decideApproval, getApproval, keepWaiting, StillWaiting } from './approvals.ts';
 import { budgetReached, budgetStatus } from './budget.ts';
 import { saveAttachments } from './attachments.ts';
 import { conversationFor, isExposed, markExposed, touchConversation } from './conversations.ts';
@@ -15,10 +15,10 @@ import { askUser } from './questions.ts';
 import { addFeedback, notesFor } from './notes.ts';
 import { getAgent, getReadyAgent } from './registry.ts';
 import { exportReport, reportDestination } from './report-exports.ts';
-import { addUsage, finishRun, markTrialStarted, getRun, insertRun, type Run } from './runs.ts';
+import { addUsage, conversationRuns, finishRun, markTrialStarted, getRun, insertRun, type Run } from './runs.ts';
 import { getSettings } from './settings.ts';
 import { stateFor } from './state.ts';
-import { accessChoices, executeToolCalls, stringify, toToolDefinition, type Guard } from './tools.ts';
+import { accessChoices, executeToolCalls, stringify, toToolDefinition, type Direct, type Guard } from './tools.ts';
 import { checkFileName, MAX_RUN_FILE_BYTES, purgeIfSettled, saveRunFile } from './run-files.ts';
 import { resolveAgentTools } from './toolsources.ts';
 import type { AgentContext, AnyTool, ModelCall, Attachment, ClaudeParams, Effort, MailLock, ToolAccess, ToolContext, Trigger } from './types.ts';
@@ -148,6 +148,15 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
     exposed: !!options.extra || attachments.length > 0 || !!options.files?.length || !!conversation?.about ||
       (options.conversationId !== undefined && isExposed(options.conversationId)) || options.trigger === 'agent',
   };
+  // Only a message you wrote in the chat can stand for your approval. The one of a task handed over was written by Ava.
+  const { conversationId } = options;
+  const direct: Direct | undefined = options.trigger === 'chat' && conversationId !== undefined
+    ? {
+        written: () => conversationRuns(conversationId).filter((run) => run.trigger === 'chat').map((run) => run.task).join('\n'),
+        done: new Set(),
+        leave: (approvalId) => leaveSoon(approvalId, runId),
+      }
+    : undefined;
   const controller = new AbortController();
   running.set(runId, { agentId, controller, trial: !!options.trial });
 
@@ -238,7 +247,7 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
     conversation,
     attachments,
     runTools: (content) =>
-      executeToolCalls(content, { tools, runId, dryRun, signal: controller.signal, toolContext, guard }),
+      executeToolCalls(content, { tools, runId, dryRun, signal: controller.signal, toolContext, guard, direct }),
   };
 
   const done = (async (): Promise<Run> => {
@@ -330,6 +339,7 @@ export async function acceptApproval(id: number): Promise<void> {
   const approval = getApproval(id);
   if (!approval || approval.status !== 'en_attente' || accepting.has(id)) throw new Error(t('Request #{id} not found or already handled', { id }));
   accepting.add(id);
+  clearTimeout(leaving.get(id)?.timer);
   const runId = approval.run_id;
   try {
     const agent = getReadyAgent(approval.agent_id);
@@ -357,8 +367,45 @@ export async function acceptApproval(id: number): Promise<void> {
     throw error;
   } finally {
     accepting.delete(id);
+    leaving.delete(id);
     // The last decision awaited releases the files of the run.
     if (runId !== null) purgeIfSettled(runId);
+  }
+}
+
+/** Replaceable: the tests do not wait. */
+export const directDelay = { ms: 5000 };
+/**
+ * The requests that leave by themselves, because you asked for them in the chat. Kept in memory on purpose: after a
+ * restart, they are ordinary requests that wait for you.
+ */
+const leaving = new Map<number, { at: number; timer: NodeJS.Timeout }>();
+
+/** In how long this request leaves by itself, in milliseconds (0: it is leaving; null: it waits for you). */
+export function leavesIn(id: number): number | null {
+  const entry = leaving.get(id);
+  return entry ? Math.max(0, entry.at - Date.now()) : null;
+}
+
+function leaveSoon(id: number, runId: number): number {
+  const timer = setTimeout(() => void leaveNow(id, runId), directDelay.ms);
+  timer.unref();
+  leaving.set(id, { at: Date.now() + directDelay.ms, timer });
+  return Math.ceil(directDelay.ms / 1000);
+}
+
+async function leaveNow(id: number, runId: number): Promise<void> {
+  try {
+    // After an answer that was stopped or failed, you are told to send your message again: the action would go twice.
+    const status = getRun(runId)?.status;
+    if (status !== 'en_cours' && status !== 'termine') throw new StillWaiting(t('The answer was interrupted.'));
+    await acceptApproval(id);
+  } catch (error) {
+    leaving.delete(id);
+    // Any other failure is already recorded with the request.
+    if (!(error instanceof StillWaiting)) return;
+    keepWaiting(id, error.message);
+    recordEvent(runId, 'validation', t('Request #{id} is waiting for you: {reason}', { id, reason: error.message }), { approvalId: id });
   }
 }
 
@@ -370,6 +417,8 @@ export async function acceptApproval(id: number): Promise<void> {
 export function rejectApproval(id: number, reason?: string): void {
   const approval = getApproval(id);
   if (!approval || approval.status !== 'en_attente' || accepting.has(id)) throw new Error(t('Request #{id} not found or already handled', { id }));
+  clearTimeout(leaving.get(id)?.timer);
+  leaving.delete(id);
   decideApproval(id, 'refusee', null);
   const agent = getAgent(approval.agent_id);
   if (reason && agent) {

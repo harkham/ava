@@ -427,7 +427,8 @@ starting level, which stays visible once you have changed it. A tool that writes
 simulation. There are three exceptions. `web_search` and `web_fetch` are run by the model's own API: Ava can neither
 simulate them nor hold them back. A task handed to another agent (`agent_…`) cannot be “with your approval”: if it was
 accepted later, there would be no one left to receive its answer. And [a phone call or an SMS](#calls-and-sms) is always
-“with your approval”: no other level is offered (`approvalOnly`, `src/core/types.ts`).
+“with your approval”: no other level is offered (`approvalOnly`, `src/core/types.ts`). You can only decide that asking for
+it yourself in the chat is this approval.
 
 An action that cannot run at the moment you accept it (a call while another one is in progress) stays in “Approvals”, and
 you accept it again later.
@@ -681,6 +682,21 @@ reads how the calls went (`phone_reports`). It is set up once in Tools → Phone
 - **Nothing leaves without you**: each call and each SMS waits in “Approvals”, whatever the settings of the agent. For a
   call, you see who, at which number, the first words and the whole purpose, which is all the voice knows. For an SMS, you
   see the exact text, its sender, and how many SMS it is billed as.
+- **Asking in the chat can be enough**, if you turn it on in Tools → Phone (off by default). “Call Camille and say I will be
+  late” then leaves by itself after 5 seconds: the same card shows what will be said, with a countdown and “Cancel”. All
+  of this must be true, otherwise the request waits for you as usual (`asked` in `src/core/types.ts`, `askedInChat` in
+  `src/core/phone.ts`, `leaveSoon` in `src/core/runner.ts`):
+  - you wrote to Ava in the chat, and she makes the request herself. A schedule, a webhook, a run started by hand or an
+    agent she hands a task to always wait;
+  - the number is in what you wrote in this conversation, or it belongs to a contact you named in it;
+  - the conversation has read nothing from outside: web page, email, file, MCP tool, another agent, report of a call. It
+    then stays that way until a new conversation. A voice conversation always waits: a number can be misheard, and the
+    countdown would be hidden. Text you paste counts as yours;
+  - this action has not already left by itself for the same message.
+
+  A request that cannot leave (budget reached, another call in progress, an answer you stopped) waits for you and says why.
+  So does one whose countdown is cut by a restart.
+- **Contacts**: the names you save in Tools → Phone. An agent can give one instead of a number, and “me” is yours.
 - **One call at a time**. A second one keeps waiting until the first is over.
 - **Never tried again**: if a service does not answer, the phone may have rung all the same. Ava says so and stops there.
 - **The report** arrives a few minutes after the call: how it ended (finished, answering machine, line busy, no

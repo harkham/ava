@@ -94,6 +94,11 @@ export function decideApproval(id: number, status: 'acceptee' | 'refusee' | 'ech
   return getApproval(id)!;
 }
 
+/** Why a request that was leaving by itself is waiting for you after all: shown with it until you decide. */
+export function keepWaiting(id: number, reason: string): void {
+  db().prepare("UPDATE approvals SET result = ? WHERE id = ? AND status = 'en_attente'").run(reason, id);
+}
+
 /** The result of an accepted action that goes on after it (a call, which ends later): replaces the first one. */
 export function setApprovalResult(id: number, result: string): void {
   db().prepare("UPDATE approvals SET result = ? WHERE id = ? AND status = 'acceptee'").run(result, id);

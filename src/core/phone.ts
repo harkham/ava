@@ -1,6 +1,7 @@
 // Calls and SMS (Tools → Phone, tools of src/tools/phone.ts). The rules that hold whatever an agent asks:
 // - a call or an SMS only leaves on your word, one at a time: the tools cannot be set to anything but “with your
-//   approval” (approvalOnly), and a second call waits for the first one to end;
+//   approval” (approvalOnly), and a second call waits for the first one to end. If you turn it on, asking for it
+//   yourself in the chat is that word (askedInChat);
 // - nothing is tried again by itself: without an answer from the service, the phone may have rung;
 // - Ava calls, nobody calls Ava: the agent created at ElevenLabs is never given the number to answer;
 // - a monthly budget, a maximum duration, the countries you allow, no premium-rate number.
@@ -10,7 +11,7 @@ import { setApprovalResult, StillWaiting } from './approvals.ts';
 import { db, now, parseJson } from './db.ts';
 import { journalDays, phoneState, savePhoneState } from './hive-settings.ts';
 import { recordEvent } from './journal.ts';
-import { COUNTRIES, homeCountry, normalizeNumber, plainSms, readableNumber, SENDER_NAME, smsCount } from './phone-numbers.ts';
+import { COUNTRIES, homeCountry, isWritten, normalizeNumber, plainSms, readableNumber, SENDER_NAME, smsCount } from './phone-numbers.ts';
 import {
   accountVoices, checkTwilio, conversation, dial, fingerprint, lineCost, linkedNumbers, messageState, ProviderError, saveCaller, sendMessage,
   type CallerSetup, type Conversation, type LinkedNumber, type Turn, type TwilioAccess, type Voice,
@@ -44,12 +45,16 @@ export const PhoneSettings = z.object({
   /** In dollars. */
   monthlyBudget: z.number().min(1).max(1000),
   countries: z.array(z.string().refine((code) => Object.hasOwn(COUNTRIES, code))).max(20),
+  /** Asking for a call or an SMS in the chat is enough: it leaves without waiting for your approval (askedInChat). */
+  directChat: z.boolean().default(false),
+  /** The people Ava can call or write to by their name. */
+  contacts: z.array(z.object({ name: z.string().trim().min(1).max(80), number: z.string().trim().min(3).max(30) })).max(50).default([]),
 });
 export type PhoneSettings = z.infer<typeof PhoneSettings>;
 
 const DEFAULTS: PhoneSettings = {
   numberId: null, number: null, voiceId: null, voiceName: null, language: 'en', introduction: '', maxMinutes: 5,
-  smsSender: null, smsSignature: '', monthlyBudget: 10, countries: [],
+  smsSender: null, smsSignature: '', monthlyBudget: 10, countries: [], directChat: false, contacts: [],
 };
 
 export const phoneSettings = (): PhoneSettings => ({ ...DEFAULTS, language: language(), ...phoneState().settings });
@@ -94,9 +99,30 @@ export async function saveSettings(input: PhoneSettings): Promise<void> {
   if (settings.smsSender && !SENDER_NAME.test(settings.smsSender) && !/^\+\d{8,15}$/.test(settings.smsSender)) {
     throw badRequest(t('The sender is a name of 11 characters at most (plain letters, digits, spaces), or one of your Twilio numbers, written +33…'));
   }
+  settings.contacts = checkedContacts(settings);
   savePhoneState({ settings });
   if (key && !missingForCalls()) await syncCaller(key);
 }
+
+/** The contacts, with their number written “+33…”. A name must designate one person. */
+function checkedContacts(settings: PhoneSettings): PhoneSettings['contacts'] {
+  const names = new Set<string>();
+  return settings.contacts.map(({ name, number }) => {
+    const key = plainName(name);
+    if (!/\p{L}/u.test(key)) throw badRequest(t('A contact needs a name with letters: {name}', { name }));
+    if (names.has(key)) throw badRequest(t('Two contacts have the same name: {name}', { name }));
+    names.add(key);
+    try {
+      return { name, number: internationalNumber(number, settings) };
+    } catch (error) {
+      throw badRequest(t('{name}: {text}', { name, text: error instanceof Error ? error.message : String(error) }));
+    }
+  });
+}
+
+/** A name or a text to compare: without capitals, accents or punctuation (“Appelle-moi, Zoé” gives “appelle moi zoe”). */
+const plainName = (text: string): string =>
+  text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /** The agent that calls for Ava must never answer: whoever dials the number would talk to it. */
 function answersForAva(number: LinkedNumber): string | null {
@@ -265,12 +291,37 @@ export interface CallRequest {
   opening: string;
 }
 
-const numberFor = (written: string): string => {
-  const { countries, number } = phoneSettings();
-  const wanted = normalizeNumber(written, { countries, home: homeCountry(number) ?? (countries.length === 1 ? countries[0] : undefined) });
-  if (wanted === number) throw new Error(t('This is the number Ava calls from.'));
+/** The country whose numbers can be written without their code. */
+const homeOf = ({ countries, number }: PhoneSettings) => homeCountry(number) ?? (countries.length === 1 ? countries[0] : undefined);
+
+function internationalNumber(written: string, settings: PhoneSettings): string {
+  const wanted = normalizeNumber(written, { countries: settings.countries, home: homeOf(settings) });
+  if (wanted === settings.number) throw new Error(t('This is the number Ava calls from.'));
   return wanted;
-};
+}
+
+/** The number to call, given by the agent: a number, or the name of one of your contacts. */
+function numberFor(written: string): string {
+  const settings = phoneSettings();
+  if (!/\p{L}/u.test(written)) return internationalNumber(written, settings);
+  const contact = settings.contacts.find((c) => plainName(c.name) === plainName(written));
+  if (!contact) throw new Error(t('No contact named {name}. Contacts saved in Tools → Phone: {contacts}.', { name: written, contacts: settings.contacts.map((c) => c.name).join(', ') || t('none') }));
+  // Checked again: the allowed countries may have changed since.
+  return internationalNumber(contact.number, settings);
+}
+
+/**
+ * Whether you asked for this number yourself, in what you wrote in the chat: the number is there, or the name of the
+ * contact it belongs to. Returns the number, or null (always, unless you turned this on in Tools → Phone).
+ */
+export function askedInChat(target: string, written: string): string | null {
+  const settings = phoneSettings();
+  if (!settings.directChat) return null;
+  const number = numberFor(target);
+  const text = ` ${plainName(written)} `;
+  const named = settings.contacts.some((c) => c.number === number && text.includes(` ${plainName(c.name)} `));
+  return named || isWritten(number, written, homeOf(settings)) ? number : null;
+}
 
 /** Checks a call before proposing it to you: an error goes back to the agent right away. */
 export function checkCall(request: CallRequest): { number: string; firstWords: string; maxMinutes: number } {

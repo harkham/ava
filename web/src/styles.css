@@ -4268,7 +4268,8 @@ label.file-button:hover {
 .phone-setup p {
   margin: 0;
 }
-.phone-countries {
+.phone-countries,
+.phone-contacts {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 18px;
@@ -4276,7 +4277,19 @@ label.file-button:hover {
   padding: 0;
   border: 0;
 }
-.phone-countries legend {
+.phone-contacts,
+.phone-direct {
+  display: grid;
+  gap: 8px;
+}
+/* The name and the number share the line, even on a phone: the button goes under them there. */
+.phone-contact {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 14rem) max-content;
+  gap: 8px;
+}
+.phone-countries legend,
+.phone-contacts legend {
   margin-bottom: 8px;
   padding: 0;
   color: var(--muted);
@@ -4335,6 +4348,12 @@ label.file-button:hover {
 @media (max-width: 560px) {
   .phone-recent li {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .phone-contact {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .phone-contact button {
+    justify-self: start;
   }
 }
 

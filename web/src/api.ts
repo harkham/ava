@@ -170,6 +170,8 @@ export interface Approval {
   origin?: { runId: number; agentId: string } | null;
   /** The phone call it became, once accepted. */
   call?: { id: number; running: boolean } | null;
+  /** It leaves by itself in this many milliseconds, because you asked for it in the chat (null: it waits for you). */
+  leavesIn?: number | null;
 }
 
 export type SearchResult = {
@@ -818,6 +820,9 @@ export interface PhoneSettings {
   smsSignature: string;
   monthlyBudget: number;
   countries: string[];
+  /** Asking in the chat is enough: the call or the SMS leaves without an approval. */
+  directChat: boolean;
+  contacts: Array<{ name: string; number: string }>;
 }
 export interface PhoneCall {
   id: number;

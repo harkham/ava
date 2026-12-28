@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/harkham/ava/compare/v0.10.0...v0.11.0) (2026-12-28)
+
+
+### Features
+
+* **tools:** listen to a voice before choosing it for the calls ([#26](https://github.com/harkham/ava/issues/26)) ([3c98af3](https://github.com/harkham/ava/commit/3c98af39749b0cda44e1c4fc6000566d4a078c1f))
+
 ## [0.10.0](https://github.com/harkham/ava/compare/v0.9.0...v0.10.0) (2026-12-28)
 
 

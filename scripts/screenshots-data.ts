@@ -140,7 +140,7 @@ function dateAt(runId: number, start: Date, durationS: number) {
 const daysAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
 
 /** Fills the throwaway Ava, and returns what is needed to find the pages to photograph. */
-export async function fill(): Promise<{ conversation: number; news: number; improvement: number }> {
+export async function fill(): Promise<{ conversation: number; news: number; improvement: number; call: number }> {
   // The API key is a dummy: the fake Claude replies in its place. So is the sending account: no email goes out.
   setSecret(API_KEY_SECRET, 'sk-ant-api03-readme-screenshots-0000000000000000');
   createMailAccount({ label: 'Personal', fromAddress: 'me@example.org', fromName: 'Alex', host: 'smtp.example.org', port: 465, security: 'ssl', username: 'me@example.org', password: 'fake', dailyLimit: 20 });
@@ -334,8 +334,32 @@ export async function fill(): Promise<{ conversation: number; news: number; impr
     ]),
   });
 
+  // ---- A call that is over, written directly to the database: nobody is called. The number is one of those kept for
+  // fiction.
+  const said = [
+    ['ava', 'Hello, I am Ava, Alex’s AI assistant. I would like to book a table for this Friday.', 0],
+    ['other', 'Hello! For how many people, and at what time?', 7],
+    ['ava', 'Four people, at 8 pm, please.', 11],
+    ['other', 'At 8 we are full, I am afraid. I still have a table at 8:30.', 15],
+    ['ava', '8:30 is fine. Could it be on the terrace?', 21],
+    ['other', 'Yes, no problem. Under what name?', 26],
+    ['ava', 'Under the name Alex. So that is Friday at 8:30 pm, four people, on the terrace. Thank you, have a good day!', 30],
+  ].map(([who, text, at]) => ({ who, text, at }));
+  const phoneCall = db()
+    .prepare(
+      `INSERT INTO phone_calls (agent_id, number, callee, goal, opening, status, answer, summary, transcript, seconds, voice_cost, line_cost, started_at, ended_at)
+       VALUES ('hive', '+33199001234', 'The Blue Olive', ?, 'I would like to book a table for this Friday.', 'done', 'answered', ?, ?, 41, 0.06, 0.02, ?, ?)`,
+    )
+    .run(
+      'Book a table for four this Friday at 8 pm, under the name Alex. Between 7:30 and 9 pm is fine too. On the terrace if possible.',
+      'The table is booked: Friday at 8:30 pm, for four people, on the terrace, under the name Alex. 8 pm was full.',
+      JSON.stringify(said),
+      daysAgo(52).toISOString(),
+      daysAgo(51).toISOString(),
+    );
+
   // The notifications created along the way, marked as read: no badge on the bell.
   await new Promise((r) => setTimeout(r, 800));
   db().prepare('UPDATE notifications SET read_at = ? WHERE read_at IS NULL').run(new Date().toISOString());
-  return { conversation: conversation.id, news: news.id, improvement: improvement.id };
+  return { conversation: conversation.id, news: news.id, improvement: improvement.id, call: Number(phoneCall.lastInsertRowid) };
 }

@@ -78,6 +78,18 @@ Every morning, Ava sends one message: what is new, what is waiting for your deci
 the spot and answer her at the bottom of the page. It is written without calling a model, so it costs nothing. With nothing
 to say, she stays quiet.
 
+### Calls and texts, in your name
+
+![The report of a call: Ava booked a table at a restaurant, with a summary, the purpose of the call and what was said.](docs/call.jpg)
+
+Ask Ava to book a table or move an appointment: she calls with a natural voice, then writes you a report. You choose her
+first words, which tell the person that an AI is calling for you. Where the country allows it, an SMS goes out under your
+name. **Every call and every SMS waits for your approval**, with the number and what it is about. You also choose the
+countries she may call and a monthly budget, and nobody can call her.
+
+This needs your own [ElevenLabs](https://elevenlabs.io) and [Twilio](https://www.twilio.com) accounts, billed by them:
+[how to set it up](docs/installation.md#calls-and-sms).
+
 ### You stay in control
 
 ![The Approvals page: an agent waits for an answer, and two note deletions wait for approval, one by one or together.](docs/approvals.jpg)
@@ -96,8 +108,8 @@ previous one, say what the agent should do better, or try other models on the sa
 ### And also
 
 - **A notebook**: the shared memory of your agents. You choose who reads each note.
-- **Tools**: web, email (sending and reading), phone calls and SMS, Google Calendar, Google Drive, files and PDFs, SSH
-  servers, and any MCP server, including the whole official registry.
+- **Tools**: web, email (sending and reading), Google Calendar, Google Drive, files and PDFs, SSH servers, and any MCP
+  server, including the whole official registry.
 - **Your phone**: Ava installs as an app (PWA), with notifications by topic and quiet hours.
 - **A calendar and a spending page**: what ran, what comes next, and what each agent costs.
 
@@ -127,8 +139,8 @@ Without Docker, with Node 24 and git: `git clone https://github.com/harkham/ava.
 the folder.
 
 Schedules, webhooks and phone notifications need Ava to run all the time, on a server with HTTPS. The
-[installation guide](docs/installation.md) covers that, along with Google Drive, email, calendar, voice, backups,
-updates and environment variables.
+[installation guide](docs/installation.md) covers that, along with Google Drive, email, calendar, calls and SMS,
+voice, backups, updates and environment variables.
 
 ## Security and data
 

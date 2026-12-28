@@ -145,21 +145,24 @@ Ava calls with [ElevenLabs](https://elevenlabs.io) (the voice and the conversati
 1. At Twilio, buy a number that can make voice calls. Many countries first ask for an identity document and an address.
 2. At ElevenLabs, link this number (Agents → Phone Numbers → Import from Twilio). **Do not give it an agent**: whoever
    calls the number would talk to it.
-3. At ElevenLabs, add a voice that speaks your language to your voices, then create an API key with access to the agents
-   and the voices.
+3. At ElevenLabs, add a voice that speaks your language to your voices, then create an API key with two rights only:
+   “Write” on ElevenAgents and “Read” on Voices.
 4. In Tools → Phone, paste the key, then choose the number, the voice, the first words of every call and the countries Ava
    may call.
 
-**To be called back on your own phone**, once the number is linked: in Twilio, create a TwiML Bin, with your number:
+**To be called back on your own phone**, once the number is linked: in Twilio, create a TwiML Bin, with the Twilio number
+first, then yours:
 
 ```xml
-<Response><Dial><Number>+33612345678</Number></Dial></Response>
+<Response><Dial callerId="+33199001234"><Number>+33639981234</Number></Dial></Response>
 ```
 
 Then, on the page of the Twilio number, choose this TwiML Bin for “A call comes in”. In some countries, a number shown to
-the people you call must be able to receive their call.
+the people you call must be able to receive their call. Your phone shows the Twilio number, not the caller's: Twilio may
+refuse to forward a call under a number that is not yours. The caller's number is in the call logs of Twilio.
 
-**For the SMS:** at Twilio, create an API key (Account → API keys), never the Auth Token of the account, then paste it in
+**For the SMS:** at Twilio, under “API keys & auth tokens”, create a restricted API key with these rights only: Messaging →
+Messages (read, list, create) and Voice → Calls (read). Never use the Auth Token of the account. Then paste the key in
 Tools → Phone. The sender is a name of 11 characters at most, where the country allows it, or one of your Twilio numbers
 that can send SMS. The same key tells Ava what each call cost.
 

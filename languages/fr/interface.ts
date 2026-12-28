@@ -869,13 +869,13 @@ export const fr = {
   'Unknown': 'Inconnu',
   'Calls, with ElevenLabs': 'Les appels, avec ElevenLabs',
   'The key is in Ava’s vault.': 'La clé est dans le coffre d’Ava.',
-  'ElevenLabs gives Ava her voice on the phone, and calls from your Twilio number. In <a>your ElevenLabs account</a>, link this number, without giving it an agent, then create an API key with access to the agents and the voices.':
-    'ElevenLabs donne à Ava sa voix au téléphone, et appelle depuis ton numéro Twilio. Dans <a>ton compte ElevenLabs</a>, relie ce numéro, sans lui donner d’agent, puis crée une clé d’API qui a accès aux agents et aux voix.',
+  'ElevenLabs gives Ava her voice on the phone, and calls from your Twilio number. In <a>your ElevenLabs account</a>, link this number, without giving it an agent, then create an API key with two rights only: “Write” on ElevenAgents and “Read” on Voices.':
+    'ElevenLabs donne à Ava sa voix au téléphone, et appelle depuis ton numéro Twilio. Dans <a>ton compte ElevenLabs</a>, relie ce numéro, sans lui donner d’agent, puis crée une clé d’API avec deux droits seulement : « Écrire » pour ElevenAgents et « Lire » pour Voix.',
   'ElevenLabs API key': 'Clé d’API ElevenLabs',
   'SMS, with Twilio': 'Les SMS, avec Twilio',
   'Account <code>{account}</code>. The key is in Ava’s vault.': 'Compte <code>{account}</code>. La clé est dans le coffre d’Ava.',
-  'In <a>the Twilio console</a>, create an API key: it can be withdrawn at any time, unlike the main token of the account, which Ava never asks for. This key also tells Ava what each call cost.':
-    'Dans <a>la console Twilio</a>, crée une clé d’API : elle peut être retirée à tout moment, contrairement au jeton principal du compte, qu’Ava ne demande jamais. Cette clé dit aussi à Ava ce que chaque appel a coûté.',
+  'In <a>the Twilio console</a>, under “API keys & auth tokens”, create a restricted API key with these rights only: Messaging → Messages (read, list, create) and Voice → Calls (read, for the cost of each call). Ava never asks for the main token of the account.':
+    'Dans <a>la console Twilio</a>, à la page « API keys & auth tokens », crée une clé d’API limitée (« Restricted ») avec ces seuls droits : Messaging → Messages (read, list, create) et Voice → Calls (read, pour le coût de chaque appel). Ava ne demande jamais le jeton principal du compte.',
   'Account SID': 'SID du compte (Account SID)',
   'API key SID': 'SID de la clé (API key SID)',
   'Secret of the key': 'Secret de la clé',

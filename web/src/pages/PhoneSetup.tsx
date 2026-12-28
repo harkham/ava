@@ -108,7 +108,7 @@ function ElevenKey({ saved, busy, act }: { saved: boolean; busy: boolean; act: A
           }}
         >
           <p className="muted small">
-            {tr('ElevenLabs gives Ava her voice on the phone, and calls from your Twilio number. In <a>your ElevenLabs account</a>, link this number, without giving it an agent, then create an API key with access to the agents and the voices.', { a: (x) => <a href="https://elevenlabs.io/app/agents/phone-numbers" target="_blank" rel="noreferrer">{x}</a> })}
+            {tr('ElevenLabs gives Ava her voice on the phone, and calls from your Twilio number. In <a>your ElevenLabs account</a>, link this number, without giving it an agent, then create an API key with two rights only: “Write” on ElevenAgents and “Read” on Voices.', { a: (x) => <a href="https://elevenlabs.io/app/agents/phone-numbers" target="_blank" rel="noreferrer">{x}</a> })}
           </p>
           <div className="row form-pair with-action">
             <label className="field">
@@ -142,7 +142,7 @@ function TwilioKey({ account, busy, act }: { account: string | null; busy: boole
           }}
         >
           <p className="muted small">
-            {tr('In <a>the Twilio console</a>, create an API key: it can be withdrawn at any time, unlike the main token of the account, which Ava never asks for. This key also tells Ava what each call cost.', { a: (x) => <a href="https://console.twilio.com/us1/account/keys-credentials/api-keys" target="_blank" rel="noreferrer">{x}</a> })}
+            {tr('In <a>the Twilio console</a>, under “API keys & auth tokens”, create a restricted API key with these rights only: Messaging → Messages (read, list, create) and Voice → Calls (read, for the cost of each call). Ava never asks for the main token of the account.', { a: (x) => <a href="https://console.twilio.com/" target="_blank" rel="noreferrer">{x}</a> })}
           </p>
           <div className="row form-pair">
             <label className="field">

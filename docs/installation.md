@@ -208,8 +208,9 @@ that can send SMS. The same key tells Ava what each call cost.
 an agent. [What Ava can and cannot do with it](how-it-works.md#calls-and-sms).
 
 By default, every call and every SMS waits for your approval. In Tools → Phone, you can save your own number and your
-contacts, and let what you ask for yourself in the chat, or the SMS to your own number, leave without it. Before you do,
-check the rules of your country: some allow automated calls only from certain numbers.
+contacts, and let what you ask for yourself in the chat, every call of the chat, or the SMS to your own number, leave
+without it. Before you do, read [what each option gives up](how-it-works.md#calls-and-sms) and check the rules of your
+country: some allow automated calls only from certain numbers.
 
 ### Google Calendar
 

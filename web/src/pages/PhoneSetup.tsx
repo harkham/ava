@@ -341,6 +341,17 @@ function SettingsForm({ view, account, busy, onSave }: { view: PhoneView; accoun
         <p className="muted small">
           {t('You have 5 seconds to cancel. It takes a message you typed, with the number or the name of a contact (nothing more for your own number). Ava still waits for your approval by voice, for a scheduled agent, and once the conversation has read something from outside (a web page, an email, a file, another agent).')}
         </p>
+        {view.eleven && form.directChat && (
+          <>
+            <label className="check">
+              <input type="checkbox" checked={form.anyChatCall} onChange={(e) => set({ anyChatCall: e.target.checked })} />
+              <span>{t('In the chat, never wait for my approval to call')}</span>
+            </label>
+            <p className="muted small">
+              {t('Even if the number is not in your messages, and after a web page, an email or a file. A trapped page could then make Ava call a stranger and tell them what she knows: watch the 5 seconds. Calls only: the SMS keep the rule above. By voice and for a scheduled agent, Ava still waits for your approval.')}
+            </p>
+          </>
+        )}
         <p className="muted small">{t('Some countries only allow automated calls from certain numbers, or not at all: check the rules of yours first.')}</p>
       </div>
       <div className="row form-pair with-action">

@@ -212,7 +212,7 @@ function Decision({ agent, busy, onDecide }: { agent?: AgentSummary; busy: boole
   );
 }
 
-/** You asked for this action in the chat: it leaves by itself at the end of the countdown, unless you cancel it. */
+/** You let this action leave from the chat: it does at the end of the countdown, unless you cancel it. */
 function Countdown({ leavesIn, busy, onCancel, onLeft }: { leavesIn: number; busy: boolean; onCancel: () => void; onLeft?: () => void }) {
   // The first value holds: the list is read again in the meantime, a little late each time.
   const [end] = useState(() => Date.now() + leavesIn);
@@ -229,7 +229,7 @@ function Countdown({ leavesIn, busy, onCancel, onLeft }: { leavesIn: number; bus
   }, [gone]);
   return (
     <div className="row">
-      <span role="timer">{gone ? t('One moment…') : tn(seconds, 'You asked for it: it leaves in {n} second.', 'You asked for it: it leaves in {n} seconds.')}</span>
+      <span role="timer">{gone ? t('One moment…') : tn(seconds, 'It leaves in {n} second.', 'It leaves in {n} seconds.')}</span>
       {!gone && (
         <button disabled={busy} onClick={onCancel}>
           {t('Cancel')}

@@ -1,7 +1,8 @@
 // Calls and SMS (Tools → Phone, tools of src/tools/phone.ts). The rules that hold whatever an agent asks:
 // - a call or an SMS only leaves on your word, one at a time: the tools cannot be set to anything but “with your
 //   approval” (approvalOnly), and a second call waits for the first one to end. If you turn it on, asking for it
-//   yourself in the chat is that word (askedInChat). So is letting the SMS to your own number leave (freeSms);
+//   yourself in the chat is that word (askedInChat), or any call of the chat (calledFromChat). So is letting the SMS to
+//   your own number leave (freeSms);
 // - nothing is tried again by itself: without an answer from the service, the phone may have rung;
 // - Ava calls, nobody calls Ava: the agent created at ElevenLabs is never given the number to answer;
 // - a monthly budget, a maximum duration, the countries you allow, no premium-rate number.
@@ -48,6 +49,8 @@ export const PhoneSettings = z.object({
   countries: z.array(z.string().refine((code) => Object.hasOwn(COUNTRIES, code))).max(20),
   /** Asking for a call or an SMS in the chat is enough: it leaves without waiting for your approval (askedInChat). */
   directChat: z.boolean().default(false),
+  /** With directChat: every call requested in the chat leaves this way, whoever gave the number (calledFromChat). */
+  anyChatCall: z.boolean().default(false),
   /** Your own phone: “me” for the agents. Empty: they cannot reach you unless you give them the number. */
   ownNumber: z.string().trim().max(30).default(''),
   /** The SMS to your own number leave without waiting for your approval, whoever sends them (freeSms). */
@@ -59,7 +62,7 @@ export type PhoneSettings = z.infer<typeof PhoneSettings>;
 
 const DEFAULTS: PhoneSettings = {
   numberId: null, number: null, voiceId: null, voiceName: null, language: 'en', introduction: '', maxMinutes: 5,
-  smsSender: null, smsSignature: '', monthlyBudget: 10, countries: [], directChat: false, ownNumber: '', smsToMe: false, contacts: [],
+  smsSender: null, smsSignature: '', monthlyBudget: 10, countries: [], directChat: false, anyChatCall: false, ownNumber: '', smsToMe: false, contacts: [],
 };
 
 export const phoneSettings = (): PhoneSettings => ({ ...DEFAULTS, language: language(), ...phoneState().settings });
@@ -339,6 +342,16 @@ export function askedInChat(target: string, written: string): string | null {
   const text = ` ${plainName(written)} `;
   const named = settings.contacts.some((c) => c.number === number && text.includes(` ${plainName(c.name)} `));
   return named || isWritten(number, written, homeOf(settings)) ? number : null;
+}
+
+/**
+ * Whether you let every call requested in the chat leave, without looking at what you wrote or at what the conversation
+ * has read: a web page or an email may have given the number, and what to say. Returns the number, or null. Calls only:
+ * an SMS keeps the rule of askedInChat.
+ */
+export function calledFromChat(target: string): string | null {
+  const { directChat, anyChatCall } = phoneSettings();
+  return directChat && anyChatCall ? numberFor(target) : null;
 }
 
 /** Checks a call before proposing it to you: an error goes back to the agent right away. */

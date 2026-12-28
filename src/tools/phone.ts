@@ -1,8 +1,9 @@
 // The Phone pack: call someone, send an SMS, and read how the calls went. Calling and writing always wait for your
 // approval, and no setting of an agent can change that (approvalOnly): you see who, what will be said first, and what
 // the call is for. Asking for it yourself in the chat can stand for this approval (asked), if you turn that on in
-// Tools → Phone. So can the SMS to your own number (withoutApproval). What a report says was said by someone else: outside content (external).
-import { askedInChat, callOutcome, checkCall, checkSms, freeSms, getCall, placeCall, recentCalls, recentSms, sendSms, type PhoneCall } from '../core/phone.ts';
+// Tools → Phone. So can any call of the chat (fromChat), and the SMS to your own number (withoutApproval). What a report
+// says was said by someone else: outside content (external).
+import { askedInChat, calledFromChat, callOutcome, checkCall, checkSms, freeSms, getCall, placeCall, recentCalls, recentSms, sendSms, type PhoneCall } from '../core/phone.ts';
 import { readableNumber } from '../core/phone-numbers.ts';
 import { localTime } from '../core/days.ts';
 import { defineTool, z } from '../sdk.ts';
@@ -23,6 +24,7 @@ export const phoneCall = defineTool({
   access: 'validation',
   approvalOnly: true,
   asked: (input, written) => askedInChat(input.number, written),
+  fromChat: (input) => calledFromChat(input.number),
   acts: true,
   preview: (input) => {
     const { number, firstWords, maxMinutes } = checkCall(input);

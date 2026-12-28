@@ -594,6 +594,45 @@ const migrations: string[] = [
   ALTER TABLE conversations ADD COLUMN about_day TEXT;
   UPDATE push_devices SET topics = json_insert(topics, '$[#]', 'daily') WHERE json_valid(topics) AND json_array_length(topics) > 0;
   `,
+  `
+  -- The calls Ava made and the SMS she sent (phone.ts). agent_id is null for a test started from Tools → Phone.
+  CREATE TABLE phone_calls (
+    id              INTEGER PRIMARY KEY,
+    agent_id        TEXT,
+    run_id          INTEGER REFERENCES runs(id) ON DELETE SET NULL,
+    approval_id     INTEGER,
+    number          TEXT NOT NULL,              -- +33612345678
+    callee          TEXT NOT NULL,              -- who is called, in the words of the agent
+    goal            TEXT NOT NULL,
+    opening         TEXT NOT NULL,
+    conversation_id TEXT,                       -- at ElevenLabs
+    call_sid        TEXT,                       -- at Twilio
+    status          TEXT NOT NULL,              -- starting | running | done | failed | unknown
+    answer          TEXT,                       -- answered | voicemail | busy | no_answer | failed
+    summary         TEXT,
+    transcript      TEXT,                       -- JSON: who, text, at (seconds)
+    seconds         INTEGER,
+    voice_cost      REAL,                       -- ElevenLabs, in dollars
+    line_cost       REAL,                       -- the phone network, known a little later
+    error           TEXT,
+    started_at      TEXT NOT NULL,
+    ended_at        TEXT
+  );
+  CREATE TABLE sms_sent (
+    id       INTEGER PRIMARY KEY,
+    agent_id TEXT,
+    run_id   INTEGER REFERENCES runs(id) ON DELETE SET NULL,
+    number   TEXT NOT NULL,
+    sender   TEXT NOT NULL,
+    text     TEXT NOT NULL,
+    parts    INTEGER NOT NULL,                  -- a long text is billed as several SMS
+    sid      TEXT,                              -- at Twilio
+    status   TEXT NOT NULL,                     -- sent | delivered | failed | unknown
+    cost     REAL,                              -- in dollars, known a little later
+    error    TEXT,
+    sent_at  TEXT NOT NULL
+  );
+  `,
 ];
 
 let database: DatabaseSync | undefined;

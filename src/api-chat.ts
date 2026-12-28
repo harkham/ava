@@ -18,6 +18,7 @@ import { dailyText } from './core/daily.ts';
 import { journalBus, listEvents, type RunEvent } from './core/journal.ts';
 import { markConversationViewed } from './core/notifications.ts';
 import { providerOf } from './core/llm.ts';
+import { callsOfApprovals } from './core/phone.ts';
 import { getAgent, getReadyAgent } from './core/registry.ts';
 import { startRun, textInProgress } from './core/runner.ts';
 import { childRuns, conversationRuns, getRun, type Run } from './core/runs.ts';
@@ -145,6 +146,8 @@ function withDelegations(runId: number): number[] {
 }
 
 function messageView(run: Run) {
+  const approvals = approvalsOfRuns(withDelegations(run.id));
+  const calls = callsOfApprovals(approvals);
   return {
     runId: run.id,
     message: run.task,
@@ -166,7 +169,7 @@ function messageView(run: Run) {
     })),
     // The actions put in “Approvals” by Ava or by the agents she handed a task over to: to be decided in the
     // conversation.
-    approvals: approvalsOfRuns(withDelegations(run.id)).map((approval) => ({ ...approval, agentName: agentName(approval.agent_id) })),
+    approvals: approvals.map((approval) => ({ ...approval, agentName: agentName(approval.agent_id), call: calls.get(approval.id) ?? null })),
   };
 }
 

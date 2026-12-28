@@ -61,7 +61,8 @@ export function ChatPage({ id, aboutRunId, overview }: { id?: number; aboutRunId
         } else if (running) timer = setTimeout(load, 1500);
         else {
           if (wasBusy) void reloadList();
-          if (next.messages.some(m => m.approvals.some(a => a.status === 'en_attente'))) timer = setTimeout(load, 5000);
+          // A decision that can come from elsewhere, or a phone call whose report is still to come.
+          if (next.messages.some(m => m.approvals.some(a => a.status === 'en_attente' || a.call?.running))) timer = setTimeout(load, 5000);
         }
         wasBusy = next.busy;
       } catch (e) {
@@ -425,6 +426,11 @@ function ChatApprovals({ approvals, onDecided }: { approvals: ChatMessage['appro
             <span className={`badge ${STATUS_LABEL[a.status][1]}`}>{STATUS_LABEL[a.status][0]}</span>
             <span>
               {a.agentName} : {a.summary ?? a.tool}
+              {a.call && (
+                <span className="chat-call">
+                  {a.result} <a href={`#/calls/${a.call.id}`}>{a.call.running ? t('Follow the call') : t('Read the report##call')}</a>
+                </span>
+              )}
             </span>
           </p>
         ),

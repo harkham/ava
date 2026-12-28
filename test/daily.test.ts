@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { after, before, beforeEach, test } from 'node:test';
+import { after, before, beforeEach, mock, test } from 'node:test';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'hive-quotidien-'));
 process.env.FUSEAU = 'Europe/Paris';
@@ -31,6 +31,8 @@ const quiet = { quiet: { from: '22:00', to: '07:00' }, group: true, daily: '07:3
 let device: string;
 
 before(async () => {
+  // Sending reads the clock too (quiet hours): without this, the result would depend on when the tests run.
+  mock.timers.enable({ apis: ['Date'], now: paris('12:00') });
   await loadAgents();
   setPushSender(async (_subscription, payload) => void sent.push(JSON.parse(payload)));
   device = saveDevice({ endpoint: 'https://push.example/telephone', keys: { p256dh: 'p', auth: 'a' }, label: 'Android', topics: ['daily', 'agent', 'erreur'] }).id;
@@ -98,7 +100,7 @@ test('Ava was off: the message goes out late, but no longer in the afternoon', a
 
 test('just installed or updated: nothing right away, the first message is the next day’s', async () => {
   db().prepare("DELETE FROM hive_settings WHERE key = 'daily'").run();
-  run('offres', '2026-12-27T06:00:00.000Z', 'Du nouveau.');
+  run('offres', '2026-12-27T18:00:00.000Z', 'Du nouveau.');
   assert.equal(await sendDaily(paris('08:00')), false);
   assert.equal(await sendDaily(paris('07:30', '2026-12-28')), true);
 });

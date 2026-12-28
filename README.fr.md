@@ -77,6 +77,18 @@ Chaque matin, Ava envoie un seul message : ce qui est nouveau, ce qui attend ta 
 sur place et tu lui réponds en bas de la page. Il est écrit sans appeler de modèle, donc sans coût. Si elle n'a rien à
 dire, elle se tait.
 
+### Des appels et des SMS, en ton nom
+
+![Le compte rendu d'un appel, en anglais : Ava a réservé une table au restaurant, avec un résumé, le but de l'appel et ce qui s'est dit.](docs/call.jpg)
+
+Demande à Ava de réserver une table ou de déplacer un rendez-vous : elle appelle avec une voix naturelle, puis t'écrit un
+compte rendu. Tu choisis ses premiers mots, qui disent à la personne qu'une IA appelle pour toi. Là où le pays le permet,
+un SMS part sous ton nom. **Chaque appel et chaque SMS attend ton accord**, avec le numéro et de quoi il s'agit. Tu choisis
+aussi les pays qu'elle peut appeler et un budget par mois, et personne ne peut l'appeler.
+
+Il te faut tes propres comptes [ElevenLabs](https://elevenlabs.io) et [Twilio](https://www.twilio.com), qui te facturent
+directement : [comment les relier](docs/installation.md#calls-and-sms).
+
 ### Tu gardes la main
 
 ![La page À valider, en anglais : un agent attend une réponse, et deux suppressions de notes attendent un accord, une par une ou ensemble.](docs/approvals.jpg)
@@ -125,8 +137,8 @@ Sans Docker, avec Node 24 et git : `git clone https://github.com/harkham/ava.git
 dossier.
 
 Les horaires, les webhooks et les notifications du téléphone demandent qu'Ava tourne en continu, sur un serveur en HTTPS.
-Le [guide d'installation](docs/installation.md) l'explique, avec Google Drive, le mail, l'agenda, la voix, les sauvegardes,
-les mises à jour et les variables d'environnement.
+Le [guide d'installation](docs/installation.md) l'explique, avec Google Drive, le mail, l'agenda, les appels et les SMS,
+la voix, les sauvegardes, les mises à jour et les variables d'environnement.
 
 ## Sécurité et données
 

@@ -91,6 +91,7 @@ const pages = [
   page('spending', '#/costs', 1110),
   page('run', `#/runs/${ids.news}`, 720),
   page('approvals', '#/approvals', 800),
+  page('call', `#/calls/${ids.call}`, 860),
   page('notebook', '#/notebook', 760),
   page('tools', '#/agents/news/tools', 760),
 ];

@@ -169,9 +169,9 @@ const briefingAwaited = (at: Date): boolean => {
   return isAgentRunning(BRIEFING) || (next !== null && Date.parse(next) - at.getTime() < BRIEFING_MINUTES * 60_000);
 };
 
-function compose(held: string[]): { title: string; body: string } | null {
+function compose(held: string[], at: Date): { title: string; body: string } | null {
   const state = dailyState();
-  const news = newsSince(state?.at ?? new Date(Date.now() - 24 * HOUR).toISOString());
+  const news = newsSince(state?.at ?? new Date(at.getTime() - 24 * HOUR).toISOString());
   const decisions = countPendingApprovals() + countPendingQuestions() + countPendingImprovements();
   const fix = [...outages().map((o) => t('{name} needs reconnecting', { name: o.name })), ...paused().map((name) => t('{name} is paused', { name }))];
   const names = (list: DailyNews[]) => list.slice(0, 4).map((n) => n.agentName).join(', ') + (list.length > 4 ? '…' : '');
@@ -200,7 +200,7 @@ export async function sendDaily(at = new Date()): Promise<boolean> {
   if (late < BRIEFING_MINUTES && briefingAwaited(at)) return false;
   const state = dailyState()!;
   const held = everyDevice() ? takeHeld() : [];
-  const message = compose(held);
+  const message = compose(held, at);
   const day = localDay(at);
   // Without anything to say, the page keeps the previous message.
   if (!message) {

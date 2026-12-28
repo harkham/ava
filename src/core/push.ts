@@ -19,7 +19,7 @@ export const TOPICS: Array<{ id: PushTopic; label: string }> = [
   { id: 'validation', label: 'Actions to approve' },
   { id: 'chat', label: 'Ava’s answers, when you are not in the conversation' },
   { id: 'erreur', label: 'Errors from scheduled agents' },
-  { id: 'agent', label: 'Messages from agents (notifier tool)' },
+  { id: 'agent', label: 'Messages from agents (notifier tool) and call reports' },
 ];
 
 /** What the phone's service worker receives (web/public/sw.js). */

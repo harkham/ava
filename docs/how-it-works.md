@@ -400,9 +400,13 @@ it: the next actions keep waiting for you. The reason of “Decline all” is ad
 
 You set the level of each tool in the agent's Tools tab, including those declared in its harness: the code gives the
 starting level, which stays visible once you have changed it. A tool that writes, set to `lecture`, also writes in
-simulation. There are two exceptions. `web_search` and `web_fetch` are run by the model's own API: Ava can neither
-simulate them nor hold them back. And a task handed to another agent (`agent_…`) cannot be “with your approval”: if it was
-accepted later, there would be no one left to receive its answer.
+simulation. There are three exceptions. `web_search` and `web_fetch` are run by the model's own API: Ava can neither
+simulate them nor hold them back. A task handed to another agent (`agent_…`) cannot be “with your approval”: if it was
+accepted later, there would be no one left to receive its answer. And [a phone call or an SMS](#calls-and-sms) is always
+“with your approval”: no other level is offered (`approvalOnly`, `src/core/types.ts`).
+
+An action that cannot run at the moment you accept it (a call while another one is in progress) stays in “Approvals”, and
+you accept it again later.
 
 ## The chat
 
@@ -542,8 +546,8 @@ on, and lets you turn them all on and set their level at once. If a tool that wa
 replace it or remove its setting there.
 
 **The built-in packs** (`src/tools/packs.ts`) are code from the repository: `carnet`, `web`, `notifications`, `mail`,
-`agenda` (Google Calendar), `fichiers-travail`, `serveurs`, `google-drive` and `rapports` (the reports of the other
-agents).
+`phone` (calls and SMS), `agenda` (Google Calendar), `fichiers-travail`, `serveurs`, `google-drive` and `rapports`
+(the reports of the other agents).
 
 **MCP servers** (Model Context Protocol) are installed from the Tools page. Ava is the MCP client: their calls go through
 `ctx.runTools`, and so through the log, simulation and approval. An MCP tool that is turned on runs: as `lecture` if the
@@ -642,6 +646,39 @@ Google or SMTP account is described in the [installation guide](installation.md#
   587 (STARTTLS), and 993 to read. On your machine, there is nothing to do. Behind a firewall, these ports must be allowed out: on
   Kubernetes, the NetworkPolicy of `deploy/base/hive.yaml` already opens them; elsewhere, open them towards your SMTP
   server. Some hosting providers block outgoing email: “Send a test” tells you right away.
+
+### Calls and SMS
+
+The **Phone** pack calls someone for you with a natural voice (`phone_call`), sends an SMS (`phone_sms`), and
+reads how the calls went (`phone_reports`). It is set up once in Tools → Phone, then turned on agent by agent
+([installation](installation.md#calls-and-sms)). ElevenLabs talks, and Twilio carries the calls and the SMS
+(`src/core/phone.ts`, `src/core/phone-providers.ts`, `src/tools/phone.ts`).
+
+- **Nothing leaves without you**: each call and each SMS waits in “Approvals”, whatever the settings of the agent. For a
+  call, you see who, at which number, the first words and the whole purpose, which is all the voice knows. For an SMS, you
+  see the exact text, its sender, and how many SMS it is billed as.
+- **One call at a time**. A second one keeps waiting until the first is over.
+- **Never tried again**: if a service does not answer, the phone may have rung all the same. Ava says so and stops there.
+- **The report** arrives a few minutes after the call: how it ended (finished, answering machine, line busy, no
+  answer…), a summary, what was said, the duration and the cost. It replaces “The phone is ringing” where you accepted the
+  call, has its own page (`#/calls/<number>`), and comes as a notification. The voice hangs up on an answering machine.
+- **Nobody can call Ava.** She creates an agent at ElevenLabs to talk, closed to the public, and refuses to call from a
+  number this agent would answer. Someone who calls the number back reaches what you chose in Twilio: your own phone, for
+  example.
+- **What she may call**: only the countries you tick, and no known premium-rate number. A number that is not complete, or
+  whose country is not certain, is refused.
+- **What it may cost**: a maximum duration per call, and a monthly budget. Once it is reached, calls and SMS keep waiting.
+  The budget counts the voice, the phone network and the SMS, as soon as their cost is known; not the rent of the number.
+  These costs are not in Spending, which only counts the models.
+- **SMS under a name**: nobody can answer them. Ava can add an ending to each one, such as your own number. Curly quotes,
+  long dashes and “…” become plain characters, because they would double the price.
+- **What stays**: the audio is not recorded, and ElevenLabs keeps the transcript 30 days. In Ava, what was said and written
+  is deleted with [the log detail](#logs-and-long-conversations); the summary, the number and the cost stay.
+
+> [!WARNING]
+> The first words of each call must say that an AI is calling, and for whom: write them in Tools → Phone. Many countries
+> forbid automated calls and advertising by phone. What the other person says is read as outside content: it never
+> commands an agent.
 
 ### Google Calendar
 
@@ -750,7 +787,8 @@ notifications, topic by topic:
 - **Errors from scheduled agents** (schedule or new content), since no one was there to see them, and the connections to
   restore. Some have a button (Reconnect, See what happened) on the phones that show them; touching the notification leads
   to the same place.
-- **Messages from agents**: the `notifier` tool (Notifications pack, to turn on for an agent) lets it notify you itself.
+- **Messages from agents**: the `notifier` tool (Notifications pack, to turn on for an agent) lets it notify you itself. The
+  reports of [phone calls](#calls-and-sms) arrive there too.
 
 The **Notifications** page keeps the last 200 sent, even when no device is subscribed to the topic or the phone does not
 display them. The menu counts those you have not seen yet. On a phone, look at the bell in the thin bar at the top (in the
@@ -786,15 +824,16 @@ the code.
 - **Attempts are limited by address**: after 5 errors in 15 minutes, there is a 5 s wait, which then doubles with each
   error (15 minutes at most). No one is ever locked out because of someone else. Ava uses the address added by the reverse
   proxy in front of her (Traefik).
-- **The vault**: secrets (Claude and OpenAI API keys, MCP server tokens, Google credentials, SSH keys, SMTP passwords) are
-  encrypted with AES-256-GCM in the database. The API and the interface only return their names, and Claude never sees them.
+- **The vault**: secrets (Claude and OpenAI API keys, MCP server tokens, Google credentials, SSH keys, SMTP passwords,
+  ElevenLabs and Twilio keys) are encrypted with AES-256-GCM in the database. The API and the interface only return their names, and Claude never sees them.
   The encryption key comes from `HIVE_VAULT_KEY`, or from `data/vault.key`, created with the first secret.
 
 ## Logs and long conversations
 
 - **How long logs are kept** (Settings → Models and data → Log detail): at first, everything is kept. If you set a period,
   Ava deletes the technical detail of older runs (requests, answers, tool calls and results) every night at 4:30, for good.
-  The run, its report, its cost and the steps of its history remain. A run with an action still waiting for your approval
+  The run, its report, its cost and the steps of its history remain. What was said in a call and the text of an SMS go
+  too. A run with an action still waiting for your approval
   keeps everything (`src/core/retention.ts`). The database file does not shrink: the space is reused.
 - **Long conversations**: each message sends the history to the model again. Beyond 120,000 characters, old tool results are
   shortened in what is sent, except those of the last three exchanges. Your messages and the answers stay whole, and the

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/harkham/ava/compare/v0.11.0...v0.12.0) (2026-12-28)
+
+
+### Features
+
+* **tools:** save your own number, and let the SMS to yourself leave alone ([#28](https://github.com/harkham/ava/issues/28)) ([2db47c6](https://github.com/harkham/ava/commit/2db47c6da7f176758c1cf81840e690ccd309c874))
+
 ## [0.11.0](https://github.com/harkham/ava/compare/v0.10.0...v0.11.0) (2026-12-28)
 
 

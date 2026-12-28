@@ -163,7 +163,7 @@ async function runOne(
 
   // Protection: after outside content (which may contain malicious instructions), a write waits for your approval.
   const held = !!options.guard?.active && options.guard.exposed && tool.access === 'ecriture' && !tool.onlyYou && accessChoices(tool).includes('validation');
-  if (tool.access === 'validation' || held) {
+  if ((tool.access === 'validation' && !tool.withoutApproval?.(parsed.data)) || held) {
     let summary: string | null = null;
     try {
       summary = tool.preview?.(parsed.data, options.toolContext) ?? null;

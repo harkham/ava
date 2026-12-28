@@ -86,9 +86,10 @@ compte rendu. Tu choisis ses premiers mots, qui disent à la personne qu'une IA 
 un SMS part sous ton nom. **Chaque appel et chaque SMS attend ton accord**, avec le numéro et de quoi il s'agit. Tu choisis
 aussi les pays qu'elle peut appeler et un budget par mois, et personne ne peut l'appeler.
 
-Si tu préfères, le demander toi-même dans le chat suffit. Enregistre tes contacts, écris « Appelle Camille et dis que
-j'aurai dix minutes de retard », et l'appel part au bout de 5 secondes, sauf si tu annules. Un agent programmé, ou une
-conversation qui a lu une page web ou un email, attend toujours ton accord.
+Si tu préfères, le demander toi-même dans le chat suffit. Enregistre ton numéro et tes contacts, écris « Envoie-moi un
+SMS » ou « Appelle Camille et dis que j'aurai dix minutes de retard », et ça part au bout de 5 secondes, sauf si tu
+annules. Un agent programmé, ou une conversation qui a lu une page web ou un email, attend toujours ton accord. Pour les
+SMS vers ton propre numéro, tu peux aussi t'en passer : un résumé du jour ou une alerte arrive alors tout seul.
 
 Il te faut tes propres comptes [ElevenLabs](https://elevenlabs.io) et [Twilio](https://www.twilio.com), qui te facturent
 directement : [comment les relier](docs/installation.md#calls-and-sms).

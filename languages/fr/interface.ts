@@ -909,10 +909,14 @@ export const fr = {
   'Number': 'Numéro',
   'this contact': 'ce contact',
   'Add a contact': 'Ajouter un contact',
-  'Ava can then call them by their name. Add yourself as “me” to say “call me”.': 'Ava peut alors les appeler par leur nom. Ajoute-toi sous le nom « moi » pour dire « appelle-moi ».',
+  'Ava can then call them and write to them by their name.': 'Ava peut alors les appeler et leur écrire par leur nom.',
+  'Send me SMS without my approval': 'M’envoyer des SMS sans mon accord',
+  'From every agent that has the Phone pack, even on a schedule, and only to this number. Beyond {n} SMS a day, they wait for your approval.':
+    'De tous les agents qui ont le pack Téléphone, même programmés, et seulement vers ce numéro. Au-delà de {n} SMS par jour, ils attendent ton accord.',
+  'Your agents then know where to reach you: ask them to “send me an SMS” or to “call me”.': 'Tes agents savent alors où te joindre : demande-leur « envoie-moi un SMS » ou « appelle-moi ».',
   'Call and write without my approval when I ask for it in the chat': 'Appeler et écrire sans mon accord quand je le demande dans le chat',
-  'You have 5 seconds to cancel. It takes a message you typed, with the number or the name of a contact. Ava still waits for your approval by voice, for a scheduled agent, and once the conversation has read something from outside (a web page, an email, a file, another agent).':
-    'Tu as 5 secondes pour annuler. Il faut un message que tu as écrit, avec le numéro ou le nom d’un contact. Ava attend toujours ton accord à la voix, pour un agent programmé, et dès que la conversation a lu quelque chose d’extérieur (une page web, un email, un fichier, un autre agent).',
+  'You have 5 seconds to cancel. It takes a message you typed, with the number or the name of a contact (nothing more for your own number). Ava still waits for your approval by voice, for a scheduled agent, and once the conversation has read something from outside (a web page, an email, a file, another agent).':
+    'Tu as 5 secondes pour annuler. Il faut un message que tu as écrit, avec le numéro ou le nom d’un contact (rien de plus pour ton propre numéro). Ava attend toujours ton accord à la voix, pour un agent programmé, et dès que la conversation a lu quelque chose d’extérieur (une page web, un email, un fichier, un autre agent).',
   'Some countries only allow automated calls from certain numbers, or not at all: check the rules of yours first.':
     'Certains pays n’autorisent les appels automatisés que depuis certains numéros, ou pas du tout : vérifie d’abord les règles du tien.',
   'Budget per month, in dollars': 'Budget par mois, en dollars',

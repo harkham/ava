@@ -3,7 +3,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
-  callOutcome, forgetElevenKey, forgetTwilioKey, getCall, missingForCalls, missingForSms, phoneAccount, phoneSettings, PhoneSettings, placeCall, recentCalls, recentSms,
+  callOutcome, FREE_SMS_PER_DAY, forgetElevenKey, forgetTwilioKey, getCall, missingForCalls, missingForSms, phoneAccount, phoneSettings, PhoneSettings, placeCall, recentCalls, recentSms,
   saveElevenKey, saveSettings, saveTwilioKey, sendSms, settleCosts, spentThisMonth, twilioAccess, type PhoneCall,
 } from './core/phone.ts';
 import { COUNTRIES, countryName, homeCountry, readableNumber } from './core/phone-numbers.ts';
@@ -23,10 +23,11 @@ const callView = (call: PhoneCall) => ({ ...call, readable: readableNumber(call.
 const view = () => ({
   eleven: hasSecret('phone.elevenlabs'),
   twilio: twilioAccess()?.account ?? null,
-  settings: { ...phoneSettings(), contacts: phoneSettings().contacts.map((c) => ({ ...c, number: readableNumber(c.number) })) },
+  settings: { ...phoneSettings(), ownNumber: readableNumber(phoneSettings().ownNumber), contacts: phoneSettings().contacts.map((c) => ({ ...c, number: readableNumber(c.number) })) },
   missing: { calls: missingForCalls(), sms: missingForSms() },
   countries: Object.keys(COUNTRIES).map((code) => ({ code, name: countryName(code) })),
   spent: spentThisMonth(),
+  freeSmsPerDay: FREE_SMS_PER_DAY,
   // The transcript is on the page of each call.
   calls: recentCalls().map((call) => ({ ...callView(call), transcript: null })),
   sms: recentSms().map((sms) => ({ ...sms, readable: readableNumber(sms.number) })),

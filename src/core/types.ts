@@ -97,9 +97,14 @@ export interface ToolDef<S extends z.ZodObject = z.ZodObject> {
   acts?: boolean;
   /**
    * Never without your approval, whatever the settings of the agent or of a launch: no other level is offered (a phone
-   * call, an SMS).
+   * call, an SMS). Only you can open an exception, in the settings of the tool itself: asked, withoutApproval.
    */
   approvalOnly?: boolean;
+  /**
+   * Whether you let this very call run right away, wherever it comes from and whatever was read before: only for what
+   * reaches nobody but you (an SMS to your own number).
+   */
+  withoutApproval?(input: z.infer<S>): boolean;
   /**
    * Whether what you wrote yourself in the chat already asks for this very action: the target it is for, or null. The
    * request then leaves by itself after a few seconds, during which you can cancel it (src/core/tools.ts).

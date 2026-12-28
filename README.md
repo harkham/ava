@@ -87,9 +87,10 @@ first words, which tell the person that an AI is calling for you. Where the coun
 name. **Every call and every SMS waits for your approval**, with the number and what it is about. You also choose the
 countries she may call and a monthly budget, and nobody can call her.
 
-If you prefer, asking for it yourself in the chat is enough. Save your contacts, write “Call Camille and say I will be ten
-minutes late”, and the call leaves after 5 seconds, unless you cancel. An agent on a schedule, or a conversation that has
-read a web page or an email, still waits for your approval.
+If you prefer, asking for it yourself in the chat is enough. Save your number and your contacts, write “Send me an SMS”
+or “Call Camille and say I will be ten minutes late”, and it leaves after 5 seconds, unless you cancel. An agent on a
+schedule, or a conversation that has read a web page or an email, still waits for your approval. For the SMS to your own
+number, you can turn that off too: a daily summary or an alert then arrives by itself.
 
 This needs your own [ElevenLabs](https://elevenlabs.io) and [Twilio](https://www.twilio.com) accounts, billed by them:
 [how to set it up](docs/installation.md#calls-and-sms).

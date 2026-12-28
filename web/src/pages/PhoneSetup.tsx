@@ -296,6 +296,22 @@ function SettingsForm({ view, account, busy, onSave }: { view: PhoneView; accoun
           </label>
         ))}
       </fieldset>
+      <div className="row form-pair">
+        <label className="field narrow">
+          <span>{t('Your number')}</span>
+          <input type="tel" value={form.ownNumber} onChange={(e) => set({ ownNumber: e.target.value })} placeholder={t('+1 555 0100')} autoComplete="tel" maxLength={30} />
+        </label>
+      </div>
+      <p className="muted small">{t('Your agents then know where to reach you: ask them to “send me an SMS” or to “call me”.')}</p>
+      {view.twilio && form.ownNumber.trim() && (
+        <div className="phone-direct">
+          <label className="check">
+            <input type="checkbox" checked={form.smsToMe} onChange={(e) => set({ smsToMe: e.target.checked })} />
+            <span>{t('Send me SMS without my approval')}</span>
+          </label>
+          <p className="muted small">{t('From every agent that has the Phone pack, even on a schedule, and only to this number. Beyond {n} SMS a day, they wait for your approval.', { n: view.freeSmsPerDay })}</p>
+        </div>
+      )}
       <fieldset className="phone-contacts">
         <legend>{t('Contacts')}</legend>
         {form.contacts.map((contact, i) => {
@@ -315,7 +331,7 @@ function SettingsForm({ view, account, busy, onSave }: { view: PhoneView; accoun
             {t('Add a contact')}
           </button>
         </div>
-        <p className="muted small">{t('Ava can then call them by their name. Add yourself as “me” to say “call me”.')}</p>
+        <p className="muted small">{t('Ava can then call them and write to them by their name.')}</p>
       </fieldset>
       <div className="phone-direct">
         <label className="check">
@@ -323,7 +339,7 @@ function SettingsForm({ view, account, busy, onSave }: { view: PhoneView; accoun
           <span>{t('Call and write without my approval when I ask for it in the chat')}</span>
         </label>
         <p className="muted small">
-          {t('You have 5 seconds to cancel. It takes a message you typed, with the number or the name of a contact. Ava still waits for your approval by voice, for a scheduled agent, and once the conversation has read something from outside (a web page, an email, a file, another agent).')}
+          {t('You have 5 seconds to cancel. It takes a message you typed, with the number or the name of a contact (nothing more for your own number). Ava still waits for your approval by voice, for a scheduled agent, and once the conversation has read something from outside (a web page, an email, a file, another agent).')}
         </p>
         <p className="muted small">{t('Some countries only allow automated calls from certain numbers, or not at all: check the rules of yours first.')}</p>
       </div>
@@ -379,7 +395,9 @@ function VoiceSample({ url }: { url: string }) {
 }
 
 function Tests({ view, busy, act }: { view: PhoneView; busy: boolean; act: Act }) {
-  const [to, setTo] = useState('');
+  // Your own number, once saved: another one can still be typed.
+  const [typed, setTo] = useState<string>();
+  const to = typed ?? view.settings.ownNumber;
   return (
     <section>
       <h3>{t('Try it on your own phone')}</h3>

@@ -679,16 +679,18 @@ reads how the calls went (`phone_reports`). It is set up once in Tools → Phone
 ([installation](installation.md#calls-and-sms)). ElevenLabs talks, and Twilio carries the calls and the SMS
 (`src/core/phone.ts`, `src/core/phone-providers.ts`, `src/tools/phone.ts`).
 
-- **Nothing leaves without you**: each call and each SMS waits in “Approvals”, whatever the settings of the agent. For a
-  call, you see who, at which number, the first words and the whole purpose, which is all the voice knows. For an SMS, you
-  see the exact text, its sender, and how many SMS it is billed as.
+- **Nothing leaves without you**: each call and each SMS waits in “Approvals”, whatever the settings of the agent,
+  unless you turn on one of the two exceptions below. For a call, you see who, at which number, the first words and the
+  whole purpose, which is all the voice knows. For an SMS, you see the exact text, its sender, and how many SMS it is
+  billed as.
 - **Asking in the chat can be enough**, if you turn it on in Tools → Phone (off by default). “Call Camille and say I will be
   late” then leaves by itself after 5 seconds: the same card shows what will be said, with a countdown and “Cancel”. All
   of this must be true, otherwise the request waits for you as usual (`asked` in `src/core/types.ts`, `askedInChat` in
   `src/core/phone.ts`, `leaveSoon` in `src/core/runner.ts`):
   - you wrote to Ava in the chat, and she makes the request herself. A schedule, a webhook, a run started by hand or an
     agent she hands a task to always wait;
-  - the number is in what you wrote in this conversation, or it belongs to a contact you named in it;
+  - the number is in what you wrote in this conversation, or it belongs to a contact you named in it. Your own number
+    needs neither;
   - the conversation has read nothing from outside: web page, email, file, MCP tool, another agent, report of a call. It
     then stays that way until a new conversation. A voice conversation always waits: a number can be misheard, and the
     countdown would be hidden. Text you paste counts as yours;
@@ -696,7 +698,13 @@ reads how the calls went (`phone_reports`). It is set up once in Tools → Phone
 
   A request that cannot leave (budget reached, another call in progress, an answer you stopped) waits for you and says why.
   So does one whose countdown is cut by a restart.
-- **Contacts**: the names you save in Tools → Phone. An agent can give one instead of a number, and “me” is yours.
+- **Contacts**: the names you save in Tools → Phone. An agent can give one instead of a number.
+- **Your number**, saved in the same place, is “me” for every agent that has the Phone pack: “send me an SMS when it is
+  done” is enough. By default, the rules are the same as for anyone else.
+- **SMS to yourself without approval**, if you turn it on under your number (off by default). They then leave right away,
+  from any of these agents, even on a schedule or after reading a web page, and never to another number. Beyond 10 SMS to
+  yourself in a day, the next ones wait for your approval. Calls are not concerned (`freeSms` in `src/core/phone.ts`).
+  Such an SMS may repeat what an agent read outside: be careful with a link in it.
 - **The voice**: “Listen”, next to the list, plays the recording ElevenLabs provides with each voice, in the language of the
   calls when there is one. No call is made and nothing is billed. The browser downloads it from ElevenLabs.
 - **One call at a time**. A second one keeps waiting until the first is over.

@@ -81,19 +81,21 @@ export async function linkedNumbers(key: string): Promise<LinkedNumber[]> {
 export interface Voice {
   id: string;
   name: string;
-  /** The languages it was checked in, with its accent (“fr”, “parisian”). */
-  languages: Array<{ language: string; accent: string | null }>;
-  preview: string | null;
+  /** The languages it was checked in, with its accent (“fr”, “parisian”) and a recording in this language. */
+  languages: Array<{ language: string; accent: string | null; sample: string | null }>;
+  /** Its main recording, in whichever language it was made for. */
+  sample: string | null;
 }
 
 /** The voices of the account: a voice of the library appears once added to it. */
 export async function accountVoices(key: string): Promise<Voice[]> {
-  const { voices } = await eleven<{ voices: Array<{ voice_id: string; name: string | null; labels?: Record<string, string>; preview_url?: string | null; verified_languages?: Array<{ language: string; accent?: string | null }> | null }> }>(key, 'GET', '/v2/voices?page_size=100');
+  const { voices } = await eleven<{ voices: Array<{ voice_id: string; name: string | null; labels?: Record<string, string>; preview_url?: string | null; verified_languages?: Array<{ language: string; accent?: string | null; preview_url?: string | null }> | null }> }>(key, 'GET', '/v2/voices?page_size=100');
   return voices.map((v) => {
-    const own = v.labels?.language ? [{ language: v.labels.language, accent: v.labels.accent ?? null }] : [];
-    const checked = (v.verified_languages ?? []).map((l) => ({ language: l.language, accent: l.accent ?? null }));
+    const sample = v.preview_url ?? null;
+    const own = v.labels?.language ? [{ language: v.labels.language, accent: v.labels.accent ?? null, sample }] : [];
+    const checked = (v.verified_languages ?? []).map((l) => ({ language: l.language, accent: l.accent ?? null, sample: l.preview_url ?? null }));
     const languages = [...own, ...checked.filter((l) => !own.some((o) => o.language === l.language))];
-    return { id: v.voice_id, name: v.name ?? v.voice_id, languages, preview: v.preview_url ?? null };
+    return { id: v.voice_id, name: v.name ?? v.voice_id, languages, sample };
   });
 }
 

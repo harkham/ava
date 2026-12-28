@@ -697,6 +697,8 @@ reads how the calls went (`phone_reports`). It is set up once in Tools → Phone
   A request that cannot leave (budget reached, another call in progress, an answer you stopped) waits for you and says why.
   So does one whose countdown is cut by a restart.
 - **Contacts**: the names you save in Tools → Phone. An agent can give one instead of a number, and “me” is yours.
+- **The voice**: “Listen”, next to the list, plays the recording ElevenLabs provides with each voice, in the language of the
+  calls when there is one. No call is made and nothing is billed. The browser downloads it from ElevenLabs.
 - **One call at a time**. A second one keeps waiting until the first is over.
 - **Never tried again**: if a service does not answer, the phone may have rung all the same. Ava says so and stops there.
 - **The report** arrives a few minutes after the call: how it ended (finished, answering machine, line busy, no
@@ -709,7 +711,8 @@ reads how the calls went (`phone_reports`). It is set up once in Tools → Phone
   whose country is not certain, is refused.
 - **What it may cost**: a maximum duration per call, and a monthly budget. Once it is reached, calls and SMS keep waiting.
   The budget counts the voice, the phone network and the SMS, as soon as their cost is known; not the rent of the number.
-  These costs are not in Spending, which only counts the models.
+  These costs are not in Spending, which only counts the models. What is left on your Twilio account is in its console:
+  a key with limited rights cannot read it.
 - **SMS under a name**: nobody can answer them. Ava can add an ending to each one, such as your own number. Curly quotes,
   long dashes and “…” become plain characters, because they would double the price.
 - **What stays**: the audio is not recorded, and ElevenLabs keeps the transcript 30 days. In Ava, what was said and written

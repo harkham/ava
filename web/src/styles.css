@@ -1033,6 +1033,8 @@ textarea:focus {
   flex: 1;
   min-width: 200px;
 }
+/* A field that also holds a button: its label is not around it. */
+.field > label[for],
 .field > span {
   color: var(--muted);
   font-size: 12.5px;
@@ -4281,6 +4283,15 @@ label.file-button:hover {
 .phone-direct {
   display: grid;
   gap: 8px;
+}
+/* The voice and its “Listen” button, on one line. */
+.phone-voice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 8px;
+}
+.phone-voice > p {
+  grid-column: 1 / -1;
 }
 /* The name and the number share the line, even on a phone: the button goes under them there. */
 .phone-contact {

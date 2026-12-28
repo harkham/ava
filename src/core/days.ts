@@ -14,8 +14,11 @@ export const localDay = (at: Date): string => wallClock(at).slice(0, 10);
 export const addDays = (day: string, count: number): string => new Date(Date.parse(`${day}T12:00:00Z`) + count * 86_400_000).toISOString().slice(0, 10);
 
 /** The first moment of a day, in your time zone. */
-export function startOfDay(day: string): Date {
-  const wanted = Date.parse(`${day}T00:00:00Z`);
+export const startOfDay = (day: string): Date => momentOf(day, '00:00');
+
+/** “2026-12-28” and “09:30” in your time zone, as a moment. */
+export function momentOf(day: string, clock: string): Date {
+  const wanted = Date.parse(`${day}T${clock}:00Z`);
   if (Number.isNaN(wanted) || addDays(day, 0) !== day) throw new Error(t('Invalid date: {day} (expected: YYYY-MM-DD).', { day }));
   let at = wanted;
   // The offset is read at the moment found, then again: it can change that very day.

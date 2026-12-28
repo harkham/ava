@@ -2,6 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api, type AgentSummary, type Approval, type Question } from '../api';
 import { ImprovementCard } from '../improvements';
+import { describeCron } from '../cron-text';
 import { ago, dateTime, EmptyState, ErrorBox, Fold, Json, useData } from '../lib';
 import { t, tn, tr } from '../language';
 
@@ -97,6 +98,32 @@ function CallPreview({ input }: { input: { goal: string } }) {
         <dt>{t('Purpose')}</dt>
         <dd className="call-goal">{input.goal}</dd>
       </dl>
+    </div>
+  );
+}
+
+/** A change to an agent: its new schedule in words, and each passage of its instructions, before and after. */
+function AgentPreview({ input }: { input: { schedule?: string | null; instruction_edits?: Array<{ old: string; new: string }> } }) {
+  const lines = (text: string) => text.split('\n').filter((line) => line.trim());
+  if (!input.schedule && !input.instruction_edits?.length) return null;
+  return (
+    <div className="mail-preview">
+      {input.schedule && (
+        <dl>
+          <dt>{t('New schedule')}</dt>
+          <dd>{describeCron(input.schedule)}</dd>
+        </dl>
+      )}
+      {input.instruction_edits?.map((edit, i) => (
+        <ul className="changes" key={i}>
+          {lines(edit.old).map((line, j) => (
+            <li key={`old-${j}`} className="retrait"><span className="sr-only">{t('Gone: ')}</span>{line}</li>
+          ))}
+          {lines(edit.new).map((line, j) => (
+            <li key={`new-${j}`} className="ajout"><span className="sr-only">{t('New: ')}</span>{line}</li>
+          ))}
+        </ul>
+      ))}
     </div>
   );
 }
@@ -272,6 +299,7 @@ export function ApprovalCard({
           <p className="approval-summary">{a.summary}</p>
           {a.tool === 'mail_envoyer' && <MailPreview input={a.input as MailInput} />}
           {a.tool === 'phone_call' && <CallPreview input={a.input as { goal: string }} />}
+          {a.tool === 'update_agent' && <AgentPreview input={a.input as Parameters<typeof AgentPreview>[0]['input']} />}
           <Fold summary={t('Exact parameters')}>
             <Json value={a.input} />
           </Fold>

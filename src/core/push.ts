@@ -12,10 +12,11 @@ import { notificationPrefs } from './hive-settings.ts';
 import { getSecret, setSecret } from './vault.ts';
 import { language, t, tn } from './language.ts';
 
-export type PushTopic = 'daily' | 'validation' | 'chat' | 'erreur' | 'agent';
+export type PushTopic = 'daily' | 'reminder' | 'validation' | 'chat' | 'erreur' | 'agent';
 
 export const TOPICS: Array<{ id: PushTopic; label: string }> = [
   { id: 'daily', label: 'The message of the day' },
+  { id: 'reminder', label: 'Your reminders, even during quiet hours' },
   { id: 'validation', label: 'Actions to approve' },
   { id: 'chat', label: 'Ava’s answers, when you are not in the conversation' },
   { id: 'erreur', label: 'Errors from scheduled agents' },

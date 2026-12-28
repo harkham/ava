@@ -1,6 +1,7 @@
 // The sign-in in front of all of Ava's routes. By default, every route requires a session: the only exceptions are the
 // sign-in page, the interface files and its manifest, /healthz (cluster probes), POST /hooks/<agent> (which has its own
-// API key) and /privacy (the privacy policy, which Google requires to publish the OAuth application). A route
+// API key), /privacy (the privacy policy, which Google requires to publish the OAuth application) and POST /share (which
+// only opens the Chat). A route
 // added later is therefore protected automatically (test/login.test.ts checks it route by route).
 //
 // The cookie: HttpOnly, SameSite=Lax (the Google and MCP sign-in callbacks arrive from another site), Secure if
@@ -41,6 +42,7 @@ export const OPEN_ROUTES = new Set([
   '/privacy',
   '/confidentialite',
   '/manifest.webmanifest',
+  '/share',
   '/*',
 ]);
 
@@ -79,7 +81,7 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
     const route = req.routeOptions.url;
     // A request that changes something from another site's page: refused (on top of SameSite=Lax).
     const origin = req.headers.origin;
-    if (origin && origin !== allowedOrigin && !route?.startsWith('/hooks/') && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    if (origin && origin !== allowedOrigin && !route?.startsWith('/hooks/') && route !== '/share' && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
       return reply.status(403).send({ error: t('Origin refused.') });
     }
     if (route !== undefined && OPEN_ROUTES.has(route)) return;

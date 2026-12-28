@@ -10,7 +10,16 @@ const RIGHTS: Array<{ key: keyof MailRights; name: string; hint: string }> = [
   { key: 'send', name: t('Send emails'), hint: t('with your approval by default') },
   { key: 'read', name: t('Read emails'), hint: t('search and read, never change or delete') },
   { key: 'calendar', name: t('Read the calendar'), hint: t('events of the calendars shown in Google Calendar') },
+  { key: 'events', name: t('Add and change events'), hint: t('always with your approval, never delete') },
 ];
+
+/** Adding an event needs the list of the calendars, so the right to read them: the two boxes follow each other. */
+const withRight = (rights: MailRights, key: keyof MailRights, on: boolean): MailRights => ({
+  ...rights,
+  [key]: on,
+  ...(key === 'events' && on ? { calendar: true } : {}),
+  ...(key === 'calendar' && !on ? { events: false } : {}),
+});
 
 /** account: to change the rights of an account, or to connect it again; without it, to add one. */
 export function GoogleRights({ account, initial, onClose }: { account?: MailAccount; initial: MailRights; onClose: () => void }) {
@@ -22,7 +31,7 @@ export function GoogleRights({ account, initial, onClose }: { account?: MailAcco
       <strong>{account ? t('What Ava may do with {address}', { address: account.from_address }) : t('What Ava may do with this account')}</strong>
       {RIGHTS.map(({ key, name, hint }) => (
         <label key={key} className="check">
-          <input type="checkbox" checked={rights[key]} onChange={(e) => setRights({ ...rights, [key]: e.target.checked })} />
+          <input type="checkbox" checked={rights[key]} onChange={(e) => setRights(withRight(rights, key, e.target.checked))} />
           <span>
             {name} <small className="muted">{hint}</small>
           </span>

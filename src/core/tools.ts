@@ -163,10 +163,11 @@ async function runOne(
 
   // Protection: after outside content (which may contain malicious instructions), a write waits for your approval.
   const held = !!options.guard?.active && options.guard.exposed && tool.access === 'ecriture' && !tool.onlyYou && accessChoices(tool).includes('validation');
-  if ((tool.access === 'validation' && !tool.withoutApproval?.(parsed.data)) || held) {
+  const asks = tool.access === 'validation' || !!tool.needsApproval?.(parsed.data);
+  if ((asks && !tool.withoutApproval?.(parsed.data)) || held) {
     let summary: string | null = null;
     try {
-      summary = tool.preview?.(parsed.data, options.toolContext) ?? null;
+      summary = (await tool.preview?.(parsed.data, options.toolContext)) ?? null;
     } catch (error) {
       // A preview that fails (e.g. note not found) is sent back to Claude as a tool error.
       return { text: error instanceof Error ? error.message : String(error), isError: true };

@@ -1,10 +1,10 @@
 // Your mail accounts (Tools → Mail) and sending emails (mail_envoyer tool, src/tools/mail.ts). An account is SMTP (server
 // and password) or Google (connected with OAuth, sent through the Gmail API over HTTPS). Each one has its rights: send,
-// read (src/core/mail-read.ts), and the calendar for Google (src/core/calendar.ts). Attachments come from the run (a file
-// produced by a step, or added at launch), from Ava's shared folder, or are written on the spot. An account's password (or its Google token) is stored in the vault; neither it nor the
-// text of the emails is kept anywhere else. Safeguards: a number of emails per 24 hours and per account, 10 MB of
-// attachments per email; the tool is never “read-only” (nothing is sent in a simulation) and asks for your approval by
-// default.
+// read (src/core/mail-read.ts), and the calendar and its events for Google (src/core/calendar.ts). Attachments come from
+// the run (a file produced by a step, or added at launch), from Ava's shared folder, or are written on the spot. An
+// account's password (or its Google token) is stored in the vault; neither it nor the text of the emails is kept
+// anywhere else. Safeguards: a number of emails per 24 hours and per account, 10 MB of attachments per email; the tool
+// is never “read-only” (nothing is sent in a simulation) and asks for your approval by default.
 import { createTransport } from 'nodemailer';
 import { db, now, parseJson } from './db.ts';
 import { readVisibleFile } from './run-files.ts';
@@ -33,6 +33,8 @@ export interface MailAccount {
   can_send: 0 | 1;
   can_read: 0 | 1;
   can_calendar: 0 | 1;
+  /** Add and change events: never without can_calendar. */
+  can_events: 0 | 1;
   /** SMTP: the server Ava reads from, with the same username and password (null: this account only sends). */
   imap_host: string | null;
   imap_port: number | null;
@@ -150,7 +152,7 @@ export function listMailAccounts(): MailAccountView[] {
   }));
 }
 
-export const accountRights = (account: MailAccount): Rights => ({ send: !!account.can_send, read: !!account.can_read, calendar: !!account.can_calendar });
+export const accountRights = (account: MailAccount): Rights => ({ send: !!account.can_send, read: !!account.can_read, calendar: !!account.can_calendar, events: !!account.can_events && !!account.can_calendar });
 
 /** The password or the token of an account; an error that says what to do if it is missing. */
 export function credentialOf(account: MailAccount): string {
@@ -203,19 +205,19 @@ export const findGoogleAccount = (email: string): MailAccount | undefined =>
  * token.
  */
 export function connectGoogleMailAccount(email: string, refreshToken: string, rights: Rights = rightsOf(['send'])): { account: MailAccount; reconnected: boolean } {
-  const granted = [Number(rights.send), Number(rights.read), Number(rights.calendar)];
+  const granted = [Number(rights.send), Number(rights.read), Number(rights.calendar), Number(rights.events)];
   const existing = findGoogleAccount(email);
   if (existing) {
     setSecret(googleKey(existing.id), refreshToken);
     forgetAccessToken(existing.id);
-    db().prepare('UPDATE mail_accounts SET can_send = ?, can_read = ?, can_calendar = ? WHERE id = ?').run(...granted, existing.id);
+    db().prepare('UPDATE mail_accounts SET can_send = ?, can_read = ?, can_calendar = ?, can_events = ? WHERE id = ?').run(...granted, existing.id);
     return { account: getMailAccount(existing.id)!, reconnected: true };
   }
   const taken = db().prepare('SELECT 1 FROM mail_accounts WHERE lower(label) = ?').get('gmail');
   const { lastInsertRowid } = db()
     .prepare(
-      `INSERT INTO mail_accounts (label, from_address, from_name, host, port, security, username, daily_limit, created_at, provider, can_send, can_read, can_calendar)
-       VALUES (?, ?, NULL, 'gmail.googleapis.com', 443, 'ssl', ?, 20, ?, 'google', ?, ?, ?)`,
+      `INSERT INTO mail_accounts (label, from_address, from_name, host, port, security, username, daily_limit, created_at, provider, can_send, can_read, can_calendar, can_events)
+       VALUES (?, ?, NULL, 'gmail.googleapis.com', 443, 'ssl', ?, 20, ?, 'google', ?, ?, ?, ?)`,
     )
     .run(taken ? email : 'Gmail', email, email, now(), ...granted);
   const id = Number(lastInsertRowid);
@@ -279,9 +281,11 @@ export function accountsWith(right: Right, wanted?: string): MailAccount[] {
     throw new Error(
       right === 'calendar'
         ? t('No calendar connected: add a Google account in Tools → Google Calendar.')
-        : right === 'read'
-          ? t('No mail account that Ava may read: allow it in Tools → Mail.')
-          : t('No mail account configured: add one in Tools → Mail.'),
+        : right === 'events'
+          ? t('No calendar that Ava may change: allow it in Tools → Google Calendar.')
+          : right === 'read'
+            ? t('No mail account that Ava may read: allow it in Tools → Mail.')
+            : t('No mail account configured: add one in Tools → Mail.'),
     );
   }
   if (!wanted) return accounts;

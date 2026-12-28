@@ -263,6 +263,8 @@ export interface PhoneCall {
   agent_id: string | null;
   run_id: number | null;
   approval_id: number | null;
+  /** The reminder this call is for (reminders.ts). */
+  reminder_id: number | null;
   number: string;
   callee: string;
   goal: string;
@@ -369,7 +371,7 @@ const beforehand = <T>(work: Promise<T>): Promise<T> =>
   });
 
 /** Makes the call, and follows it until its report. Returns as soon as the phone rings. */
-export async function placeCall(request: CallRequest, origin: { agentId: string | null; runId: number | null; approvalId: number | null }): Promise<PhoneCall> {
+export async function placeCall(request: CallRequest, origin: { agentId: string | null; runId: number | null; approvalId: number | null; reminderId?: number }): Promise<PhoneCall> {
   const { number } = checkCall(request);
   const key = getSecret(ELEVEN_KEY)!;
   await checkBudget();
@@ -382,8 +384,8 @@ export async function placeCall(request: CallRequest, origin: { agentId: string 
   const other = ongoing();
   if (other) throw new StillWaiting(t('Ava is already on the phone with {callee}: accept this call again once it is over.', { callee: other.callee }));
   const { lastInsertRowid } = db()
-    .prepare("INSERT INTO phone_calls (agent_id, run_id, approval_id, number, callee, goal, opening, status, started_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'starting', ?)")
-    .run(origin.agentId, origin.runId, origin.approvalId, number, request.callee, request.goal, request.opening, now());
+    .prepare("INSERT INTO phone_calls (agent_id, run_id, approval_id, reminder_id, number, callee, goal, opening, status, started_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'starting', ?)")
+    .run(origin.agentId, origin.runId, origin.approvalId, origin.reminderId ?? null, number, request.callee, request.goal, request.opening, now());
   const id = Number(lastInsertRowid);
   try {
     const { conversationId, callSid } = await dial(key, { agentId, numberId: linked.id, to: number, callee: request.callee, goal: request.goal, opening: request.opening });
@@ -453,6 +455,8 @@ function finish(call: PhoneCall, state: Conversation | null): void {
   if (done.run_id !== null && db().prepare('SELECT 1 FROM runs WHERE id = ?').get(done.run_id)) {
     recordEvent(done.run_id, 'validation', t('Call to {callee}: {outcome}', { callee: done.callee, outcome }), { callId: done.id, summary: done.summary });
   }
+  // A reminder: you were the one on the phone, and its notification went out before the call.
+  if (done.reminder_id !== null) return;
   notify('agent', { title: t('Call to {callee}: {outcome}', { callee: done.callee, outcome }), body: done.summary ?? done.error ?? readableNumber(done.number), url: `#/calls/${done.id}`, tag: `call-${done.id}` });
 }
 

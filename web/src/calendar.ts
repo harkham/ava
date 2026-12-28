@@ -5,6 +5,7 @@ type RunStatus = 'en_cours' | 'termine' | 'erreur' | 'annule' | 'interrompu';
 interface CalendarData {
   past: Array<{ id: number; agentId: string; agentName: string; status: RunStatus; startedAt: string }>;
   upcoming: Array<{ id: string; name: string; at: string[] }>;
+  reminders: Array<{ id: number; text: string; at: string }>;
 }
 
 export const dayKey = (date: Date): string =>
@@ -18,7 +19,7 @@ export function monthGrid(year: number, month: number): Date[] {
   return Array.from({ length: weeks * 7 }, (_, i) => new Date(year, month, 1 - before + i));
 }
 
-/** An agent, on a given day: its past runs, or the ones planned. */
+/** An agent, on a given day: its past runs, or the ones planned. Or a reminder that is waiting. */
 export interface DayEntry {
   key: string;
   name: string;
@@ -60,5 +61,6 @@ export function entriesByDay(data: CalendarData): Map<string, DayEntry[]> {
       entry(at, `prevu-${u.id}`, () => ({ name: u.name, href: `#/agents/${u.id}`, planned: true }));
     }
   }
+  for (const { id, text, at } of data.reminders) entry(at, `reminder-${id}`, () => ({ name: text, href: `#/reminders/${id}`, planned: true }));
   return new Map([...days].map(([day, entries]) => [day, [...entries.values()].sort((a, b) => a.at[0]!.localeCompare(b.at[0]!))]));
 }

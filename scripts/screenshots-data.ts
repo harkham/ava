@@ -127,6 +127,20 @@ export function fakeClaudeServer(port: number): Promise<void> {
   return new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
 }
 
+/** Only for the walkthrough of the interface: a reminder already sent, and a change to an agent that waits for you. */
+export async function fillForWalkthrough(): Promise<void> {
+  db().prepare("INSERT INTO reminders (text, due_at, channel, created_at, notified_at, done_at) VALUES ('Call the library back', ?, 'notification', ?, ?, ?)").run(...[30, 90, 30, 30].map((ago) => daysAgo(ago).toISOString()));
+  setAgentToolSettings('hive', [...getAgentToolSettings('hive').map((t) => ({ key: t.tool_key, access: t.access })), { key: 'pack:creation:update_agent', access: 'validation' }]);
+  const change = {
+    id: 'news',
+    schedule: '0 7 * * 1-5',
+    monthly_cap: 4,
+    add_tools: ['pack:notifications:demander'],
+    instruction_edits: [{ old: 'Answer in English, short and concrete.', new: 'Answer in English: five points at most, each with its source.\nWrite “nothing new” when nothing happened.' }],
+  };
+  await startRun('hive', { trigger: 'manuel', task: 'News every weekday morning, five points at most.', claudeCall: fakeClaude([call('', toolUse('update_agent', change)), finished('The change waits for your approval.')]) }).done;
+}
+
 /** Moves a run (and its log) into the past: it has just run, with the fake Claude. */
 function dateAt(runId: number, start: Date, durationS: number) {
   const end = new Date(start.getTime() + durationS * 1000);

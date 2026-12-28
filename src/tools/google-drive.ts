@@ -16,11 +16,15 @@ const SCOPES = [
   'openid',
   'email',
 ];
-/** What a mail or calendar account can be allowed to do (Tools → Mail, Tools → Google Calendar): never change or delete. */
+/**
+ * What a mail or calendar account can be allowed to do (Tools → Mail, Tools → Google Calendar). An email can never be
+ * changed or deleted. For events, Google has no scope without deletion: Ava has no tool for it.
+ */
 const RIGHT_SCOPES: Record<Right, string> = {
   send: 'https://www.googleapis.com/auth/gmail.send',
   read: 'https://www.googleapis.com/auth/gmail.readonly',
   calendar: 'https://www.googleapis.com/auth/calendar.readonly',
+  events: 'https://www.googleapis.com/auth/calendar.events',
 };
 const KEYS = {
   clientId: 'google.client_id',
@@ -148,7 +152,9 @@ export async function handleCallback(code: string, state: string): Promise<{ pur
   if (pending.purpose === 'mail') {
     // Google's screen lets you untick each right: with none left, the account would be useless.
     const scopes = (tokens.scope ?? '').split(' ');
-    const granted = pending.rights.filter((right) => scopes.includes(RIGHT_SCOPES[right]));
+    const accepted = pending.rights.filter((right) => scopes.includes(RIGHT_SCOPES[right]));
+    // Changing events without reading the calendar is worth nothing (rightsOf): it counts as not granted.
+    const granted = accepted.filter((right) => right !== 'events' || accepted.includes('calendar'));
     if (granted.length === 0) {
       throw new Error(
         pending.rights.join() === 'send'

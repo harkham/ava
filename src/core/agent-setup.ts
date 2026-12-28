@@ -7,7 +7,7 @@ import { previewSchedule, refreshSchedules } from './scheduler.ts';
 import { saveSettings } from './settings.ts';
 import { listSources, setAgentToolSettings, type SourceTool } from './toolsources.ts';
 import type { ToolAccess } from './types.ts';
-import { t } from './language.ts';
+import { t, translateAll } from './language.ts';
 
 export interface AgentPlan {
   id: string;
@@ -33,6 +33,11 @@ export function cautiousAccess(tool: SourceTool, asked?: ToolAccess): ToolAccess
   if (asked && tool.choices.includes(asked)) return asked;
   return tool.key.startsWith('mcp:') && tool.defaultAccess === 'ecriture' ? 'validation' : tool.defaultAccess;
 }
+
+const LEVEL: Record<ToolAccess, string> = { lecture: 'reads', ecriture: 'writes', validation: 'with your approval' };
+/** In a request: the tool, the level it would get, and whether it still needs setting up. */
+export const toolWithLevel = (tool: SourceTool & { ready: boolean }): string =>
+  `${tool.name} (${translateAll(LEVEL[cautiousAccess(tool)])}${tool.ready ? '' : t(', needs setup')})`;
 
 /** What prevents this agent from being created (null: nothing). Said before asking for your approval. */
 export function planProblem(plan: AgentPlan): string | null {

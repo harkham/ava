@@ -264,7 +264,7 @@ export function MailSetup({ onChange }: { onChange: () => void }) {
         <GoogleRights
           key={access === 'new' ? 'new' : access.id}
           {...(access === 'new' ? {} : { account: access })}
-          initial={access === 'new' ? { send: true, read: false, calendar: false } : access.rights}
+          initial={access === 'new' ? { send: true, read: false, calendar: false, events: false } : access.rights}
           onClose={() => setAccess(undefined)}
         />
       ) : (

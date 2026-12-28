@@ -28,6 +28,7 @@ import { hiveDiagnostic } from '../../src/tools/diagnostic.ts';
 import { agentTools } from '../../src/tools/agents.ts';
 import { notebookTools } from '../../src/tools/notebook.ts';
 import { creationTools } from '../../src/tools/creation.ts';
+import { reminderTools } from '../../src/tools/reminders.ts';
 import { webTools } from '../../src/tools/web.ts';
 
 const MAX_TURNS = 20;
@@ -38,7 +39,7 @@ export default defineHarness({
     'A conversation: keeps the chat history, answers with the notebook and the web, and hands tasks to the other agents.',
   // A function rather than a list: the other agents are read again at each message, so a new agent shows up by itself.
   // (The platform removes the tool that would hand a task over to the agent itself.)
-  tools: () => [...notebookTools, ...webTools, hiveDiagnostic, ...creationTools, ...agentTools()],
+  tools: () => [...notebookTools, ...webTools, ...reminderTools, hiveDiagnostic, ...creationTools, ...agentTools()],
   defaults: {
     effort: 'medium',
     task: 'Introduce yourself in a few lines: what you can do and which agents you can hand tasks to.',

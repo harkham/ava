@@ -1,5 +1,5 @@
-// Tools → Google Calendar: the Google accounts whose calendar Ava may read. They are the same accounts as in Tools → Mail, each
-// with its own rights.
+// Tools → Google Calendar: the Google accounts whose calendar Ava may read, and those where she may add and change events.
+// They are the same accounts as in Tools → Mail, each with its own rights.
 import { useState } from 'react';
 import { toolsApi, type MailAccount } from '../api';
 import { ErrorBox, useData } from '../lib';
@@ -29,13 +29,16 @@ export function CalendarSetup({ onChange }: { onChange: () => void }) {
           <span>
             <strong>{account.label}</strong> {account.label !== account.from_address && <span className="muted">{account.from_address}</span>}
           </span>
-          <span className="muted small">{!account.hasPassword ? t('to reconnect') : account.rights.calendar ? t('calendar read by Ava') : t('calendar not allowed')}</span>
+          <span className="muted small">{!account.hasPassword ? t('to reconnect') : account.rights.events ? t('read by Ava, changes with your approval') : account.rights.calendar ? t('calendar read by Ava') : t('calendar not allowed')}</span>
           <span className="row">
             {account.rights.calendar ? (
               <>
                 <button disabled={busy} onClick={() => test(account.id)}>
                   {t('Test reading')}
                 </button>
+                {!account.rights.events && (
+                  <button onClick={() => setAccess({ ...account, rights: { ...account.rights, events: true } })}>{t('Allow changes')}</button>
+                )}
                 <button className="ghost" onClick={() => setAccess(account)}>
                   {t('Access##Google account')}
                 </button>
@@ -51,7 +54,7 @@ export function CalendarSetup({ onChange }: { onChange: () => void }) {
         <GoogleRights
           key={access === 'new' ? 'new' : access.id}
           {...(access === 'new' ? {} : { account: access })}
-          initial={access === 'new' ? { send: false, read: false, calendar: true } : { ...access.rights, calendar: true }}
+          initial={access === 'new' ? { send: false, read: false, calendar: true, events: false } : { ...access.rights, calendar: true }}
           onClose={() => setAccess(undefined)}
         />
       ) : (
@@ -69,7 +72,7 @@ export function CalendarSetup({ onChange }: { onChange: () => void }) {
           }}
         />
       )}
-      <p className="muted small">{t('Read-only: Ava can neither create, change nor delete an event. The agents that use it see the events of the calendars shown in your Google Calendar.')}</p>
+      <p className="muted small">{t('The agents that use it see the events of the calendars shown in your Google Calendar. If you allow it, Ava can add an event or change one of yours: she shows it to you first, every time. She never deletes one, and never touches an event someone else organizes.')}</p>
     </div>
   );
 }

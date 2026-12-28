@@ -4,21 +4,28 @@
 import { googleAccessToken } from '../tools/google-drive.ts';
 import { t } from './language.ts';
 
-/** What an account may do. Nothing lets Ava change or delete an email or an event. */
+/**
+ * What an account may do. events goes with calendar: adding and changing events. Nothing lets Ava change or delete an
+ * email, and she never deletes an event.
+ */
 export interface Rights {
   send: boolean;
   read: boolean;
   calendar: boolean;
+  events: boolean;
 }
 export type Right = keyof Rights;
 
-export const RIGHTS: Right[] = ['send', 'read', 'calendar'];
-export const rightsOf = (list: readonly Right[]): Rights => ({ send: list.includes('send'), read: list.includes('read'), calendar: list.includes('calendar') });
+export const RIGHTS: Right[] = ['send', 'read', 'calendar', 'events'];
+// Without the calendar, Ava could not even tell which calendars there are: events alone is worth nothing.
+export const rightsOf = (list: readonly Right[]): Rights => ({
+  send: list.includes('send'), read: list.includes('read'), calendar: list.includes('calendar'), events: list.includes('events') && list.includes('calendar'),
+});
 export const rightsList = (rights: Rights): Right[] => RIGHTS.filter((right) => rights[right]);
 /** In a sentence: “send emails, read the calendar”. */
-export const rightsText = (rights: Rights): string =>
-  rightsList(rights)
-    .map((right) => ({ send: t('send emails'), read: t('read emails'), calendar: t('read the calendar') })[right])
+export const rightsText = (rights: readonly Right[]): string =>
+  rights
+    .map((right) => ({ send: t('send emails'), read: t('read emails'), calendar: t('read the calendar'), events: t('add and change events') })[right])
     .join(', ');
 
 interface Account {
@@ -73,7 +80,7 @@ export async function googleRequest<T>(account: Account, refreshToken: string, u
 export function explainGoogle(error: unknown, account: Account, right: Right): Error {
   const e = error as { code?: string; httpStatus?: number; reason?: string; message?: string; name?: string };
   const message = e.message ?? String(error);
-  const api = right === 'calendar' ? 'Google Calendar' : 'Gmail';
+  const api = right === 'calendar' || right === 'events' ? 'Google Calendar' : 'Gmail';
   if (e.code === 'invalid_grant' || e.httpStatus === 401) {
     return new Error(
       t('Google access for “{label}” was removed or has expired: reconnect this account (Tools → Mail, “Access”). If this happens every week, move the Google app to production (docs/installation.md, “Google Drive”).', { label: account.label }),
@@ -84,7 +91,7 @@ export function explainGoogle(error: unknown, account: Account, right: Right): E
   }
   if (e.httpStatus === 403 && /insufficient|scope/i.test(`${e.reason} ${message}`)) {
     return new Error(
-      t('Google does not allow this for “{label}” ({right}): reconnect this account (Tools → Mail) and accept it.', { label: account.label, right: rightsText(rightsOf([right])) }),
+      t('Google does not allow this for “{label}” ({right}): reconnect this account (Tools → Mail) and accept it.', { label: account.label, right: rightsText([right]) }),
     );
   }
   if (e.httpStatus === 429 || /rateLimitExceeded|userRateLimitExceeded|dailyLimitExceeded/.test(e.reason ?? '')) {

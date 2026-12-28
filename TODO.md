@@ -37,6 +37,8 @@ Covered by the automated tests, but not yet, or only partly, tried with the real
       “Approvals”. Also an email of nearly 10 MB (Gmail's upload endpoint).
 - [ ] **Reading email and the calendar**: a Google account (Gmail API and Google Calendar API enabled), “Access” with the
       three boxes, “Test reading”, then a search and an email read by an agent; the same with an IMAP server.
+- [ ] **Changing the calendar**: “Allow changes” at Google, an event added, one moved, a whole day, one occurrence of a
+      repeated event, one with a guest (Google writes to them), and one organized by someone else (refused).
 - [ ] **Calls**: “Call me”, its report and calling the number back work. Left: a call asked by an agent and accepted in
       “Approvals”, an answering machine, a phone that nobody picks up, and the cost of the line, which Twilio gives late.
 - [ ] **An ElevenLabs voice in the chat**: reading works with a default voice (0.3 s for “I'm listening”, about 0.7 s for a
@@ -70,6 +72,10 @@ Covered by the automated tests, but not yet, or only partly, tried with the real
 - [ ] **Without touching the screen**, in the app installed on Android: the “Talk to Ava” shortcut, “Listen on opening” with
       the app closed then in the background, and “open Ava” said to the phone's assistant. Check that the microphone and the
       voice start without a tap.
+- [ ] **Reminders**: one set by voice, one during quiet hours, “In 10 minutes” from the notification, one with an SMS
+      and one with a call.
+- [ ] **Sharing to Ava** from Chrome, the gallery and a PDF reader, with the app closed, then open on a conversation.
+      Check how long Chrome takes to show Ava in the list after an update.
 - [ ] **Voice conversation** in Chrome on Android: the microphone permission, an answer that arrives several seconds after
       the tap, and the screen staying on.
 - [ ] Mentions, archives, and resuming the chat stream after sleep.

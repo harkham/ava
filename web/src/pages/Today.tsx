@@ -1,7 +1,7 @@
 // The home page: what is happening, what is waiting for you, what is coming. Each block can be moved or hidden
 // (“Customize”).
 import { useEffect, useState, type ReactNode } from 'react';
-import { api, activityApi, setupApi, toolsApi, type Diagnostic, type Overview, type SetupStep, type UpdateInfo } from '../api';
+import { api, activityApi, remindersApi, setupApi, toolsApi, type Diagnostic, type Overview, type SetupStep, type UpdateInfo } from '../api';
 import { HOW_TO_UPDATE } from '../version';
 import { CostChart } from '../CostChart';
 import { useFavorites } from '../favorites';
@@ -365,11 +365,14 @@ function Connections({ data, reload }: { data: Diagnostic; reload: () => Promise
 
 function Upcoming({ data }: { data: Diagnostic }) {
   const upcoming = data.agents.filter(a => a.next).sort((a, b) => a.next!.localeCompare(b.next!));
+  const { data: reminders } = useData(remindersApi.list, [], 60_000);
+  const date = (iso: string) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return (
     <>
+      {reminders?.pending.slice(0, 3).map(r => <a className="today-row" key={r.id} href={`#/reminders/${r.id}`}><strong className="today-agent"><Icon name="bell" size={17} />{r.text}</strong><span title={dateTime(r.due_at)}>{date(r.due_at)}</span></a>)}
       {!upcoming.length && <p className="muted">{t('No scheduled agents.')}</p>}
-      {upcoming.map(a => <a className="today-row" key={a.id} href={'#/agents/' + a.id}><strong className="today-agent"><AgentEmblem id={a.id} />{a.name}</strong><span title={dateTime(a.next)}>{new Date(a.next!).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></a>)}
-      <p className="muted small"><a href="#/calendar">{t('Open the calendar')}</a></p>
+      {upcoming.map(a => <a className="today-row" key={a.id} href={'#/agents/' + a.id}><strong className="today-agent"><AgentEmblem id={a.id} />{a.name}</strong><span title={dateTime(a.next)}>{date(a.next!)}</span></a>)}
+      <p className="muted small"><a href="#/calendar">{t('Open the calendar')}</a> · <a href="#/reminders">{t('My reminders')}</a></p>
     </>
   );
 }

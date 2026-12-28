@@ -76,9 +76,9 @@ languages/            the languages (languages.ts) and their dictionaries, for t
                       docs/languages.md)
 src/
   sdk.ts              what a harness imports: defineHarness, defineTool, defineServerTool, textOf, z
-  tools/              the built-in tool packs (notebook, web, notifier, mail, phone, calendar, work-files,
-                      servers, google-drive, reports) and their list (packs.ts), other agents as tools (agents.ts), and creating agents
-                      from the chat (creation.ts)
+  tools/              the built-in tool packs (notebook, web, notifier, mail, phone, calendar, reminders, work-files,
+                      servers, google-drive, reports) and their list (packs.ts), other agents as tools (agents.ts), and
+                      creating or changing agents from the chat (creation.ts)
   core/
     runner.ts         starts a run and prepares its ctx
     search.ts         local search in agents and reports
@@ -99,6 +99,7 @@ src/
     activity.ts       what is running, what ran over a period, costs day by day
     compare.ts        what changes from one report to the next
     templates.ts, agent-setup.ts  the library, and creating a complete agent
+    agent-changes.ts  changing an agent from the chat: before and after, then the change once you approve it
     history.ts        a long conversation, without the bulk of its old tool results
     hive-settings.ts, retention.ts  shared settings (language, quiet hours, logs) and log cleanup
     setup.ts          the first steps of a new Ava, and what is left to do
@@ -106,7 +107,8 @@ src/
     language.ts       the server's texts in Ava's language: t(), and translateAll() for constants
     mail.ts           mail accounts (SMTP or Google) and what each may do; sending, attachments, daily limit
     mail-read.ts      searching and reading emails, through the Gmail API or IMAP (imap.ts); mime.ts decodes them
-    calendar.ts       reading the events of Google Calendar
+    calendar.ts       reading the events of Google Calendar, adding one, changing one of yours
+    reminders.ts      the reminders: when they are due, and sending them (notification, SMS or call)
     phone.ts          calls and SMS: settings, limits, following a call to its report; phone-numbers.ts checks a number
                       and counts the SMS, phone-providers.ts talks to ElevenLabs and Twilio
     speech.ts         the ElevenLabs voices that read the chat aloud, and their budget
@@ -131,7 +133,7 @@ src/
     mcp-registry.ts   the local index of the registry, and popularity
     db.ts             the SQLite database and its migrations
   app.ts              the web server (sign-in in front of everything, src/api-auth.ts), started by server.ts
-  api.ts, api-*.ts    the API routes (chat, tools, mail, phone, files, voice, servers…)
+  api.ts, api-*.ts    the API routes (chat, tools, mail, phone, files, voice, reminders, servers…)
   privacy.ts          the public privacy policy page (/privacy)
   config.ts           settings read from the environment
   server.ts, cli.ts

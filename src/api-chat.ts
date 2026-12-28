@@ -40,6 +40,8 @@ const Message = z.object({
     .default([]),
   // Dictated in a voice conversation: the answer will be read aloud.
   voice: z.boolean().default(false),
+  // Its text or its files come from another app (“Share”): outside content.
+  shared: z.boolean().default(false),
 });
 /**
  * Added to the message Ava receives in a voice conversation, without changing the message that is kept (shown in the
@@ -267,7 +269,7 @@ export async function registerChatApi(app: FastifyInstance): Promise<void> {
 
   // New conversation, with its first message.
   app.post('/api/conversations', { bodyLimit: BODY_LIMIT }, async (req) => {
-    const { message, files, aboutRunId, aboutDay, voice } = NewConversation.parse(req.body);
+    const { message, files, aboutRunId, aboutDay, voice, shared } = NewConversation.parse(req.body);
     checkMention(message, files.length);
     const agent = chatAgent();
     if (aboutRunId !== undefined) {
@@ -285,6 +287,7 @@ export async function registerChatApi(app: FastifyInstance): Promise<void> {
         extra: voice ? voiceNote() : undefined,
         effort: voice ? 'low' : undefined,
         voice,
+        shared,
       });
       return { id: conversation.id, runId };
     });
@@ -292,7 +295,7 @@ export async function registerChatApi(app: FastifyInstance): Promise<void> {
 
   app.post('/api/conversations/:id/messages', { bodyLimit: BODY_LIMIT }, async (req) => {
     const { id } = Id.parse(req.params);
-    const { message, files, voice } = Message.parse(req.body);
+    const { message, files, voice, shared } = Message.parse(req.body);
     // One message at a time: the next one starts from the history saved at the end of the previous answer.
     const check = () => {
       const conversation = getConversation(id);
@@ -313,6 +316,7 @@ export async function registerChatApi(app: FastifyInstance): Promise<void> {
         extra: voice ? voiceNote() : undefined,
         effort: voice ? 'low' : undefined,
         voice,
+        shared,
       });
       return { runId };
     });

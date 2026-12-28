@@ -12,6 +12,7 @@ import { outagesView, pauseOf } from './pauses.ts';
 import { isQuiet, listDevices, sendPush, takeHeld } from './push.ts';
 import { countPendingQuestions, listQuestions } from './questions.ts';
 import { getAgent, listAgents } from './registry.ts';
+import { pendingReminders } from './reminders.ts';
 import { isAgentRunning } from './runner.ts';
 import type { Run } from './runs.ts';
 import { nextRunOf, upcomingRuns } from './scheduler.ts';
@@ -100,6 +101,7 @@ export function dailyView() {
     /** What agents sent you themselves (notifier tool). */
     messages: messages.map(({ created_at: at, ...message }) => ({ ...message, at })),
     next: upcomingRuns(new Date(Date.now() + 24 * HOUR)).flatMap(({ id, at }) => (at[0] ? [{ agentId: id, agentName: nameOf(id), at: at[0] }] : [])).sort((a, b) => a.at.localeCompare(b.at)),
+    reminders: pendingReminders(new Date(Date.now() + 24 * HOUR)).map(({ id, text, due_at: at }) => ({ id, text, at })),
     spent: Number(db().prepare('SELECT coalesce(sum(cost_usd), 0) AS cost FROM runs WHERE started_at > ?').get(since)!.cost),
   };
 }
@@ -130,7 +132,10 @@ export function dailyText(): string {
         text: n.error ? t('failed: {error}', { error: cut(n.error, 300) }) : n.unchanged ? t('nothing new') : n.highlights.join(' / ') || t('done'),
       }))),
     section(t('Messages from agents'), view.messages.map((m) => `${m.title}. ${m.body}`)),
-    section(t('In the next 24 hours'), view.next.map((n) => `${n.agentName}, ${when(n.at)}`)),
+    section(t('In the next 24 hours'), [
+      ...view.reminders.map((r) => t('Reminder, {at}: {text}', { at: when(r.at), text: r.text })),
+      ...view.next.map((n) => `${n.agentName}, ${when(n.at)}`),
+    ]),
   ].filter(Boolean).join('\n\n');
 }
 

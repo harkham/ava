@@ -15,6 +15,7 @@ import { HistoryPage } from './pages/History';
 import { ReconnectPage } from './pauses';
 import { NotesPage } from './pages/Notes';
 import { NotificationsPage } from './pages/Notifications';
+import { RemindersPage } from './pages/Reminders';
 import { SharedFilesPage } from './pages/SharedFiles';
 import { TemplatesPage } from './pages/Templates';
 import { expectedLanguage, followLanguage, t, tn, tr } from './language';
@@ -125,7 +126,7 @@ function Shell() {
     { href: '#/notebook', label: t('Notebook'), icon: 'notes', active: section === 'notebook' },
     { href: '#/tools', label: t('Tools'), icon: 'tools', active: section === 'tools' || section === 'calls' },
     { href: '#/library', label: t('Library'), icon: 'library', active: section === 'library' },
-    { href: '#/calendar', label: t('Calendar'), icon: 'calendar', active: section === 'calendar' },
+    { href: '#/calendar', label: t('Calendar'), icon: 'calendar', active: section === 'calendar' || section === 'reminders' },
     { href: '#/notifications', label: t('Notifications'), icon: 'bell', active: section === 'notifications', count: overview?.unreadNotifications ?? 0, countLabel: t('unread') },
     { href: '#/history', label: t('History'), icon: 'history', active: section === 'history' || section === 'runs' || section === 'laboratory' },
     { href: '#/settings', label: t('Settings'), icon: 'settings', active: section === 'settings', alert: overview?.apiKey === 'aucune' },
@@ -188,6 +189,7 @@ function Shell() {
   else if (section === 'calls' && param) page = <CallPage key={param} id={Number(param)} />;
   else if (section === 'library') page = <TemplatesPage />;
   else if (section === 'calendar') page = <CalendarPage />;
+  else if (section === 'reminders') page = <RemindersPage focus={param ? Number(param) : undefined} />;
   else if (section === 'approvals') page = <ApprovalsPage onChange={reload} focus={Number(param)} />;
   else if (section === 'notebook' && param === 'files') page = <SharedFilesPage />;
   else if (section === 'notebook') page = <NotesPage />;
@@ -195,6 +197,8 @@ function Shell() {
   else if (section === 'chat' && param === 'report' && sub) page = <ChatPage aboutRunId={Number(sub)} overview={overview} />;
   // #/chat/voice: a new conversation, by voice, right away (the “Talk to Ava” shortcut).
   else if (section === 'chat' && param === 'voice') page = <ChatPage listen overview={overview} />;
+  // #/chat/share: a new conversation with what another app shared (web/src/share.ts).
+  else if (section === 'chat' && param === 'share') page = <ChatPage shared overview={overview} />;
   else if (section === 'chat') page = <ChatPage id={param ? Number(param) : undefined} overview={overview} />;
   else if (section === 'tools') page = <ToolsPage param={param} message={sub} />;
   else if (section === 'history') page = <HistoryPage preset={param} />;

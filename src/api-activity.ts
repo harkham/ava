@@ -11,6 +11,7 @@ import { NotificationPrefs, notificationPrefs, saveJournalDays, saveNotification
 import { installTemplate, listTemplates } from './core/templates.ts';
 import { flushHeld, isQuiet } from './core/push.ts';
 import { getAgent } from './core/registry.ts';
+import { pendingReminders } from './core/reminders.ts';
 import { journalInfo } from './core/retention.ts';
 import { getRun } from './core/runs.ts';
 import { upcomingRuns } from './core/scheduler.ts';
@@ -39,6 +40,7 @@ export async function registerActivityApi(app: FastifyInstance): Promise<void> {
       upcoming: to.getTime() < Date.now() ? [] : upcomingRuns(to)
         .map((u) => ({ id: u.id, name: getAgent(u.id)?.def?.name ?? u.id, at: u.at.filter((at) => at >= from.toISOString()) }))
         .filter((u) => u.at.length > 0),
+      reminders: pendingReminders(to).filter((r) => r.due_at >= from.toISOString()).map(({ id, text, due_at: at }) => ({ id, text, at })),
     };
   });
 

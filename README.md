@@ -50,7 +50,11 @@ after.
 
 Ava answers from your notebook and the web, with sources, or calls on several agents and sums up. You can attach files,
 dictate, or have a full voice conversation, which can start as soon as you open the app on an Android phone. Ask her
-“Create an agent that…” and she proposes its role, tools, schedule and spending cap. Nothing is created before you approve
+“Create an agent that…” and she proposes its role, tools, schedule and spending cap; “move the news to 8 am”, and she
+shows what would change. Nothing happens before you approve it.
+
+Say “Remind me to…” and the notification arrives at that time, with an SMS or a call to your phone if you want one. On
+Android, share a page, a photo or a file from any app to Ava: it waits in the message box, with what you want done with
 it.
 
 ### Agents that work on their own
@@ -115,8 +119,8 @@ previous one, say what the agent should do better, or try other models on the sa
 ### And also
 
 - **A notebook**: the shared memory of your agents. You choose who reads each note.
-- **Tools**: web, email (sending and reading), Google Calendar, Google Drive, files and PDFs, SSH servers, and any MCP
-  server, including the whole official registry.
+- **Tools**: web, email (sending and reading), Google Calendar (reading, and adding or moving events with your
+  approval), Google Drive, files and PDFs, SSH servers, and any MCP server, including the whole official registry.
 - **Your phone**: Ava installs as an app (PWA), with notifications by topic and quiet hours.
 - **A calendar and a spending page**: what ran, what comes next, and what each agent costs.
 

@@ -39,7 +39,7 @@ export function privacyPage(): string {
 <ul>
 <li>${t('<strong>Google Drive</strong>: read their files and create new ones. Ava only modifies files it created itself. If automatic upload is turned on for an agent, Ava saves its reports in the chosen folder. After the upload is turned off, the documents remain accessible to the people and apps authorized on Google Drive. The person who created them can delete them in Drive.')}</li>
 <li>${t('<strong>Gmail</strong>: send emails on their behalf, at their request or at the request of one of their agents, with their approval by default; and, only if they allow it, search and read the emails received. Ava cannot modify or delete their emails.')}</li>
-<li>${t('<strong>Google Calendar</strong>: only if they allow it, read their events. Ava cannot create, modify or delete them.')}</li>
+<li>${t('<strong>Google Calendar</strong>: only if they allow it, read their events; and, if they allow that too, add an event or modify one of theirs, after they approve each change. Ava never deletes an event.')}</li>
 <li>${t('<strong>The account’s email address</strong>, to know which account is connected.')}</li>
 </ul>
 

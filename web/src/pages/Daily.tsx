@@ -88,8 +88,14 @@ export function DailyPage({ onChange }: { onChange: () => void }) {
         </p>
       </Part>
 
-      {data.next.length > 0 && (
+      {data.next.length + data.reminders.length > 0 && (
         <Part title={t('In the next 24 hours')}>
+          {data.reminders.map((r) => (
+            <a className="today-row" key={r.id} href={`#/reminders/${r.id}`}>
+              <strong>{r.text}</strong>
+              <span>{new Date(r.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}</span>
+            </a>
+          ))}
           <p>
             {data.next.map((n, i) => (
               <Fragment key={n.agentId}>

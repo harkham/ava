@@ -49,7 +49,10 @@ Tout tourne dans un seul processus Node avec une base SQLite. Il n'y a ni file d
 Ava répond avec ton carnet et le web, sources citées, ou sollicite plusieurs agents et fait la synthèse. Tu peux joindre
 des fichiers, dicter, ou tenir une vraie conversation vocale, qui peut commencer dès l'ouverture de l'application sur un
 téléphone Android. Demande-lui « Crée-moi un agent qui… » : elle propose son rôle, ses outils, son horaire et son plafond
-de dépenses. Rien n'est créé avant ton accord.
+de dépenses ; « décale les actualités à 8 h », et elle montre ce qui changerait. Rien ne se fait avant ton accord.
+Dis « Rappelle-moi de… » : la notification arrive à l'heure dite, avec un SMS ou un appel sur ton téléphone si tu le
+demandes. Sur Android, partage une page, une photo ou un fichier vers Ava depuis n'importe quelle application : il
+attend dans le champ du message, avec ce que tu veux en faire.
 
 ### Des agents qui travaillent seuls
 
@@ -115,8 +118,9 @@ le laboratoire.
 ### Et aussi
 
 - **Un carnet** : la mémoire commune de tes agents. Tu choisis qui lit chaque note.
-- **Des outils** : le web, le mail (envoi et lecture), Google Agenda, Google Drive, les fichiers et les PDF, les serveurs
-  SSH, et n'importe quel serveur MCP, dont tout le registre officiel.
+- **Des outils** : le web, le mail (envoi et lecture), Google Agenda (lire, et ajouter ou déplacer un événement avec ton
+  accord), Google Drive, les fichiers et les PDF, les serveurs SSH, et n'importe quel serveur MCP, dont tout le registre
+  officiel.
 - **Ton téléphone** : Ava s'installe comme une app (PWA), avec des notifications par sujet et des heures de silence.
 - **Un calendrier et une page de dépenses** : ce qui a tourné, ce qui est prévu, et ce que coûte chaque agent.
 

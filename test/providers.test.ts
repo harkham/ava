@@ -377,9 +377,9 @@ test('migration: models set by hand go back to the general model, the other sett
   const old = new DatabaseSync(file);
   old.exec(`ALTER TABLE conversations DROP COLUMN pinned; ALTER TABLE conversations DROP COLUMN archived;
     ALTER TABLE conversations DROP COLUMN exposed;
-    ALTER TABLE mail_accounts DROP COLUMN can_send; ALTER TABLE mail_accounts DROP COLUMN can_read; ALTER TABLE mail_accounts DROP COLUMN can_calendar;
+    ALTER TABLE mail_accounts DROP COLUMN can_send; ALTER TABLE mail_accounts DROP COLUMN can_read; ALTER TABLE mail_accounts DROP COLUMN can_calendar; ALTER TABLE mail_accounts DROP COLUMN can_events;
     ALTER TABLE mail_accounts DROP COLUMN imap_host; ALTER TABLE mail_accounts DROP COLUMN imap_port;
-    ALTER TABLE conversations DROP COLUMN about_day; DROP TABLE phone_calls; DROP TABLE sms_sent; DROP TABLE improvements; ALTER TABLE runs DROP COLUMN opinion; DROP TABLE outages; DROP TABLE agent_pauses; DROP TABLE trials; DROP TABLE role_versions; DROP INDEX runs_ended; DROP INDEX approvals_agent_decided;`);
+    ALTER TABLE conversations DROP COLUMN about_day; DROP TABLE reminders; DROP TABLE phone_calls; DROP TABLE sms_sent; DROP TABLE improvements; ALTER TABLE runs DROP COLUMN opinion; DROP TABLE outages; DROP TABLE agent_pauses; DROP TABLE trials; DROP TABLE role_versions; DROP INDEX runs_ended; DROP INDEX approvals_agent_decided;`);
   old.exec("DROP TABLE file_twins; DROP TABLE file_copies; PRAGMA user_version = 29; INSERT INTO agent_settings (agent_id, enabled, model, effort, updated_at) VALUES ('carnet', 1, 'claude-haiku-5-5', 'high', '2026-12-01')");
   old.close();
   const d = openDatabase(file);

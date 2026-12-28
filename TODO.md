@@ -37,9 +37,9 @@ Covered by the automated tests, but not yet, or only partly, tried with the real
       “Approvals”. Also an email of nearly 10 MB (Gmail's upload endpoint).
 - [ ] **Reading email and the calendar**: a Google account (Gmail API and Google Calendar API enabled), “Access” with the
       three boxes, “Test reading”, then a search and an email read by an agent; the same with an IMAP server.
-- [ ] **Calls**: “Call me” to your own phone (the voice, its accent, being interrupted, hanging up), then a call accepted in
-      “Approvals” up to its report. Also an answering machine, a phone that nobody picks up, and calling the number back.
-- [ ] **SMS**: “Send me an SMS” under a name, its delivery and its cost a few minutes later.
+- [ ] **Calls**: “Call me”, its report and calling the number back work. Left: a call asked by an agent and accepted in
+      “Approvals”, an answering machine, a phone that nobody picks up, and the cost of the line, which Twilio gives late.
+- [ ] **SMS**: “Send me an SMS” under a name arrives. Left: “Delivered” and its cost, once Twilio gives them.
 - [ ] **Files**: an agent that writes a letter (`pdf_creer`), then sends it by email. Check the layout of the PDF, that the
       right file is attached without inventing a recipient and that an exact text is not changed.
 - [ ] **Google Drive**: `drive_lire` on a Doc and a Sheet, and `drive_creer_document`.

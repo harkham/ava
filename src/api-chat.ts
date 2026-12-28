@@ -20,7 +20,7 @@ import { markConversationViewed } from './core/notifications.ts';
 import { providerOf } from './core/llm.ts';
 import { callsOfApprovals } from './core/phone.ts';
 import { getAgent, getReadyAgent } from './core/registry.ts';
-import { startRun, textInProgress } from './core/runner.ts';
+import { leavesIn, startRun, textInProgress } from './core/runner.ts';
 import { childRuns, conversationRuns, getRun, type Run } from './core/runs.ts';
 import { getSettings } from './core/settings.ts';
 import { stateFor } from './core/state.ts';
@@ -169,7 +169,7 @@ function messageView(run: Run) {
     })),
     // The actions put in “Approvals” by Ava or by the agents she handed a task over to: to be decided in the
     // conversation.
-    approvals: approvals.map((approval) => ({ ...approval, agentName: agentName(approval.agent_id), call: calls.get(approval.id) ?? null })),
+    approvals: approvals.map((approval) => ({ ...approval, agentName: agentName(approval.agent_id), call: calls.get(approval.id) ?? null, leavesIn: leavesIn(approval.id) })),
   };
 }
 

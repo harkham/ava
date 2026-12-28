@@ -1,18 +1,19 @@
 // The Phone pack: call someone, send an SMS, and read how the calls went. Calling and writing always wait for your
 // approval, and no setting of an agent can change that (approvalOnly): you see who, what will be said first, and what
-// the call is for. What a report says was said by someone else: outside content (external).
-import { callOutcome, checkCall, checkSms, getCall, placeCall, recentCalls, recentSms, sendSms, type PhoneCall } from '../core/phone.ts';
+// the call is for. Asking for it yourself in the chat can stand for this approval (asked), if you turn that on in
+// Tools → Phone. What a report says was said by someone else: outside content (external).
+import { askedInChat, callOutcome, checkCall, checkSms, getCall, placeCall, recentCalls, recentSms, sendSms, type PhoneCall } from '../core/phone.ts';
 import { readableNumber } from '../core/phone-numbers.ts';
 import { localTime } from '../core/days.ts';
 import { defineTool, z } from '../sdk.ts';
 import { t, tn } from '../core/language.ts';
 
-const number = z.string().trim().min(3).max(30).describe('The phone number, with its country code (+33 6 12 34 56 78)');
+const number = z.string().trim().min(1).max(80).describe('The phone number, with its country code (+33 6 12 34 56 78), or the name of a contact the user saved in Tools → Phone');
 
 export const phoneCall = defineTool({
   name: 'phone_call',
   description:
-    'Calls someone by phone for the user: a natural voice talks with them, does what you describe in goal, then hangs up. The voice knows nothing else than goal: write everything it needs there (what to obtain, what it may accept instead, the names, dates and details it may give), and what it must not do. The user approves each call. The report (summary, transcript) arrives a few minutes after the call: read it with phone_reports when they ask for it, do not wait for it. Do not ask in advance for what depends on it (an SMS to confirm). Only call a number the user gave you or that comes from a safe source. Never call to sell or advertise something, and never an emergency number.',
+    'Calls someone by phone for the user: a natural voice talks with them, does what you describe in goal, then hangs up. The voice knows nothing else than goal: write everything it needs there (what to obtain, what it may accept instead, the names, dates and details it may give), and what it must not do. The user approves each call: the result says whether it waits for them or leaves by itself. The report (summary, transcript) arrives a few minutes after the call: read it with phone_reports when they ask for it, do not wait for it. Do not ask in advance for what depends on it (an SMS to confirm). Only call a contact of the user, or a number they gave you or that comes from a safe source. Never call to sell or advertise something, and never an emergency number.',
   input: z.object({
     number,
     callee: z.string().trim().min(1).max(80).describe('Who is called, as the user will read it (a person, a restaurant)'),
@@ -21,6 +22,7 @@ export const phoneCall = defineTool({
   }),
   access: 'validation',
   approvalOnly: true,
+  asked: (input, written) => askedInChat(input.number, written),
   acts: true,
   preview: (input) => {
     const { number, firstWords, maxMinutes } = checkCall(input);
@@ -36,7 +38,7 @@ export const phoneCall = defineTool({
 export const phoneSms = defineTool({
   name: 'phone_sms',
   description:
-    'Sends an SMS for the user. It leaves under a name, so nobody can answer it: say so if an answer is expected, unless the end of the text Ava adds already does. Keep it short: beyond 160 characters (70 with an emoji or letters such as ê and ç), it is billed as several SMS. No images. The user approves each SMS. Only write to a number the user gave you or that comes from a safe source, never to advertise something.',
+    'Sends an SMS for the user. It leaves under a name, so nobody can answer it: say so if an answer is expected, unless the end of the text Ava adds already does. Keep it short: beyond 160 characters (70 with an emoji or letters such as ê and ç), it is billed as several SMS. No images. The user approves each SMS: the result says whether it waits for them or leaves by itself. Only write to a contact of the user, or to a number they gave you or that comes from a safe source, never to advertise something.',
   input: z.object({
     number,
     recipient: z.string().trim().max(80).optional().describe('Who receives it, as the user will read it'),
@@ -44,6 +46,7 @@ export const phoneSms = defineTool({
   }),
   access: 'validation',
   approvalOnly: true,
+  asked: (input, written) => askedInChat(input.number, written),
   acts: true,
   preview: ({ number, recipient, text }) => {
     const sms = checkSms({ number, text });

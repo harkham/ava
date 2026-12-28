@@ -398,7 +398,8 @@ function Exchange({ message: m, agentName, onChange }: { message: ChatMessage; a
 function ChatApprovals({ approvals, onDecided }: { approvals: ChatMessage['approvals']; onDecided: () => void }) {
   const { data: agents } = useData(api.agents, []);
   const { busy, error, decide, decideAll } = useDecisions(onDecided);
-  const pending = approvals.filter((a) => a.status === 'en_attente');
+  // Those that leave by themselves have nothing to decide.
+  const pending = approvals.filter((a) => a.status === 'en_attente' && typeof a.leavesIn !== 'number');
 
   return (
     <div className="chat-approvals">
@@ -420,6 +421,7 @@ function ChatApprovals({ approvals, onDecided }: { approvals: ChatMessage['appro
             agent={agents?.find((agent) => agent.id === a.agent_id)}
             busy={busy.includes(a.id)}
             onDecide={(accept, reason) => decide(a.id, accept, reason)}
+            onLeft={onDecided}
           />
         ) : (
           <p key={a.id} className="chat-approval-done">
@@ -431,6 +433,7 @@ function ChatApprovals({ approvals, onDecided }: { approvals: ChatMessage['appro
                   {a.result} <a href={`#/calls/${a.call.id}`}>{a.call.running ? t('Follow the call') : t('Read the report##call')}</a>
                 </span>
               )}
+              {!a.call && a.status === 'echec' && <span className="chat-call">{a.result}</span>}
             </span>
           </p>
         ),

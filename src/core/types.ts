@@ -101,6 +101,11 @@ export interface ToolDef<S extends z.ZodObject = z.ZodObject> {
    */
   approvalOnly?: boolean;
   /**
+   * Whether what you wrote yourself in the chat already asks for this very action: the target it is for, or null. The
+   * request then leaves by itself after a few seconds, during which you can cancel it (src/core/tools.ts).
+   */
+  asked?(input: z.infer<S>, written: string): string | null;
+  /**
    * What it returns comes from outside (a document, an MCP server, another agent) and may contain malicious
    * instructions: a guarded agent (AgentSettings.guarded) then asks for your approval before writing.
    */

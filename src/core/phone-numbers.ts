@@ -67,6 +67,25 @@ export function normalizeNumber(written: string, options: { countries: string[];
   return number;
 }
 
+/**
+ * Whether this number (“+33612345678”) is written in a text, in any usual way: “06 12 34 56 78”, “+33 (0)6.12…”. A number
+ * that goes on after it is another number.
+ */
+export function isWritten(number: string, text: string, home?: string): boolean {
+  const code = countryOf(number);
+  if (!code) return false;
+  const { prefix, trunk, digits } = COUNTRIES[code]!;
+  const rest = number.slice(prefix.length + 1);
+  const between = '[\\s.\\-()/]*';
+  const spaced = (figures: string) => [...figures].join(between);
+  // Where every number has the same length, what follows a space can be something else (“…78 30 minutes before”).
+  const end = `(?!${digits[0] === digits[1] ? '' : between}\\d)`;
+  const international = `(?:\\+|(?<!\\d)00)${between}${spaced(prefix)}${between}(?:\\(0\\))?${between}${spaced(rest)}${end}`;
+  // Not the end of a number of another country.
+  const national = `(?<!\\d)(?<!(?:\\+|00)\\d{1,3}${between})${spaced((trunk === '0' ? '0' : '') + rest)}${end}`;
+  return new RegExp(code === home ? `${international}|${national}` : international).test(text);
+}
+
 /** The country of a number already written “+33…”, among those Ava knows. */
 export const homeCountry = (number: string | null): string | undefined => (number ? countryOf(number) : undefined);
 

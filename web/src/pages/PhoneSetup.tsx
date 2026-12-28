@@ -285,6 +285,37 @@ function SettingsForm({ view, account, busy, onSave }: { view: PhoneView; accoun
           </label>
         ))}
       </fieldset>
+      <fieldset className="phone-contacts">
+        <legend>{t('Contacts')}</legend>
+        {form.contacts.map((contact, i) => {
+          const edit = (patch: Partial<typeof contact>) => set({ contacts: form.contacts.map((c, j) => (j === i ? { ...c, ...patch } : c)) });
+          return (
+            <div key={i} className="phone-contact">
+              <input aria-label={t('Name')} value={contact.name} onChange={(e) => edit({ name: e.target.value })} placeholder="Camille" maxLength={80} required />
+              <input aria-label={t('Number')} type="tel" value={contact.number} onChange={(e) => edit({ number: e.target.value })} placeholder={t('+1 555 0100')} minLength={3} maxLength={30} required />
+              <button type="button" className="ghost" aria-label={t('Remove {name}', { name: contact.name || t('this contact') })} onClick={() => set({ contacts: form.contacts.filter((_, j) => j !== i) })}>
+                {t('Remove')}
+              </button>
+            </div>
+          );
+        })}
+        <div className="row">
+          <button type="button" disabled={form.contacts.length >= 50} onClick={() => set({ contacts: [...form.contacts, { name: '', number: '' }] })}>
+            {t('Add a contact')}
+          </button>
+        </div>
+        <p className="muted small">{t('Ava can then call them by their name. Add yourself as “me” to say “call me”.')}</p>
+      </fieldset>
+      <div className="phone-direct">
+        <label className="check">
+          <input type="checkbox" checked={form.directChat} onChange={(e) => set({ directChat: e.target.checked })} />
+          <span>{t('Call and write without my approval when I ask for it in the chat')}</span>
+        </label>
+        <p className="muted small">
+          {t('You have 5 seconds to cancel. It takes a message you typed, with the number or the name of a contact. Ava still waits for your approval by voice, for a scheduled agent, and once the conversation has read something from outside (a web page, an email, a file, another agent).')}
+        </p>
+        <p className="muted small">{t('Some countries only allow automated calls from certain numbers, or not at all: check the rules of yours first.')}</p>
+      </div>
       <div className="row form-pair with-action">
         <label className="field narrow">
           <span>{t('Budget per month, in dollars')}</span>

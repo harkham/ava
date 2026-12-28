@@ -70,12 +70,13 @@ const { db } = await import('../src/core/db.ts');
 const { savePhoneState, phoneState } = await import('../src/core/hive-settings.ts');
 const { getApproval, listApprovals } = await import('../src/core/approvals.ts');
 const { createAgent, loadAgents } = await import('../src/core/registry.ts');
-const { acceptApproval, rejectApproval, startRun } = await import('../src/core/runner.ts');
+const { createConversation, markExposed } = await import('../src/core/conversations.ts');
+const { acceptApproval, directDelay, leavesIn, rejectApproval, startRun } = await import('../src/core/runner.ts');
 const { setAgentToolSettings } = await import('../src/core/toolsources.ts');
 const { accessChoices } = await import('../src/core/tools.ts');
 const { getSecret } = await import('../src/core/vault.ts');
 const { getCall, purgePhoneDetail, recentCalls, recentSms, resumeCalls, spentThisMonth, timing } = await import('../src/core/phone.ts');
-const { normalizeNumber, plainSms, readableNumber, smsCount } = await import('../src/core/phone-numbers.ts');
+const { isWritten, normalizeNumber, plainSms, readableNumber, smsCount } = await import('../src/core/phone-numbers.ts');
 const { phoneCall, phoneCalls, phoneSms } = await import('../src/tools/phone.ts');
 import type { ToolContext } from '../src/core/types.ts';
 
@@ -357,6 +358,132 @@ test('after a restart: a running call is followed again, one cut while starting 
   assert.equal(getCall(running)!.summary, 'Table booked for two at 8 pm.');
   // What the network cost arrives afterwards, from Twilio.
   assert.equal(getCall(running)!.voice_cost, 0.1);
+});
+
+// ---- Asked for in the chat
+/** You write this in the chat, and the agent asks for the action: its request. */
+async function chat(text: string, name: string, input: unknown, options: { conversationId?: number; dryRun?: boolean; extra?: string } = {}) {
+  const conversationId = options.conversationId ?? createConversation('hotel', text).id;
+  const run = await startRun('hotel', { trigger: 'chat', task: text, ...options, conversationId, claudeCall: asking(name, input) }).done;
+  assert.equal(run.status, 'termine', run.error ?? '');
+  return { run, conversationId, approval: listApprovals().find((a) => a.run_id === run.id) };
+}
+const DIRECT = { ...SETTINGS, directChat: true, contacts: [{ name: 'Zoé', number: '01 99 00 00 03' }, { name: 'me', number: '01 99 00 00 04' }] };
+
+test('a number in a text: written in any usual way, and not a part of another one', () => {
+  const number = '+33199000001';
+  for (const text of ['Call 01 99 00 00 01 please', '01.99.00.00.01', 'at 20 0199000001', '+33 (0)1 99 00 00 01', '0033199000001', 'on 01 99 00 00 01 30 minutes before']) assert.ok(isWritten(number, text, 'FR'), text);
+  for (const text of ['Call 01 99 00 00 02', '01990000012', '901 99000001', '+32 01 99 00 00 01', 'Call Zoé', '']) assert.ok(!isWritten(number, text, 'FR'), text);
+  assert.ok(!isWritten(number, '01 99 00 00 01', 'BE'), 'the national way belongs to one country');
+  assert.ok(!isWritten('+493012345', '030 12345 678', 'DE'), 'a longer number is another number');
+  assert.ok(isWritten('+15550100001', 'Call (555) 010-0001', 'US'));
+});
+
+test('asked for in the chat: off by default, the request waits', async () => {
+  const { approval } = await chat('Call 01 99 00 00 01', 'phone_call', CALL);
+  assert.equal(approval!.status, 'en_attente');
+  assert.equal(leavesIn(approval!.id), null);
+});
+
+test('asked for in the chat, once turned on: the call and the SMS leave by themselves, and can be cancelled', async () => {
+  await api('PUT', '/settings', DIRECT);
+  directDelay.ms = 40;
+  const call = await chat('Call 01 99 00 00 01 to book a table', 'phone_call', CALL);
+  assert.equal(call.approval!.status, 'en_attente');
+  assert.ok(leavesIn(call.approval!.id)! > 0);
+  assert.equal(sent('/outbound-call').length, 0, 'there is time to cancel');
+  const shown = ((await app.inject({ url: '/api/approvals' })).json() as Array<{ id: number; leavesIn: number | null }>).find((a) => a.id === call.approval!.id);
+  assert.ok(shown!.leavesIn !== null);
+  await until(() => getApproval(call.approval!.id)!.status === 'acceptee');
+  assert.equal(sent('/outbound-call')[0]!.body.to_number, '+33199000001');
+  assert.equal(leavesIn(call.approval!.id), null);
+
+  // By the name of a contact, whatever the accents.
+  const sms = await chat('write to zoe that I am late', 'phone_sms', { number: 'Zoe', text: 'Late.' });
+  await until(() => getApproval(sms.approval!.id)!.status === 'acceptee');
+  assert.equal(sent('/Messages.json')[0]!.body.To, '+33199000003');
+
+  const cancelled = await chat('Text me', 'phone_sms', { number: 'me', text: 'Hello.' });
+  rejectApproval(cancelled.approval!.id);
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.equal(getApproval(cancelled.approval!.id)!.status, 'refusee');
+  assert.equal(sent('/Messages.json').length, 1);
+});
+
+test('asked for in the chat: what is not certainly yours keeps waiting', async () => {
+  await api('PUT', '/settings', DIRECT);
+  directDelay.ms = 10;
+  const waits = async (why: string, result: Promise<{ approval?: { id: number } }>) => {
+    const { approval } = await result;
+    assert.ok(approval, why);
+    assert.equal(leavesIn(approval.id), null, why);
+  };
+  await waits('another number', chat('Call 01 99 00 00 02', 'phone_call', CALL));
+  await waits('a contact you did not name', chat('Write to Louise', 'phone_sms', { number: 'Zoé', text: 'Hello' }));
+  await waits('outside content came with the message', chat('Call 01 99 00 00 01', 'phone_call', CALL, { extra: 'A page' }));
+  const { id } = createConversation('hotel', 'x');
+  markExposed(id);
+  await waits('the conversation has read outside content', chat('Call 01 99 00 00 01', 'phone_call', CALL, { conversationId: id }));
+  // Not the chat: a schedule, another agent, a run started by hand.
+  for (const trigger of ['planifie', 'agent', 'manuel', 'webhook'] as const) {
+    const run = await startRun('hotel', { trigger, task: 'Call 01 99 00 00 01', claudeCall: asking('phone_call', CALL) }).done;
+    await waits(trigger, Promise.resolve({ approval: listApprovals().find((a) => a.run_id === run.id) }));
+  }
+  assert.equal((await chat('Call 01 99 00 00 01', 'phone_call', CALL, { dryRun: true })).approval, undefined, 'a simulation asks for nothing');
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal(sent('/outbound-call').length + sent('/Messages.json').length, 0);
+});
+
+test('asked for in the chat: the same action does not leave twice for one message', async () => {
+  await api('PUT', '/settings', DIRECT);
+  directDelay.ms = 10;
+  const input = { number: CALL.number, text: 'Hello' };
+  const twice = async (params: ClaudeParams) =>
+    params.messages.length === 1
+      ? message('tool_use', ['t1', 't2'].map((id) => ({ type: 'tool_use', id, name: 'phone_sms', input })))
+      : message('end_turn', [{ type: 'text', text: 'Asked.' }]);
+  const text = 'Text 01 99 00 00 01';
+  const run = await startRun('hotel', { trigger: 'chat', task: text, conversationId: createConversation('hotel', text).id, claudeCall: twice }).done;
+  await until(() => sent('/Messages.json').length === 1);
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.deepEqual(listApprovals().filter((a) => a.run_id === run.id).map((a) => a.status).sort(), ['acceptee', 'en_attente']);
+  assert.equal(sent('/Messages.json').length, 1);
+});
+
+test('asked for in the chat: a call that cannot leave, or whose answer was interrupted, waits for you and says why', async () => {
+  await api('PUT', '/settings', DIRECT);
+  directDelay.ms = 30;
+  db().prepare("INSERT INTO phone_calls (number, callee, goal, opening, status, voice_cost, started_at) VALUES ('+33199000001', 'x', 'x', 'x', 'done', 11, ?)").run(new Date().toISOString());
+  const over = await chat('Call 01 99 00 00 01', 'phone_call', CALL);
+  await until(() => getApproval(over.approval!.id)!.result !== null);
+  assert.equal(getApproval(over.approval!.id)!.status, 'en_attente');
+  assert.match(getApproval(over.approval!.id)!.result!, /budget reached/);
+  assert.equal(leavesIn(over.approval!.id), null);
+
+  db().exec('DELETE FROM phone_calls');
+  const failing = async (params: ClaudeParams) => {
+    if (params.messages.length > 1) throw new Error('The model is down');
+    return message('tool_use', [{ type: 'tool_use', id: 't1', name: 'phone_call', input: CALL }]);
+  };
+  const text = 'Call 01 99 00 00 01';
+  const run = await startRun('hotel', { trigger: 'chat', task: text, conversationId: createConversation('hotel', text).id, claudeCall: failing }).done;
+  assert.equal(run.status, 'erreur');
+  const { id } = listApprovals().find((a) => a.run_id === run.id)!;
+  await until(() => getApproval(id)!.result !== null);
+  assert.equal(getApproval(id)!.status, 'en_attente');
+  assert.equal(sent('/outbound-call').length, 0);
+  await acceptApproval(id);
+  assert.equal(sent('/outbound-call').length, 1, 'still yours to accept');
+});
+
+test('the contacts: checked when saved, called by their name, still with your approval', async () => {
+  const saved = await api('PUT', '/settings', { ...SETTINGS, contacts: DIRECT.contacts });
+  assert.deepEqual(saved.body.settings.contacts[0], { name: 'Zoé', number: '+33 1 99 00 00 03' });
+  assert.match(phoneSms.preview!({ number: 'zoe', text: 'Hello' }, ctx), /\+33 1 99 00 00 03/);
+  assert.throws(() => phoneSms.preview!({ number: 'Louise', text: 'Hello' }, ctx), /No contact named Louise.*Zoé, me/);
+  for (const contacts of [[{ name: 'Zoé', number: '08 99 00 00 01' }], [{ name: 'Zoé', number: '01 99' }], [{ name: '12', number: CALL.number }], [{ name: 'Zoé', number: CALL.number }, { name: 'zoe', number: CALL.number }]]) {
+    assert.equal((await api('PUT', '/settings', { ...SETTINGS, contacts })).status, 400, JSON.stringify(contacts));
+  }
 });
 
 // ---- SMS

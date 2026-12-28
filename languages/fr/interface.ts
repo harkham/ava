@@ -379,6 +379,9 @@ export const fr = {
   'How to update': 'Comment mettre à jour',
   'Hide until the next version': 'Masquer jusqu’à la prochaine version',
   // pages/Approvals.tsx
+  'You asked for it: it leaves in {n} second.': 'Tu l’as demandé : départ dans {n} seconde.',
+  'You asked for it: it leaves in {n} seconds.': 'Tu l’as demandé : départ dans {n} secondes.',
+  'It did not leave by itself: {reason}': 'Elle n’est pas partie toute seule : {reason}',
   '{n} item': '{n} élément',
   '{n} items': '{n} éléments',
   '{name}: {value}': '{name} : {value}',
@@ -900,6 +903,16 @@ export const fr = {
   'A name of 11 characters at most, without accents: nobody can answer it, so give your own number at the end. Or one of your Twilio numbers that can send SMS, where names are not allowed (the United States, for example).':
     'Un nom de 11 caractères au plus, sans accent : on ne peut pas y répondre, alors donne ton propre numéro à la fin. Ou un de tes numéros Twilio qui envoie des SMS, là où les noms ne sont pas permis (aux États-Unis, par exemple).',
   'Countries Ava may call and write to': 'Pays où Ava peut appeler et écrire',
+  'Contacts': 'Contacts',
+  'Number': 'Numéro',
+  'this contact': 'ce contact',
+  'Add a contact': 'Ajouter un contact',
+  'Ava can then call them by their name. Add yourself as “me” to say “call me”.': 'Ava peut alors les appeler par leur nom. Ajoute-toi sous le nom « moi » pour dire « appelle-moi ».',
+  'Call and write without my approval when I ask for it in the chat': 'Appeler et écrire sans mon accord quand je le demande dans le chat',
+  'You have 5 seconds to cancel. It takes a message you typed, with the number or the name of a contact. Ava still waits for your approval by voice, for a scheduled agent, and once the conversation has read something from outside (a web page, an email, a file, another agent).':
+    'Tu as 5 secondes pour annuler. Il faut un message que tu as écrit, avec le numéro ou le nom d’un contact. Ava attend toujours ton accord à la voix, pour un agent programmé, et dès que la conversation a lu quelque chose d’extérieur (une page web, un email, un fichier, un autre agent).',
+  'Some countries only allow automated calls from certain numbers, or not at all: check the rules of yours first.':
+    'Certains pays n’autorisent les appels automatisés que depuis certains numéros, ou pas du tout : vérifie d’abord les règles du tien.',
   'Budget per month, in dollars': 'Budget par mois, en dollars',
   '{spent} spent this month. Once the budget is reached, calls and SMS wait. The rent of the number is not counted.':
     '{spent} dépensés ce mois-ci. Une fois le budget atteint, les appels et les SMS attendent. La location du numéro n’est pas comptée.',

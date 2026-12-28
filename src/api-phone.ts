@@ -23,7 +23,7 @@ const callView = (call: PhoneCall) => ({ ...call, readable: readableNumber(call.
 const view = () => ({
   eleven: hasSecret('phone.elevenlabs'),
   twilio: twilioAccess()?.account ?? null,
-  settings: phoneSettings(),
+  settings: { ...phoneSettings(), contacts: phoneSettings().contacts.map((c) => ({ ...c, number: readableNumber(c.number) })) },
   missing: { calls: missingForCalls(), sms: missingForSms() },
   countries: Object.keys(COUNTRIES).map((code) => ({ code, name: countryName(code) })),
   spent: spentThisMonth(),

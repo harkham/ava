@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.14.0](https://github.com/harkham/ava/compare/v0.13.0...v0.14.0) (2026-12-28)
+
+
+### Features
+
+* **chat:** read the answers aloud with an ElevenLabs voice ([#32](https://github.com/harkham/ava/issues/32)) ([b96c25c](https://github.com/harkham/ava/commit/b96c25cfffe05eb88ace7a6ca029b0e2aa7d884f))
+* **chat:** start a voice conversation without touching the screen ([b96c25c](https://github.com/harkham/ava/commit/b96c25cfffe05eb88ace7a6ca029b0e2aa7d884f))
+
 ## [0.13.0](https://github.com/harkham/ava/compare/v0.12.0...v0.13.0) (2026-12-28)
 
 

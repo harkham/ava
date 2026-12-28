@@ -12,6 +12,7 @@ import { MODELS } from './core/cost.ts';
 import { setGeneralModel, KEYS, generalModel, checkModel } from './core/providers.ts';
 import { PROVIDERS, providerOf, PROVIDER_NAME } from './core/llm.ts';
 import { db } from './core/db.ts';
+import { setupSummary } from './core/setup.ts';
 import { applyImprovement, countPendingImprovements, dismissImprovement, improve, improvementView, listImprovements, retryImprovement } from './core/improvements.ts';
 import { laboratory, startTrials } from './core/laboratory.ts';
 import { recentDecisions, saveRole, versions } from './core/memory.ts';
@@ -126,6 +127,7 @@ export async function registerApi(app: FastifyInstance): Promise<void> {
     provider: PROVIDER_NAME[providerOf(generalModel())],
     generalModel: generalModel(),
     update: updateInfo().available,
+    setup: setupSummary(),
   }));
 
   // ---- Settings: each provider's key (stored in the vault, never sent back), and the general model

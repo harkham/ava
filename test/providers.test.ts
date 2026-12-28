@@ -253,6 +253,13 @@ test('refusal, truncated response, failure, rejected key: a clear error; a stop 
   assert.match(run.error!, /OpenAI API: panne/);
   run = await launch(json({ error: { message: 'bad key', type: 'invalid_request_error', code: 'invalid_api_key' } }, 401));
   assert.match(run.error!, /OpenAI API key refused/);
+  // OpenAI says it with the status of too many requests: trying again later would not help.
+  const refused = (error: object, status: number) => new Response(JSON.stringify({ error }), { status, headers: { 'content-type': 'application/json', 'x-should-retry': 'false' } });
+  run = await launch(refused({ message: 'You exceeded your current quota', type: 'insufficient_quota', code: 'insufficient_quota' }, 429));
+  assert.equal(run.error, 'Your OpenAI account has no credit left: add some at platform.openai.com, then try again.');
+  assert.ok(!JSON.stringify(listEvents(run.id).at(-1)).includes('temporary'));
+  run = await launch(refused({ message: 'Too long.', type: 'invalid_request_error' }, 400));
+  assert.equal(run.error, 'OpenAI API (400): Too long.');
 
   // A server that does not answer: like the real fetch, the fake one aborts on cancellation.
   const { runId, done } = startRun('carnet', { trigger: 'manuel', task: 'x' });

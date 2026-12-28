@@ -1,7 +1,7 @@
 // The home page: what is happening, what is waiting for you, what is coming. Each block can be moved or hidden
 // (“Customize”).
 import { useEffect, useState, type ReactNode } from 'react';
-import { api, activityApi, toolsApi, type Diagnostic, type UpdateInfo } from '../api';
+import { api, activityApi, setupApi, toolsApi, type Diagnostic, type Overview, type SetupStep, type UpdateInfo } from '../api';
 import { HOW_TO_UPDATE } from '../version';
 import { CostChart } from '../CostChart';
 import { useFavorites } from '../favorites';
@@ -24,7 +24,7 @@ const ICON: Record<WidgetId, Parameters<typeof Icon>[0]['name']> = {
   connexions: 'tools',
 };
 
-export function TodayPage() {
+export function TodayPage({ setup, onChange }: { setup?: Overview['setup']; onChange: () => void }) {
   const { data, error, reload } = useData(api.diagnostic, [], 15000);
   const [layout, setLayout] = useState(loadLayout);
   const [editing, setEditing] = useState(false);
@@ -104,6 +104,7 @@ export function TodayPage() {
         </a>
       )}
       <PauseCards data={data} />
+      {setup && setup.left.length > 0 && <ToFinish left={setup.left} onChange={onChange} />}
       <NewVersion update={data.update} onHidden={reload} />
       {editing && (
         <div className="widget-editor">
@@ -134,6 +135,46 @@ export function TodayPage() {
         {column('right')}
       </div>
     </>
+  );
+}
+
+const LEFT: Record<SetupStep, { icon: Parameters<typeof Icon>[0]['name']; title: string; why: string; href: string }> = {
+  key: { icon: 'key', title: t('Connect a model'), why: t('Without it, your agents cannot work.'), href: '#/start/key' },
+  phone: { icon: 'phone', title: t('Put Ava on your phone'), why: t('To be told when an agent needs you.'), href: '#/start/phone' },
+  agent: { icon: 'agents', title: t('Create a first agent'), why: t('A news watch on your topics, ready in two minutes.'), href: '#/start/agent' },
+  backup: { icon: 'shield', title: t('Back Ava up every night'), why: t('An encrypted copy, in your Google Drive.'), href: '#/settings/data' },
+};
+
+/** What the first steps left aside. Each line goes away once done, or when you say you do not want it. */
+function ToFinish({ left, onChange }: { left: SetupStep[]; onChange: () => void }) {
+  const [hidden, setHidden] = useState<SetupStep[]>([]);
+  const shown = left.filter((step) => !hidden.includes(step));
+  const hide = (step: SetupStep) => {
+    setHidden([...hidden, step]);
+    void setupApi.hide(step).then(onChange, () => setHidden((all) => all.filter((s) => s !== step)));
+  };
+  if (!shown.length) return null;
+  return (
+    <section className="to-finish">
+      <h2>{t('To finish setting up')}</h2>
+      {shown.map((step) => {
+        const { icon, title, why, href } = LEFT[step];
+        return (
+          <div key={step}>
+            <a href={href}>
+              <Icon name={icon} />
+              <span><strong>{title}</strong><small>{why}</small></span>
+            </a>
+            {/* Without a model, nothing works: that line stays. */}
+            {step !== 'key' && (
+              <button className="ghost icon-only" onClick={() => hide(step)} aria-label={t('{title}: I do not want it', { title })} title={t('I do not want it')}>
+                <Icon name="close" size={17} />
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </section>
   );
 }
 

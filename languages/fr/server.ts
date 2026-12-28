@@ -205,6 +205,7 @@ export const fr = {
   '{name} API key refused: check it in Settings.': 'Clé API {name} refusée : vérifie-la dans Réglages.',
   '{name} API ({status}): {message}': 'API {name} ({status}) : {message}',
   'network': 'réseau',
+  'Your {name} account has no credit left: add some at {site}, then try again.': 'Ton compte {name} n’a plus de crédit : ajoutes-en sur {site}, puis réessaie.',
   // src/core/history.ts
   '(web search, results removed)': '(recherche web, résultats retirés)',
   '{content}\n[… shortened: old result, call the tool again if needed]': '{content}\n[… raccourci : ancien résultat, rappelle l’outil si besoin]',
@@ -300,6 +301,9 @@ export const fr = {
   'Instructions changed elsewhere. Reload before replacing them.': 'Instructions modifiées ailleurs. Recharge avant de les remplacer.',
   // src/core/templates.ts
   'Unknown template: {id}': 'Modèle inconnu : {id}',
+  // src/core/setup.ts
+  'My watch topics': 'Mes sujets de veille',
+  'This agent already exists: change its topics in the notebook.': 'Cet agent existe déjà : change ses sujets dans le carnet.',
   // src/core/notes.ts
   '(empty)': '(vide)',
   'Choose at least one agent that will read this note.': 'Choisis au moins un agent qui lira cette note.',

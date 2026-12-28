@@ -52,6 +52,13 @@ Covered by the automated tests, but not yet, or only partly, tried with the real
 - [ ] **A connection that is cut** (Drive access removed at Google, an MCP server stopped): the single notification and its
       Reconnect button on Android, then the missed work done once after reconnecting.
 
+### Installing
+
+- [ ] **The first steps**, by someone who has never seen Ava, without help: note where they stop.
+- [ ] **The phone** in the first steps, with a real Android phone and a real iPhone: the code, the installation, the
+      permission, the test, and the phone that appears on the computer's page.
+- [ ] **Tailscale**: `tailscale serve --bg 3000` with Docker, then notifications on the phone.
+
 ### On a phone
 
 - [ ] **Notifications**: “Send a test” with the app installed, the error of a scheduled agent, quiet hours and the icon badge.
@@ -63,6 +70,10 @@ Covered by the automated tests, but not yet, or only partly, tried with the real
 
 ## Platform
 
+- [ ] Easier to connect for someone without a Google Cloud project: Gmail with an app password (the server names already
+      filled in), and a calendar through its secret iCal address, read only.
+- [ ] A backup that does not need Google Drive (a local folder, or a file to download).
+- [ ] Choose the time zone in Settings (today: `FUSEAU`, then a restart).
 - [ ] Python (`uvx`) and Docker MCP packages of the registry cannot be installed (only npm and remote servers can).
 - [ ] Edit an installed MCP server from the interface (today: delete and install again).
 - [ ] Duplicate entries of the registry (the same npm package published by several publishers) are marked, not grouped.

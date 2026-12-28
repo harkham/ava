@@ -28,6 +28,7 @@ import {
 import { codes, t } from './core/language.ts';
 import { knownLanguage } from './core/hive-settings.ts';
 import { changeLanguage } from './core/registry.ts';
+import { openSetup, setupSummary } from './core/setup.ts';
 
 const COOKIE = 'hive_session';
 /** The only routes open without a session ('/*': the interface files, served by @fastify/static). */
@@ -120,9 +121,10 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
     }
     await setPassword(password);
     if (language) await changeLanguage(language);
+    openSetup();
     recordSuccess(req.ip);
     setCookie(reply, createSession(req.headers['user-agent']));
-    return { connected: true };
+    return { connected: true, setup: setupSummary()?.open ?? false };
   });
 
   // The following routes require a session (they are not in OPEN_ROUTES).

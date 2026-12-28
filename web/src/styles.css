@@ -5818,3 +5818,78 @@ button.setting-line:focus-visible { outline-offset: -2px; }
 .daily-news .badge { flex: none; }
 .daily-message { white-space: pre-line; }
 .daily-when { margin-top: 26px; }
+
+/* ---- The first steps (#/start): the card of the sign-in screen, wider, alone on the page. */
+.start-screen { display: grid; justify-items: center; align-content: start; gap: 12px; min-height: 100dvh; padding: clamp(16px, 7vh, 72px) 16px 40px; }
+.start-screen > .error-box { width: min(620px, 100%); }
+.panel.start-card { width: min(620px, 100%); padding-inline: 32px; padding-bottom: 28px; overflow: visible; }
+.start-card .login-brand { margin-inline: -32px; padding: 24px 32px; border-radius: var(--radius) var(--radius) 0 0; }
+.start-card h1 { margin-top: 6px; }
+.start-card h2 { margin: 6px 0 0; font-size: 16px; }
+.start-card .steps { gap: 10px; }
+.start-card .steps > li { padding-left: 4px; }
+.start-card .steps > li::marker { color: var(--honey); font-weight: 650; }
+.start-card .copy-line.command { justify-content: space-between; padding: 8px 8px 8px 12px; border-radius: 8px; background: var(--sunken); }
+.start-card .copy-line.command button { min-height: 32px; height: 32px; }
+
+.start-progress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.start-progress button { width: 100%; justify-content: flex-start; padding: 0; font-size: 14px; }
+.start-progress button:hover:not(:disabled) { background: none; }
+.start-progress li { border-bottom: 2px solid var(--line); }
+.start-progress li.done { border-color: color-mix(in srgb, var(--ok) 55%, var(--line)); }
+.start-progress li.current { border-color: var(--honey); }
+.start-progress li.current button { color: var(--ink); }
+.start-number { display: grid; place-items: center; flex: none; width: 24px; height: 27px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: var(--line); color: var(--ink); font: 650 12px/1 var(--sans); }
+.start-progress .current .start-number { background: var(--honey-fill); color: var(--honey-ink); }
+.start-progress .done .start-number { background: color-mix(in srgb, var(--ok) 22%, var(--surface)); color: var(--ok); }
+
+.start-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.start-choice label { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 10px; cursor: pointer; }
+.start-choice label.chosen { border-color: var(--honey); background: color-mix(in srgb, var(--honey) 8%, transparent); }
+.start-choice input { min-height: 0; margin-top: 3px; }
+.start-choice small, .start-next small, .to-finish small { display: block; color: var(--muted); font-size: 13.5px; font-weight: 400; }
+
+.start-ok { display: inline-flex; align-items: center; gap: 8px; }
+.start-ok > .icon { flex: none; color: var(--ok); }
+.start-note { display: flex; gap: 10px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--honey) 35%, var(--line)); border-radius: 10px; background: color-mix(in srgb, var(--honey) 8%, transparent); }
+.start-note > .icon { flex: none; margin-top: 3px; color: var(--honey); }
+.start-card .start-note button { display: inline; height: auto; min-height: 0; padding: 0; border: 0; color: inherit; text-decoration: underline; }
+.start-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.start-devices { display: grid; gap: 8px; padding: 12px 14px; border-radius: 10px; background: var(--sunken); }
+.start-scan { display: grid; grid-template-columns: 190px minmax(0, 1fr); align-items: center; gap: 24px; }
+.start-scan svg { width: 100%; border: 1px solid var(--line); border-radius: 10px; }
+.start-more { border: 1px solid var(--line); border-radius: 10px; }
+.start-more > summary { padding: 11px 14px; font-weight: 560; cursor: pointer; }
+.start-more > :not(summary) { margin-inline: 14px; }
+.start-more > .steps { padding-left: 20px; }
+.start-more > :last-child { margin-bottom: 14px; }
+.start-more > p { margin-bottom: 10px; }
+.start-time input { width: 140px; }
+.start-working { display: flex; align-items: center; gap: 10px; }
+.start-report { max-height: min(46vh, 420px); padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--sunken); overflow-y: auto; }
+.start-next { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.start-card .start-next button { justify-content: flex-start; gap: 12px; width: 100%; height: auto; padding: 10px 14px; border-color: var(--line); text-align: left; white-space: normal; }
+.start-next .icon { flex: none; color: var(--honey); }
+.start-foot { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.start-foot:empty { display: none; }
+/* The end: nothing is left to finish later. */
+.start-card:has(.start-next) + button { display: none; }
+
+@media (max-width: 860px) {
+  .start-screen { grid-template-rows: 1fr auto; gap: 0; padding: 0 0 max(16px, env(safe-area-inset-bottom)); background: var(--surface); }
+  .panel.start-card { align-content: start; padding: 0 18px 16px; border: 0; border-radius: 0; box-shadow: none; }
+  .start-card .login-brand { margin-inline: -18px; padding: calc(16px + env(safe-area-inset-top)) 18px 16px; border-radius: 0; }
+  .start-progress button { font-size: 13px; }
+  .start-choice, .start-scan { grid-template-columns: minmax(0, 1fr); }
+  .start-scan svg { max-width: 220px; }
+  .start-foot button { flex: 1 1 auto; }
+}
+
+/* Today: what the first steps left aside. */
+.to-finish { margin-bottom: 16px; padding: 14px 8px 6px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.to-finish h2 { margin: 0 0 4px; font-size: 16px; }
+.to-finish > div { display: flex; align-items: center; gap: 8px; }
+.to-finish > div + div { border-top: 1px solid var(--line); }
+.to-finish a { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; padding: 10px 0; color: inherit; text-decoration: none; }
+.to-finish a:hover strong { text-decoration: underline; }
+.to-finish a > .icon { flex: none; color: var(--honey); }

@@ -1,7 +1,7 @@
 import { BuildInfo } from './version';
 import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState, type TouchEvent } from 'react';
 import { api, type AuthState } from './api';
-import { ErrorBox, Icon, Logo, NotificationBell, usd, useData, useRoute, useTheme } from './lib';
+import { ErrorBox, go, Icon, Logo, NotificationBell, usd, useData, useRoute, useTheme } from './lib';
 import { Search } from './Search';
 import { AgentsPage } from './pages/Agents';
 import { NewAgentPage } from './pages/NewAgent';
@@ -26,6 +26,7 @@ const AgentPage = lazy(() => import('./pages/Agent').then(m => ({ default: m.Age
 const CallPage = lazy(() => import('./pages/Call').then(m => ({ default: m.CallPage })));
 const ImprovementPage = lazy(() => import('./pages/Improvement').then(m => ({ default: m.ImprovementPage })));
 const TodayPage = lazy(() => import('./pages/Today').then(m => ({ default: m.TodayPage })));
+const StartPage = lazy(() => import('./pages/Start').then(m => ({ default: m.StartPage })));
 const SettingsPage = lazy(() => import('./pages/Settings').then(m => ({ default: m.SettingsPage })));
 
 /** The sign-in screen as long as there is no session; it comes back as soon as a request finds the session closed. */
@@ -86,6 +87,8 @@ function swipeDown(close: () => void) {
     },
   };
 }
+
+const START_SEEN = 'ava-first-steps';
 
 function Shell() {
   const route = useRoute();
@@ -160,10 +163,21 @@ function Shell() {
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
   }, [moreOpen]);
+  // The first steps, as long as they are open: once per tab, and only from the pages Ava opens on (the installed app starts
+  // on the Chat). Then you go where you want, and Today lists what is left.
+  const home = !param && (!section || section === 'today' || section === 'chat');
+  const firstSteps = !!overview?.setup?.open;
+  useEffect(() => {
+    if (section === 'start') sessionStorage.setItem(START_SEEN, '1');
+    else if (firstSteps && home && !sessionStorage.getItem(START_SEEN)) go('/start');
+  }, [firstSteps, home, section]);
   const moreAlert = more.some((item) => 'alert' in item && item.alert);
 
+  // Alone on the screen: nothing else is of use yet.
+  if (section === 'start') return <Suspense><StartPage param={param} onChange={reload} /></Suspense>;
+
   let page;
-  if (section === 'today') page = <TodayPage />;
+  if (section === 'today') page = <TodayPage setup={overview?.setup} onChange={reload} />;
   else if (section === 'daily') page = <DailyPage onChange={reload} />;
   else if (section === 'agents' && param) page = <AgentPage key={param} id={param} tab={sub} section={route[3]} overview={overview} />;
   else if (section === 'reconnect' && param) page = <ReconnectPage key={param} connection={param} />;

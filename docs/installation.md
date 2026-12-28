@@ -5,6 +5,7 @@
 - [First settings](#first-settings)
 - [Connect your services](#connect-your-services)
 - [With Docker](#with-docker)
+- [An HTTPS address](#an-https-address)
 - [On a server](#on-a-server)
 - [Backups](#backups)
 - [Updating](#updating)
@@ -49,8 +50,37 @@ Settings go in a `.env` file in the same folder: the variables of [Configuration
 | `AVA_LISTEN` | where Ava listens on the machine: `0.0.0.0:3000` opens her to your local network, without encryption | `127.0.0.1:3000` |
 | `AVA_VERSION` | a fixed version, such as `0.5` or `0.5.0` | `latest` |
 
-**On a server with a domain**, Ava can take care of HTTPS with [Caddy](https://caddyserver.com). Point the domain to the
-server, open ports 80 and 443, then:
+Useful commands:
+- keep a copy of the vault key, created with your first API key: `docker compose exec ava cat /data/vault.key`;
+- forgotten password: `docker compose exec ava node src/forgot-password.ts`, then `docker compose logs ava`;
+- start again from nothing: `docker compose down -v` **deletes all of Ava's data**.
+
+## An HTTPS address
+
+At first, Ava only answers on the machine where she runs. A phone needs an address in `https`: without one, browsers refuse
+notifications and the installation of the app. There are two ways, and both change `HIVE_URL`, the only address the
+interface then accepts. Open Ava at the new one and sign in again.
+
+**For your devices only, with [Tailscale](https://tailscale.com/download)**: a private network between your computer and
+your phone, free for personal use. Nothing is open to the internet, but Ava only answers while the computer is on, and
+webhooks from outside cannot reach her.
+
+1. Install Tailscale on both, with the same account.
+2. On the computer, give Ava an address on that network. The command shows it, and may first ask you to allow HTTPS:
+
+   ```bash
+   tailscale serve --bg 3000
+   ```
+
+3. Tell Ava, with the address shown:
+
+   ```bash
+   echo 'HIVE_URL=https://my-computer.my-network.ts.net' >> .env
+   docker compose up -d
+   ```
+
+**With a domain, on a server**: Ava answers from everywhere, and takes care of the certificate with
+[Caddy](https://caddyserver.com). Point the domain to the server, open ports 80 and 443, then:
 
 ```bash
 echo 'HIVE_URL=https://ava.example.org' >> .env
@@ -59,10 +89,8 @@ docker compose --profile https up -d
 
 If you already have a reverse proxy, leave the profile out and point the proxy to `127.0.0.1:3000`.
 
-Useful commands:
-- keep a copy of the vault key, created with your first API key: `docker compose exec ava cat /data/vault.key`;
-- forgotten password: `docker compose exec ava node src/forgot-password.ts`, then `docker compose logs ava`;
-- start again from nothing: `docker compose down -v` **deletes all of Ava's data**.
+**Without Docker**, `npm run dev` only answers on `localhost`. Put `HIVE_URL` in `.env`, then run `npm run build` and
+`npm start`, which serves Ava on port 3000.
 
 ## Signing in
 
@@ -83,12 +111,22 @@ access to the server can therefore choose the password.
 
 ## First settings
 
-1. **The API key**: paste it in Settings → Models and data, on its provider's line. Ava checks it with a free call, then
-   encrypts it in the vault. You can also put it in `.env` (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, see
-   `.env.example`), but the one in Settings takes precedence. With both keys, you choose the general model in the same
-   place.
+After your first sign-in, Ava opens on three steps. You can skip each one, or leave with “Finish later”: Today keeps the
+list of what is left.
+
+1. **The API key**: paste it, and Ava checks it with a free call, then encrypts it in the vault. The check passes even
+   without credit on your account, which your agents need to work.
+2. **Your phone**: scan the code to open Ava there, then allow notifications. On a machine without
+   [an HTTPS address](#an-https-address), this step says how to get one.
+3. **A first agent**: write your topics and choose a time. The agent does its first news watch at once, and you read it on
+   the same page.
+
+Then, when you want:
+1. **Change the key** in Settings → Models and data, on its provider's line. You can also put it in `.env`
+   (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, see `.env.example`), but the one in Settings takes precedence. With both keys,
+   you choose the general model in the same place.
 2. **Talk to Ava** in the Chat page.
-3. **Create an agent** from Agents → New agent, with:
+3. **Create an agent** from the Library, by describing it to Ava, or from Agents → New agent, with:
    - a name;
    - a description, which tells Ava when to hand it a task;
    - a harness (the standard one, to begin with);
@@ -187,9 +225,13 @@ Without a key, one of the device's own voices reads the answers.
 
 ### Notifications on your phone
 
-Notifications require Ava to be served over HTTPS, so installed [on a server](#on-a-server). On Android, open Ava in
-Chrome and choose “Install” (or menu ⋮, “Add to Home screen”). Then, in Settings → Notifications, turn on “On this
-device” and tick the topics you want.
+Notifications require [an HTTPS address](#an-https-address). In Settings → Notifications → “Add a phone”, scan the code with
+your phone, sign in, then:
+- **on Android**, in Chrome: “Install”, then “Allow notifications”;
+- **on an iPhone**, in Safari: Share, “Add to Home Screen”, then open Ava from her icon, sign in once more and allow
+  notifications there.
+
+You then choose the topics on the phone, in Settings → Notifications.
 
 ### Your SSH servers
 
@@ -199,8 +241,8 @@ your approval. Agents that have the Servers pack can then run commands there.
 
 ## On a server
 
-Schedules, notifications and webhooks need Ava to run all the time, on a server. The simplest way is
-[Docker with a domain](#with-docker).
+Schedules and webhooks need Ava to run all the time, on a server. The simplest way is
+[Docker with a domain](#an-https-address).
 
 ### With Kubernetes (k3s)
 

@@ -3,7 +3,7 @@
 import { BuildInfo, HOW_TO_UPDATE } from '../version';
 import { useEffect, useState } from 'react';
 import { api, backupApi, chatApi, pushApi, settingsApi, activityApi, voiceApi, type ApiKeyStatus, type Personality, type Provider, type PushTopic } from '../api';
-import { ago, chooseTheme, dateTime, decimal, ErrorBox, Icon, LanguageSelect, PALETTES, Setting, SettingsGroups, Toggle, useData, usePalette, useSaver, useTheme, type Palette, type RowState, type SettingsGroup, type Theme } from '../lib';
+import { ago, chooseTheme, dateTime, decimal, ErrorBox, Icon, LanguageSelect, PALETTES, PROVIDERS, Setting, SettingsGroups, Toggle, useData, usePalette, useSaver, useTheme, type Palette, type RowState, type SettingsGroup, type Theme } from '../lib';
 import { ModelOptions, modelName } from '../models';
 import { currentSubscription, deviceIdOf, deviceLabel, pushSupported, subscribe, useInstall } from '../push';
 import { useDeviceVoices, useServerVoices, useVoicePrefs, VoiceFields, voiceSummary } from '../voice';
@@ -438,6 +438,13 @@ function DeviceRows() {
         )}
       </Setting>
 
+      <Setting
+        id="setting-phone"
+        name={t('Add a phone')}
+        info={t('A code to scan with its camera, then two taps')}
+        control={<a className="button" href="#/start/phone">{t('Add')}</a>}
+      />
+
       {others.length > 0 && (
         <Setting id="setting-devices" name={t('Other devices')} info={others.map((d) => d.label).join(', ')}>
           <ul className="device-list">
@@ -523,11 +530,6 @@ function QuietRows() {
 }
 
 // ---- Models and data
-
-const PROVIDERS: Array<{ id: Provider; name: string; env: string; example: string; site: string; url: string }> = [
-  { id: 'anthropic', name: 'Claude', env: 'ANTHROPIC_API_KEY', example: 'sk-ant-…', site: 'platform.claude.com', url: 'https://platform.claude.com' },
-  { id: 'openai', name: 'OpenAI', env: 'OPENAI_API_KEY', example: 'sk-…', site: 'platform.openai.com', url: 'https://platform.openai.com/api-keys' },
-];
 
 /** The model the agents follow, then the key of each provider. */
 function ModelsRows({ onChange }: { onChange: () => void }) {

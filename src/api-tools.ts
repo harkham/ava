@@ -254,8 +254,8 @@ export async function registerToolsApi(app: FastifyInstance): Promise<void> {
     }
   });
   // A Google account for mail or the calendar (Tools → Mail, Tools → Google Calendar): same OAuth client and same return address
-  // as Drive. ?rights=send,read,calendar: what is asked of Google. ?account=<number>: “Reconnect” this account, Google
-  // suggests its address; without rights, those it has.
+  // as Drive. ?rights=send,read,calendar,events: what is asked of Google. ?account=<number>: “Reconnect” this account,
+  // Google suggests its address; without rights, those it has.
   app.get('/api/oauth/google/mail/start', async (req, reply) => {
     const { account: id, rights } = z
       .object({ account: z.coerce.number().int().optional(), rights: z.string().transform((list) => list.split(',')).pipe(z.array(z.enum(RIGHTS)).min(1)).optional() })
@@ -282,7 +282,7 @@ export async function registerToolsApi(app: FastifyInstance): Promise<void> {
         }
         const { account, reconnected } = connectGoogleMailAccount(result.email, result.refreshToken, rightsOf(result.granted));
         const text = reconnected ? t('The Google account {from_address} is reconnected.', { from_address: account.from_address }) : t('Google account added: {from_address}.', { from_address: account.from_address });
-        const missing = result.missing.length > 0 ? ` ${t('Not granted at Google: {rights}.', { rights: rightsText(rightsOf(result.missing)) })}` : '';
+        const missing = result.missing.length > 0 ? ` ${t('Not granted at Google: {rights}.', { rights: rightsText(result.missing) })}` : '';
         return reply.redirect(`${config.publicUrl}/#/tools/mail-ok/${encodeURIComponent(text + missing)}`);
       }
       return reply.redirect(`${config.publicUrl}/#/tools/google-ok`);

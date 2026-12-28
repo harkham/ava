@@ -285,8 +285,8 @@ test('an agent that is no longer scheduled is no longer paused', async () => {
 
 test('what an agent needs: its model, the services of its tools; one Google account that works is enough', async () => {
   assert.deepEqual(neededConnections(getReadyAgent('offres')), [['model:anthropic'], ['mcp:emploi']]);
-  const { account: a } = connectGoogleMailAccount('camille@example.org', 'jeton-a', { send: true, read: true, calendar: false });
-  const { account: b } = connectGoogleMailAccount('travail@example.org', 'jeton-b', { send: false, read: true, calendar: false });
+  const { account: a } = connectGoogleMailAccount('camille@example.org', 'jeton-a', { send: true, read: true, calendar: false, events: false });
+  const { account: b } = connectGoogleMailAccount('travail@example.org', 'jeton-b', { send: false, read: true, calendar: false, events: false });
   setAgentToolSettings('offres', [{ key: 'pack:mail:mail_chercher', access: 'lecture' }, { key: 'pack:google-drive:drive_lire', access: 'lecture' }]);
   // Drive was never connected here: nothing is cut.
   assert.deepEqual(neededConnections(getReadyAgent('offres')), [['model:anthropic'], [`mail:${a.id}`, `mail:${b.id}`]]);

@@ -10,7 +10,7 @@ import { after, before, beforeEach, test } from 'node:test';
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'hive-mail-read-'));
 
 const base64url = (text: string | Buffer) => Buffer.from(text).toString('base64url');
-const SCOPES = { send: 'https://www.googleapis.com/auth/gmail.send', read: 'https://www.googleapis.com/auth/gmail.readonly', calendar: 'https://www.googleapis.com/auth/calendar.readonly' };
+const SCOPES = { send: 'https://www.googleapis.com/auth/gmail.send', read: 'https://www.googleapis.com/auth/gmail.readonly', calendar: 'https://www.googleapis.com/auth/calendar.readonly', events: 'https://www.googleapis.com/auth/calendar.events' };
 
 /** The fake Google: each call is recorded. */
 const calls: URL[] = [];
@@ -244,11 +244,11 @@ test('the rights: what is ticked is asked of Google, and what Google grants is w
 
   // The calendar unticked on Google's screen: the account is added without it, and Ava says so.
   assert.match(decodeURIComponent(await comeBack(start.headers.location as string, ['read'])), /Google account added: camille@example\.com\. Not granted at Google: read the calendar\./);
-  assert.deepEqual(rights(), { send: false, read: true, calendar: false });
+  assert.deepEqual(rights(), { send: false, read: true, calendar: false, events: false });
   assert.throws(() => checkOutgoing({}, null), /No mail account configured/, 'an account that only reads does not send');
   // Everything unticked: nothing changes.
   assert.match(decodeURIComponent(await connect('rights=read,calendar', [])), /did not grant any permission/);
-  assert.deepEqual(rights(), { send: false, read: true, calendar: false });
+  assert.deepEqual(rights(), { send: false, read: true, calendar: false, events: false });
 });
 
 test('adding again an address that is already there never takes away its rights; “Access” does what is ticked', async () => {
@@ -257,18 +257,27 @@ test('adding again an address that is already there never takes away its rights;
   assert.match(again, /^https:\/\/accounts\.google\.com\//);
   assert.deepEqual(scopesOf(again), [SCOPES.read, SCOPES.calendar, 'openid', 'email']);
   assert.equal(new URL(again).searchParams.get('login_hint'), 'camille@example.com');
-  assert.deepEqual(rights(), { send: false, read: true, calendar: false }, 'unchanged until Google has granted both');
+  assert.deepEqual(rights(), { send: false, read: true, calendar: false, events: false }, 'unchanged until Google has granted both');
   assert.match(decodeURIComponent(await comeBack(again, ['read', 'calendar'])), /is reconnected\.$/);
-  assert.deepEqual(rights(), { send: false, read: true, calendar: true });
+  assert.deepEqual(rights(), { send: false, read: true, calendar: true, events: false });
 
   // From the account itself: a right can be taken away. Without rights in the address, those it has.
   const { id } = listMailAccounts()[0]!;
   const same = await app.inject({ url: `/api/oauth/google/mail/start?account=${id}` });
   assert.deepEqual(scopesOf(same.headers.location as string), [SCOPES.read, SCOPES.calendar, 'openid', 'email']);
   await connect(`account=${id}&rights=calendar`, ['calendar']);
-  assert.deepEqual(rights(), { send: false, read: false, calendar: true });
+  assert.deepEqual(rights(), { send: false, read: false, calendar: true, events: false });
   await assert.rejects(search(), /No mail account that Ava may read/);
   await assert.rejects(read(`${id}-m1`), /may not read the emails of “Gmail”/);
+
+  // Adding and changing events goes with the calendar: alone, it is as if it had not been granted.
+  await connect(`account=${id}&rights=read,calendar,events`, ['read', 'calendar', 'events']);
+  assert.deepEqual(rights(), { send: false, read: true, calendar: true, events: true });
+  assert.match(decodeURIComponent(await connect(`account=${id}&rights=calendar,events`, ['events'])), /did not grant any permission/);
+  assert.deepEqual(rights(), { send: false, read: true, calendar: true, events: true }, 'unchanged');
+  assert.match(decodeURIComponent(await connect(`account=${id}&rights=read,calendar,events`, ['read', 'events'])), /Not granted at Google: read the calendar, add and change events\./);
+  assert.match(decodeURIComponent(await connect(`account=${id}&rights=calendar,events`, ['calendar'])), /Not granted at Google: add and change events\./);
+  assert.deepEqual(rights(), { send: false, read: false, calendar: true, events: false });
   await connect(`account=${id}&rights=send,read,calendar`, ['send', 'read', 'calendar']);
 });
 
@@ -301,7 +310,7 @@ test('Gmail: the search, without the emails you sent, and an email in full with 
 test('IMAP: an SMTP account reads with its own server, inbox read-only; accents, charsets and attachments', async () => {
   const created = (await app.inject({ method: 'POST', url: '/api/mail/accounts', payload: { ...smtp, imapHost: 'imap.example.net' } })).json();
   const account = created.accounts.find((a: { label: string }) => a.label === 'Association');
-  assert.deepEqual([account.rights, account.imap_host, account.imap_port], [{ send: true, read: true, calendar: false }, 'imap.example.net', 993]);
+  assert.deepEqual([account.rights, account.imap_host, account.imap_port], [{ send: true, read: true, calendar: false, events: false }, 'imap.example.net', 993]);
 
   const { messages } = await search({ compte: 'association', texte: 'échéance "janvier"', depuis: '2026-12-10' });
   assert.deepEqual(messages, [

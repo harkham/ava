@@ -5,11 +5,15 @@ import { api, chatApi, type ChatMessage, type Conversation, type ConversationAbo
 import { ApprovalCard, DecideAll, STATUS_LABEL, useDecisions } from './Approvals';
 import { Markdown } from '../markdown';
 import { ago, base64Of, duration, ErrorBox, FileChips, go, HexGlyph, Icon, Logo, NotificationBell, useData, usd } from '../lib';
+import { takeShared, type Shared } from '../share';
 import { DICTATION_ERRORS, SpeechRecognitionApi, useHandsFree, useVoiceConversation, VoiceStage, voiceSupported, type Dictation } from '../voice';
 import { locale, t, tn, tr } from '../language';
 
-/** listen: start a voice conversation right away (#/chat/voice, the shortcut of the installed app). */
-export function ChatPage({ id, aboutRunId, listen = false, overview }: { id?: number; aboutRunId?: number; listen?: boolean; overview?: Overview }) {
+/**
+ * listen: start a voice conversation right away (#/chat/voice, the shortcut of the installed app). shared: take what
+ * another app has just shared (#/chat/share).
+ */
+export function ChatPage({ id, aboutRunId, listen = false, shared = false, overview }: { id?: number; aboutRunId?: number; listen?: boolean; shared?: boolean; overview?: Overview }) {
   const [query, setQuery] = useState('');
   const [archived, setArchived] = useState(false);
   const [offset, setOffset] = useState(0);
@@ -81,15 +85,34 @@ export function ChatPage({ id, aboutRunId, listen = false, overview }: { id?: nu
     };
   }, [id]);
 
+  // What was shared, until the message leaves: Ava then treats the conversation as holding outside content.
+  const [gift, setGift] = useState<Shared>();
+  useEffect(() => {
+    if (!shared) return;
+    // Not during the effect: React runs it twice in development, and it can only be taken once.
+    const timer = setTimeout(() => {
+      void takeShared().then((taken) => {
+        if (taken) setGift(taken);
+        else setError(t('Nothing arrived: share it again, or attach it here.'));
+        // The address is used once: going back or reloading does not look for it again.
+        window.location.replace('#/chat');
+      });
+    });
+    return () => clearTimeout(timer);
+  }, [shared]);
+  useEffect(() => {
+    if (id !== undefined) setGift(undefined);
+  }, [id]);
+
   /** Sends a message (voice: dictated in a voice conversation) and returns the run that answers it. */
   async function send(message: string, attached: File[], voice = false): Promise<number> {
     const files = await Promise.all(attached.map(async (file) => ({ name: file.name, type: file.type, data: await base64Of(file) })));
     if (id === undefined) {
-      const started = await chatApi.start(message, files, { runId: aboutRunId }, voice);
+      const started = await chatApi.start(message, files, { runId: aboutRunId }, { voice, shared: !!gift });
       go(`/chat/${started.id}`);
       return started.runId;
     }
-    const { runId } = await chatApi.send(id, message, files, voice);
+    const { runId } = await chatApi.send(id, message, files, { voice });
     refresh.current?.();
     return runId;
   }
@@ -225,6 +248,7 @@ export function ChatPage({ id, aboutRunId, listen = false, overview }: { id?: nu
               draftPrompt={draftPrompt}
               clearPrompt={() => setDraftPrompt('')}
               suggest={id === undefined && aboutRunId === undefined}
+              gift={gift}
               onSend={(message, files) => send(message, files).then(() => {})}
               onVoice={voiceSupported ? voice.start : undefined}
               drafting={drafting}
@@ -467,11 +491,19 @@ const suggestions = [
   ['chart', t('Track costs'), t('How much have my agents cost this month? Rank them by spending and point out any cap that is close.')],
 ] as const;
 
+/** For what was shared: the usual requests, which stay to be sent. */
+const giftPrompts = [
+  ['document', t('Sum it up'), t('Sum this up in a few lines: what matters, and what I have to do.')],
+  ['notes', t('Keep it in the notebook'), t('Keep this in the notebook.')],
+  ['bell', t('Remind me tomorrow'), t('Remind me of this tomorrow at 9 am.')],
+] as const;
+
 export function Composer({
   busy,
   draftPrompt,
   clearPrompt,
   suggest,
+  gift,
   onSend,
   onVoice,
   drafting,
@@ -482,6 +514,8 @@ export function Composer({
   draftPrompt: string;
   clearPrompt: () => void;
   suggest: boolean;
+  /** What another app shared: placed in the message, with what can be done with it. */
+  gift?: Shared;
   onSend: (message: string, files: File[]) => Promise<void>;
   /** Starts the voice conversation (absent if the browser cannot listen and speak). */
   onVoice?: () => void;
@@ -510,6 +544,12 @@ export function Composer({
     clearPrompt();
     area.current?.focus();
   }, [draftPrompt]);
+
+  useEffect(() => {
+    if (!gift) return;
+    setText(gift.text);
+    addFiles(gift.files);
+  }, [gift]);
 
   // Leaving the page turns off the microphone.
   useEffect(() => () => dictation.current?.abort(), []);
@@ -719,6 +759,15 @@ export function Composer({
           <Icon name="send" size={18} />
         </button>
       </div>
+      {gift && !listening && giftPrompts.every(([, , prompt]) => !text.startsWith(prompt)) && (
+        <div className="chat-suggestions">
+          {giftPrompts.map(([icon, label, prompt]) => (
+            <button key={icon} type="button" onClick={() => { setText([prompt, text.trim()].filter(Boolean).join('\n\n')); area.current?.focus(); }}>
+              <Icon name={icon} size={16} />{label}
+            </button>
+          ))}
+        </div>
+      )}
       {suggest && !text && !files.length && !listening ? (
         <div className="chat-suggestions">
           {suggestions.map(([icon, label, prompt]) => (

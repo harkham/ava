@@ -15,6 +15,7 @@ import { purgeSettledFiles } from './core/run-files.ts';
 import { reviewAgents, reviewIfNeeded } from './core/pauses.ts';
 import { purgePhoneDetail, resumeCalls } from './core/phone.ts';
 import { expireOrphanQuestions } from './core/questions.ts';
+import { sendDueReminders } from './core/reminders.ts';
 import { refreshSchedules } from './core/scheduler.ts';
 import { startBackups } from './core/backup.ts';
 import { flushHeld } from './core/push.ts';
@@ -60,6 +61,10 @@ const everyMinute = async () => {
   if (!dailySoon()) await flushHeld();
 };
 new Cron('30 * * * * *', { protect: true }, () => void everyMinute().catch((error) => console.error('[notifications]', error)));
+// The reminders whose time has come, including those missed while Ava was off.
+const remind = () => sendDueReminders().catch((error) => console.error('[reminders]', error));
+void remind();
+new Cron('*/15 * * * * *', { protect: true }, remind);
 // The details of old logs, if a duration is chosen in Settings (after the 3:00 backup).
 new Cron('30 4 * * *', { timezone: config.timezone, protect: true }, () => {
   const runs = purgeJournals();

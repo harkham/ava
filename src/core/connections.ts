@@ -48,7 +48,8 @@ export function neededConnections(agent: ReadyAgent): string[][] {
   };
   if (tools.has('mail_envoyer')) accounts('send');
   if (tools.has('mail_chercher') || tools.has('mail_lire')) accounts('read');
-  if (getPack('agenda')!.tools.some((tool) => tools.has(tool.name))) accounts('calendar');
+  if (tools.has('agenda_lire')) accounts('calendar');
+  if (tools.has('calendar_create') || tools.has('calendar_update')) accounts('events');
   for (const id of servers) groups.push([`mcp:${id}`]);
   return groups;
 }

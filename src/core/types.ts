@@ -101,6 +101,11 @@ export interface ToolDef<S extends z.ZodObject = z.ZodObject> {
    */
   approvalOnly?: boolean;
   /**
+   * Whether this very call waits for your approval although the tool runs directly: only a part of what it does calls for
+   * it (a reminder that phones you). The exceptions below apply to it too.
+   */
+  needsApproval?(input: z.infer<S>): boolean;
+  /**
    * Whether you let this very call run right away, wherever it comes from and whatever was read before: only for what
    * reaches nobody but you (an SMS to your own number).
    */
@@ -124,7 +129,7 @@ export interface ToolDef<S extends z.ZodObject = z.ZodObject> {
   onlyYou?: boolean;
   run(input: z.infer<S>, ctx: ToolContext): unknown | Promise<unknown>;
   /** Optional: a sentence that describes the call, shown in “Approvals” (e.g. “Delete note #3 "Shopping"”). */
-  preview?(input: z.infer<S>, ctx: ToolContext): string;
+  preview?(input: z.infer<S>, ctx: ToolContext): string | Promise<string>;
   /**
    * Tool run by the model's API itself (web search…): its definition for a given model, in Claude's format. Ava only
    * declares it; run() is never called (see defineServerTool).

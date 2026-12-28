@@ -216,8 +216,11 @@ country: some allow automated calls only from certain numbers.
 ### Google Calendar
 
 With the OAuth client created above and the Google Calendar API enabled, open Tools → Google Calendar and add a Google
-account, or allow the calendar for one that already sends email. Ava reads the calendars shown in your Google Calendar,
-and cannot change them.
+account, or allow the calendar for one that already sends email. Ava reads the calendars shown in your Google Calendar.
+
+To let her add and change events, press “Allow changes” and accept it at Google. Then turn on `calendar_create` and
+`calendar_update` in the Tools tab of the agent, Ava for example. Every change waits for your approval, and Ava never
+deletes an event.
 
 ### Voice
 
@@ -246,6 +249,10 @@ your phone, sign in, then:
   notifications there.
 
 You then choose the topics on the phone, in Settings → Notifications.
+
+Once Ava is installed on Android, she is also in the “Share” list of the other apps. If the app was already installed
+before an update that adds this, Chrome shows it after a day or two; removing the app and installing it again shows it
+right away.
 
 ### Your SSH servers
 

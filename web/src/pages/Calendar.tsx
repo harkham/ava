@@ -1,4 +1,4 @@
-// The calendar: what the agents did, and what they will do according to their schedules, day by day.
+// The calendar: what the agents did, what they will do according to their schedules, and your reminders, day by day.
 import { useState } from 'react';
 import { activityApi } from '../api';
 import { dayKey, entriesByDay, monthGrid, type DayEntry } from '../calendar';
@@ -38,7 +38,7 @@ export function CalendarPage() {
       <header className="page-head hex-field">
         <div>
           <h1>{t('Calendar')}</h1>
-          <p className="lead">{t('What your agents have done, and what they will do on their schedules. Chat and handed-over tasks not included.')}</p>
+          <p className="lead">{t('What your agents have done, what they will do on their schedules, and your reminders. Chat and handed-over tasks not included.')}</p>
         </div>
         <div className="head-actions calendar-nav">
           <button className="icon-only" onClick={() => shift(-1)} aria-label={t('Previous month')}>
@@ -121,6 +121,7 @@ export function CalendarPage() {
         <span className="calendar-entry ok">{t('Done')}</span>
         <span className="calendar-entry bad">{t('Error##state')}</span>
         <span className="calendar-entry planned">{t('Planned')}</span>
+        <a href="#/reminders">{t('My reminders')}</a>
       </p>
     </>
   );

@@ -13,6 +13,7 @@ import { registerMailApi } from './api-mail.ts';
 import { registerFilesApi } from './api-files.ts';
 import { registerPhoneApi } from './api-phone.ts';
 import { registerPushApi } from './api-push.ts';
+import { registerRemindersApi } from './api-reminders.ts';
 import { registerServersApi } from './api-servers.ts';
 import { registerSetupApi } from './api-setup.ts';
 import { registerActivityApi } from './api-activity.ts';
@@ -58,7 +59,12 @@ export async function buildApp(options: { webDist?: string } = {}): Promise<Fast
   await registerServersApi(app);
   await registerPhoneApi(app);
   await registerActivityApi(app);
+  await registerRemindersApi(app);
   await registerSetupApi(app);
+
+  // “Share” to the installed app (manifest.webmanifest): its service worker keeps what is shared on the device and opens
+  // the Chat (web/public/sw.js). Without it, nothing is read here: the Chat opens, and says that nothing arrived.
+  app.post('/share', { onRequest: async (_req, reply) => reply.redirect('/#/chat/share', 303) }, async () => undefined);
 
   // In production, the server also serves the built interface (npm run build). Locally, Vite does (port 5173).
   if (fs.existsSync(webDist)) {

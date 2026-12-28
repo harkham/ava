@@ -147,6 +147,34 @@ export async function checkInterface({ send, evaluate, address, conversation, re
       await wait('!!document.querySelector("form.decide-all input")');
       await inspect('decline-all');
     }
+    // An agent that Ava wants to change: what changes, then the lines that go and those that come.
+    await wait('!!document.querySelector(".approval .changes .ajout")');
+    assert.match(await evaluate('document.querySelector(".approval:has(.changes)").innerText'), /Schedule: 0 7 \* \* 1 → 0 7 \* \* 1-5/);
+    await evaluate('document.querySelector(".approval:has(.changes)").scrollIntoView()');
+    await evaluate('scrollBy(0, -80)');
+    await inspect('agent-change');
+    // A reminder added by hand, another one already sent: “again in…”, then both deleted.
+    await page('#/reminders', '.reminders form');
+    await input('.reminders form input:not([type])', 'Take out the bins ' + width);
+    await click('Add');
+    await wait('document.querySelector(".reminder-row strong")?.textContent === "Take out the bins ' + width + '"');
+    // The calendar and Today have it too.
+    await page('#/calendar', '.calendar-day[aria-label*="Take out the bins"]');
+    await evaluate(`document.querySelector('.calendar-day[aria-label*="Take out the bins"]').click()`);
+    await wait(`!!document.querySelector('.calendar-detail a[href^="#/reminders/"]')`);
+    await inspect('calendar');
+    await page('#/today', '.today-row[href^="#/reminders/"]');
+    await evaluate(`document.querySelector('.today-row[href^="#/reminders/"]').scrollIntoView({ block: 'center' })`);
+    await inspect('today-reminder');
+    const sent = await evaluate(`fetch('/api/reminders').then((r) => r.json()).then((view) => view.sent[0].id)`);
+    await page('#/reminders/' + sent, '.reminder-open');
+    await inspect('reminders');
+    await click('In 1 hour');
+    await wait('document.querySelectorAll(".reminders > section:nth-of-type(2) .reminder-row").length === 2');
+    for (let left = 2; left > 0; left--) {
+      await evaluate('document.querySelector(".reminders > section:nth-of-type(2) .reminder-row button").click()');
+      await wait('document.querySelectorAll(".reminders > section:nth-of-type(2) .reminder-row").length === ' + (left - 1));
+    }
     await page('#/settings', 'select:has(option[lang])');
     await evaluate('document.querySelector("select:has(option[lang])").scrollIntoView({ block: "center" })');
     await inspect('settings');
@@ -181,6 +209,14 @@ export async function checkInterface({ send, evaluate, address, conversation, re
     await inspect('google-calendar');
     await click('Allow the calendar');
     assert.equal(await tickedRights(), 'send,read,calendar');
+    // Changing events goes with the calendar: ticked with it, and unticked with it.
+    const right = (name: string) => `[...document.querySelectorAll('.google-rights label')].find((l) => l.innerText.includes(${JSON.stringify(name)})).querySelector('input')`;
+    await evaluate(right('Add and change events') + '.click()');
+    assert.equal(await tickedRights(), 'send,read,calendar,events');
+    await evaluate('document.querySelector(".google-rights").scrollIntoView({ block: "center" })');
+    await inspect('calendar-rights');
+    await evaluate(right('Read the calendar') + '.click()');
+    assert.equal(await tickedRights(), 'send,read');
     await evaluate(source('Google Calendar') + '.click()');
     // An address from before version 0.3, as in an old notification.
     await page('#/laboratoire/' + report, '.lab-source');
@@ -224,6 +260,28 @@ export async function checkInterface({ send, evaluate, address, conversation, re
     await wait('!!document.querySelector(".exchange:last-child .chat-reply.termine")');
     await wait('performance.getEntriesByType("resource").some(r => r.name.includes("/stream?"))');
     await inspect('chat');
+    // “Share” → Ava, as Android sends it: the form goes to the service worker, and the Chat has it in its message box.
+    await evaluate('new Promise((ready) => { const check = () => (navigator.serviceWorker.controller ? ready(true) : setTimeout(check, 100)); check(); })');
+    await evaluate(`(() => {
+      const form = Object.assign(document.createElement('form'), { method: 'POST', action: '/share', enctype: 'multipart/form-data' });
+      const field = (name, value) => form.append(Object.assign(document.createElement('input'), { name, value }));
+      field('title', 'Opening hours');
+      field('text', 'https://library.example.org/hours');
+      const files = Object.assign(document.createElement('input'), { type: 'file', name: 'files' });
+      const chosen = new DataTransfer();
+      chosen.items.add(new File(['Open on Saturday'], 'hours.txt', { type: 'text/plain' }));
+      files.files = chosen.files;
+      form.append(files);
+      document.body.append(form);
+      form.submit();
+    })()`);
+    await wait('document.querySelector(".chat-composer textarea")?.value.includes("library.example.org")');
+    assert.equal(await evaluate('document.querySelector(".chat-composer textarea").value'), 'Opening hours\nhttps://library.example.org/hours');
+    assert.match(await evaluate('document.querySelector(".chat-composer").innerText'), /hours\.txt/);
+    assert.equal(await evaluate('location.hash'), '#/chat');
+    await click('Remind me tomorrow');
+    assert.match(await evaluate('document.querySelector(".chat-composer textarea").value'), /^Remind me of this tomorrow at 9 am\.\n\nOpening hours/);
+    await inspect('share');
     // Without a press, with the fake microphone, in a page that believes it is the installed app: the shortcut, then the
     // opening on the Chat once it is turned on in Settings, but not a reload.
     const handsFree = await send('Page.addScriptToEvaluateOnNewDocument', {

@@ -527,7 +527,7 @@ test('any call of the chat, once turned on: whatever was read and whoever gave t
 test('the contacts: checked when saved, called by their name, still with your approval', async () => {
   const saved = await api('PUT', '/settings', { ...SETTINGS, contacts: DIRECT.contacts });
   assert.deepEqual(saved.body.settings.contacts[0], { name: 'Zoé', number: '+33 1 99 00 00 03' });
-  assert.match(phoneSms.preview!({ number: 'zoe', text: 'Hello' }, ctx), /\+33 1 99 00 00 03/);
+  assert.match(await phoneSms.preview!({ number: 'zoe', text: 'Hello' }, ctx), /\+33 1 99 00 00 03/);
   assert.throws(() => phoneSms.preview!({ number: 'Louise', text: 'Hello' }, ctx), /No contact named Louise.*Zoé, Sam/);
   for (const contacts of [[{ name: 'Zoé', number: '08 99 00 00 01' }], [{ name: 'Zoé', number: '01 99' }], [{ name: '12', number: CALL.number }], [{ name: 'Zoé', number: CALL.number }, { name: 'zoe', number: CALL.number }]]) {
     assert.equal((await api('PUT', '/settings', { ...SETTINGS, contacts })).status, 400, JSON.stringify(contacts));
@@ -539,12 +539,12 @@ test('your own number: “me” for the agents, with your approval, except in th
   assert.throws(() => phoneSms.preview!({ number: 'me', text: 'Hello' }, ctx), /has not saved their own number/);
   // Saved as a contact before this setting existed: still works.
   await api('PUT', '/settings', { ...SETTINGS, contacts: [{ name: 'me', number: '01 99 00 00 04' }] });
-  assert.match(phoneSms.preview!({ number: 'me', text: 'Hello' }, ctx), /\+33 1 99 00 00 04/);
+  assert.match(await phoneSms.preview!({ number: 'me', text: 'Hello' }, ctx), /\+33 1 99 00 00 04/);
 
   const saved = await api('PUT', '/settings', { ...SETTINGS, ownNumber: '01 99 00 00 04' });
   assert.equal(saved.body.settings.ownNumber, '+33 1 99 00 00 04');
   assert.equal((await api('PUT', '/settings', saved.body.settings)).status, 200, 'the form sends back what it shows');
-  assert.match(phoneSms.preview!({ number: 'Me', text: 'Hello' }, ctx), /\+33 1 99 00 00 04/);
+  assert.match(await phoneSms.preview!({ number: 'Me', text: 'Hello' }, ctx), /\+33 1 99 00 00 04/);
   const id = await request('phone_sms', { number: 'me', text: 'Hello' });
   assert.equal(getApproval(id)!.status, 'en_attente');
   await acceptApproval(id);

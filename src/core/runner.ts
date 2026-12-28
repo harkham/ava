@@ -84,6 +84,8 @@ export interface StartOptions {
    * countdown would be hidden.
    */
   voice?: boolean;
+  /** The message carries something shared from another app: outside content, whatever its text says. */
+  shared?: boolean;
 }
 
 /** Beyond this, an agent can no longer hand over a task: it keeps them from passing the buck forever. */
@@ -146,11 +148,11 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
   const attachments = options.attachments ?? [];
   saveAttachments(runId, attachments);
   for (const file of options.files ?? []) saveRunFile(runId, file.name, file.mediaType, file.data, 'depose');
-  // The agent's protection: what triggered the run (webhook, something new), its files or its conversation may hold
-  // outside content; after that, its tools and its web searches.
+  // The agent's protection: what triggered the run (webhook, something new), its files, what was shared or its conversation
+  // may hold outside content; after that, its tools and its web searches.
   const guard: Guard = {
     active: settings.guarded || !!options.guarded,
-    exposed: !!options.extra || attachments.length > 0 || !!options.files?.length || !!conversation?.about ||
+    exposed: !!options.extra || !!options.shared || attachments.length > 0 || !!options.files?.length || !!conversation?.about ||
       (options.conversationId !== undefined && isExposed(options.conversationId)) || options.trigger === 'agent',
   };
   // Only a message you wrote in the chat can stand for your approval. The one of a task handed over was written by Ava.
@@ -187,7 +189,8 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
         claudeCall: options.claudeCall,
         parentRunId: runId,
         depth: depth + 1,
-        guarded: guard.active && guard.exposed && !verbatim,
+        // What you shared from another app is in the message too, and you did not write it.
+        guarded: guard.active && guard.exposed && (!verbatim || !!options.shared),
       });
       const target = getAgent(targetId)?.def?.name ?? targetId;
       recordEvent(runId, 'sous_execution', t('Task handed to {target} (run #{runId})', { target, runId: child.runId }), { runId: child.runId, agentId: targetId });

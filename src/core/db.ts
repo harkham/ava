@@ -633,6 +633,27 @@ const migrations: string[] = [
     sent_at  TEXT NOT NULL
   );
   `,
+  `
+  -- What Ava must remind you of (reminders.ts). The notification always goes out; channel is what is added to it.
+  -- agent_id is null for a reminder written on its page. The devices already subscribed receive them: each one can turn
+  -- them off in Settings.
+  CREATE TABLE reminders (
+    id          INTEGER PRIMARY KEY,
+    agent_id    TEXT,
+    text        TEXT NOT NULL,
+    due_at      TEXT NOT NULL,
+    channel     TEXT NOT NULL,                  -- notification | sms | call
+    created_at  TEXT NOT NULL,
+    notified_at TEXT,
+    done_at     TEXT,                           -- the SMS or the call too, or nothing more to do
+    problem     TEXT                            -- why the SMS or the call did not go out
+  );
+  UPDATE push_devices SET topics = json_insert(topics, '$[#]', 'reminder') WHERE json_valid(topics) AND json_array_length(topics) > 0;
+  -- The call of a reminder: its report does not come back as a notification.
+  ALTER TABLE phone_calls ADD COLUMN reminder_id INTEGER;
+  -- A Google account whose events Ava may add and change (calendar.ts).
+  ALTER TABLE mail_accounts ADD COLUMN can_events INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 let database: DatabaseSync | undefined;

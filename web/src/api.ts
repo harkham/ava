@@ -510,6 +510,8 @@ export interface MailRights {
   send: boolean;
   read: boolean;
   calendar: boolean;
+  /** Add and change events: with calendar only. */
+  events: boolean;
 }
 export interface MailAccount {
   id: number;
@@ -688,10 +690,11 @@ export const chatApi = {
     request<ConversationDetail>('GET', `/api/conversations/${id}${visible ? '?visible=1' : ''}`),
   // about: the conversation starts from a report (“Discuss”) or answers the message of the day, attached to the message.
   // voice: dictated in a voice conversation (Ava replies in short sentences, read aloud).
-  start: (message: string, files: ChatFile[] = [], about: { runId?: number; day?: boolean } = {}, voice = false) =>
-    request<{ id: number; runId: number }>('POST', '/api/conversations', { message, files, aboutRunId: about.runId, aboutDay: about.day, voice }),
-  send: (id: number, message: string, files: ChatFile[] = [], voice = false) =>
-    request<{ runId: number }>('POST', `/api/conversations/${id}/messages`, { message, files, voice }),
+  // shared: its text or its files come from another app (“Share”).
+  start: (message: string, files: ChatFile[] = [], about: { runId?: number; day?: boolean } = {}, { voice = false, shared = false } = {}) =>
+    request<{ id: number; runId: number }>('POST', '/api/conversations', { message, files, aboutRunId: about.runId, aboutDay: about.day, voice, shared }),
+  send: (id: number, message: string, files: ChatFile[] = [], { voice = false, shared = false } = {}) =>
+    request<{ runId: number }>('POST', `/api/conversations/${id}/messages`, { message, files, voice, shared }),
   remove: (id: number) => request<{ ok: boolean }>('DELETE', `/api/conversations/${id}`),
   // Ava's personality (Settings): when empty, the tone is that of her role.
   personality: () => request<Personality>('GET', '/api/chat/personality'),
@@ -737,8 +740,35 @@ export const backupApi = {
   verify: () => request<BackupView>('POST', '/api/backup/check'),
 };
 
+// ---- Reminders (src/core/reminders.ts)
+export type ReminderChannel = 'notification' | 'sms' | 'call';
+export interface Reminder {
+  id: number;
+  /** Null: written on the Reminders page. */
+  agent_id: string | null;
+  text: string;
+  due_at: string;
+  channel: ReminderChannel;
+  /** Null: still waiting. */
+  notified_at: string | null;
+  problem: string | null;
+}
+export interface RemindersView {
+  pending: Reminder[];
+  sent: Reminder[];
+  /** A device receives them. */
+  reachable: boolean;
+  /** Is there what it takes to send you an SMS, or to call you? */
+  channels: { sms: boolean; call: boolean };
+}
+export const remindersApi = {
+  list: () => request<RemindersView>('GET', '/api/reminders'),
+  add: (reminder: { text: string; channel: ReminderChannel } & ({ at: string } | { inMinutes: number })) => request<RemindersView>('POST', '/api/reminders', reminder),
+  remove: (id: number) => request<RemindersView>('DELETE', `/api/reminders/${id}`),
+};
+
 // ---- Notifications
-export type PushTopic = 'daily' | 'validation' | 'chat' | 'erreur' | 'agent';
+export type PushTopic = 'daily' | 'reminder' | 'validation' | 'chat' | 'erreur' | 'agent';
 export interface PushDevice {
   id: string;
   label: string;
@@ -963,6 +993,7 @@ export interface Statistics {
 export interface CalendarData {
   past: Array<{ id: number; agentId: string; agentName: string; status: RunStatus; startedAt: string }>;
   upcoming: Array<{ id: string; name: string; at: string[] }>;
+  reminders: Array<{ id: number; text: string; at: string }>;
 }
 export interface Comparison {
   previous: { id: number; startedAt: string };
@@ -1017,6 +1048,7 @@ export interface Daily {
   news: DailyNews[];
   messages: Array<{ id: number; title: string; body: string; url: string; at: string }>;
   next: Array<{ agentId: string; agentName: string; at: string }>;
+  reminders: Array<{ id: number; text: string; at: string }>;
   spent: number;
 }
 export interface JournalInfo {

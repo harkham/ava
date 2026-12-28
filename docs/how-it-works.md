@@ -147,7 +147,7 @@ new Ava, a mail account that no one has asked for is not a problem.
 
 **The calendar** shows one month: past runs, without the chat, tasks handed over and trials, then what active schedules plan.
 Select a day to see the times and open each run. A schedule “Only when there is something new” is a check: it does not
-necessarily start the agent.
+necessarily start the agent. The [reminders](#reminders) of each day are there too.
 
 ![The Spending page: each agent's month against its cap, one bar per day, then a summary of each agent.](spending.jpg)
 
@@ -352,6 +352,21 @@ The latest briefing opens the [message of the day](#the-message-of-the-day), whi
 Nothing exists before you approve. Once accepted, the proposed schedule is active, as the request says. MCP tools that
 write are set to “with your approval”.
 
+### Changing an agent from the chat
+
+“Move the news to 8 am, weekdays only”, “Spending should also look at the subscriptions”: Ava reads how the agent is set
+up (`read_agent`), then proposes the change (`update_agent`, `src/core/agent-changes.ts`). The request shows before and
+after: the name, the usual task, the schedule with its next two dates, the cap, the tools, and the lines of the
+instructions that go or come. Nothing changes before you approve, and the change is worked out again at that moment: if
+the passage to replace is no longer there, it is refused.
+
+- An agent you turned off stays off when its schedule changes. A first schedule turns on the automatic start.
+- A tool that is added gets its usual level, and “with your approval” if it writes through an MCP server.
+- The previous instructions are kept in the history of the agent, where they can be restored.
+- **What protects you stays on the agent's page**: its protection, the level of the tools it has, its model, and
+  deleting it. Ava cannot change herself either: a sentence read somewhere must not lead to rewriting the one who read
+  it.
+
 ### Safeguards of a run
 
 - **A spending cap** (the agent's Settings tab, in dollars per month): beyond it, the agent stops working until the 1st
@@ -367,12 +382,12 @@ write are set to “with your approval”.
   ends in **Error**, with its reason, and keeps its report. It counts as failed, a scheduled launch notifies you, and the
   agent that handed over the task receives the error with the report. Without this tool, an agent that politely explained
   its failure ended as “Done”.
-- **Protection against prompt injection** (the “Protection” line of the agent's settings, with an “i” that explains it): an
-  email, a web page or a document can contain sentences that pretend to come from you. Once a protected agent has read outside content (web page,
-  document, MCP tool, SSH server, attachment, external call, task handed over, another agent's answer), its `ecriture`
-  tools wait for your approval until the end of the run. Its reads stay direct, and so do notifying you and asking you a
-  question. It does not judge the text that was read: it prevents that text from triggering an action by itself
-  (`src/core/tools.ts`).
+- **Protection against prompt injection** (the “Protection” line of the agent's settings, with an “i” that explains it):
+  an email, a web page or a document can contain sentences that pretend to come from you. Once a protected agent has
+  read outside content (web page, document, MCP tool, SSH server, attachment, something shared from another app,
+  external call, task handed over, another agent's answer), its `ecriture` tools wait for your approval until the end of
+  the run. Its reads stay direct, and so do notifying you and asking you a question. It does not judge the text that was
+  read: it prevents that text from triggering an action by itself (`src/core/tools.ts`).
   - **It follows the tasks handed over**: an agent that receives a task from a protected agent that has read outside
     content is protected for that run, whatever its own setting. A mention (`@spending …`) passes on your own words, so
     the agent's own setting applies.
@@ -426,7 +441,8 @@ You set the level of each tool in the agent's Tools tab, including those declare
 starting level, which stays visible once you have changed it. A tool that writes, set to `lecture`, also writes in
 simulation. There are three exceptions. `web_search` and `web_fetch` are run by the model's own API: Ava can neither
 simulate them nor hold them back. A task handed to another agent (`agent_…`) cannot be “with your approval”: if it was
-accepted later, there would be no one left to receive its answer. And [a phone call or an SMS](#calls-and-sms) is always
+accepted later, there would be no one left to receive its answer. And [a phone call or an SMS](#calls-and-sms),
+[an event](#google-calendar) added or changed and [a change to an agent](#changing-an-agent-from-the-chat) are always
 “with your approval”: no other level is offered (`approvalOnly`, `src/core/types.ts`). The only exceptions are the ones you
 turn on yourself in Tools → Phone.
 
@@ -597,8 +613,8 @@ on, and lets you turn them all on and set their level at once. If a tool that wa
 replace it or remove its setting there.
 
 **The built-in packs** (`src/tools/packs.ts`) are code from the repository: `carnet`, `web`, `notifications`, `mail`,
-`phone` (calls and SMS), `agenda` (Google Calendar), `fichiers-travail`, `serveurs`, `google-drive` and `rapports`
-(the reports of the other agents).
+`phone` (calls and SMS), `agenda` (Google Calendar), `reminders`, `fichiers-travail`, `serveurs`, `google-drive` and
+`rapports` (the reports of the other agents).
 
 **MCP servers** (Model Context Protocol) are installed from the Tools page. Ava is the MCP client: their calls go through
 `ctx.runTools`, and so through the log, simulation and approval. An MCP tool that is turned on runs: as `lecture` if the
@@ -766,16 +782,45 @@ reads how the calls went (`phone_reports`). It is set up once in Tools → Phone
 > forbid automated calls and advertising by phone. What the other person says is read as outside content: it never
 > commands an agent.
 
+### Reminders
+
+“Remind me to call the library tomorrow at 9” is enough: Ava has the Reminders pack from the start (`reminder_set`,
+`reminder_list`, `reminder_cancel`, `src/core/reminders.ts`), and it can be turned on for other agents. A reminder is
+one sentence at one time, once. For something that comes back, an agent with a schedule is the right tool.
+
+- **The notification** arrives at the time you chose, even during quiet hours, without an approval: it only reaches you.
+  It has its own topic in Settings → Notifications. Touching it opens the reminder, with “In 10 minutes”, “In 1 hour”
+  and “In 24 hours” to be reminded again.
+- **An SMS or a call to your own number** can be added if you ask for it. It follows the [rules of the Phone
+  pack](#calls-and-sms), its budget and its limits, when the reminder is set: usually, it waits for your approval. At
+  the time, it leaves by itself. A call says the sentence out loud.
+- **If something fails**: the notification, the SMS or the call is tried again for 15 minutes, except when an SMS or a
+  call may already have left. The reminder then says what did not go out.
+- **If Ava was off at that time**, the reminder comes when she is back. More than an hour late, the notification gives
+  the time that was planned, and neither the SMS nor the call goes out.
+- **The page** (`#/reminders`, from the calendar and Today) lists those that are waiting and the last 50 sent, and adds
+  one without going through the chat. The message of the day lists those of the day. Limits: 100 waiting, two years
+  ahead.
+
 ### Google Calendar
 
-The Google Calendar pack (`agenda_lire` tool, `src/core/calendar.ts`) reads your events from one day to another (by default
+The Google Calendar pack (`src/core/calendar.ts`) reads (`agenda_lire`) your events from one day to another (by default
 from today to a week from now, one year at most), or those that contain some words: times in your time zone, place,
-attendees, video call link, your answer to the invitation. It covers the calendars shown in your Google Calendar, for the
-accounts you allow in Tools → Google Calendar. They are the same Google accounts as in Tools → Mail, each with its own
-rights.
+attendees, video call link, your answer to the invitation. It covers the calendars shown in your Google Calendar, for
+the accounts you allow in Tools → Google Calendar. They are the same Google accounts as in Tools → Mail, each with its
+own rights.
 
-It is read-only (`calendar.readonly`): Ava can neither create, change nor delete an event. An invitation is written by
-someone else: it counts as outside content for the protection.
+**Adding and changing events** needs one more right, “Add and change events”, to tick in Tools → Google Calendar, then
+the two tools turned on for the agent. Every change waits for your approval, whatever the settings of the agent:
+
+- `calendar_create` adds an event to your main calendar, or to the one you name. Nobody can be invited with it.
+- `calendar_update` moves an event, renames it, or changes its place or its notes. You see before and after. Of a
+  repeated event, only that occurrence changes. If people are invited, the request names them: Google writes to them.
+- Only the events you organize can be changed. For someone else's, Google would only change your copy.
+- **Ava never deletes an event**: she has no tool for it. Google has no permission without deletion, though: the one you
+  accept there (`calendar.events`) also says “delete”.
+
+An invitation is written by someone else: it counts as outside content for the protection.
 
 ### Files
 
@@ -814,11 +859,11 @@ only edit those she created). The tools are `drive_chercher`, `drive_lister`, `d
   is not in it (by going up its parent folders), and `drive_creer_document` creates its documents there. Ava enforces the
   limit, whatever the agent asks: the Google authorization itself still covers the whole Drive. The folder is stored in the
   vault (`google.folder_id`). “Remove the limit” gives back the whole Drive.
-- **The same client is used for Google email and calendar accounts** (Tools → Mail, Tools → Google Calendar): each address
-  has its own authorization, limited to what you ticked (Ava can never change or delete an email or an event) and separate
-  from Drive's (disconnecting one does not disconnect the other). If an address is used for both, Ava never revokes it
-  when you remove one of the two, because Google might remove both at once. In that case, remove the access from your
-  Google account.
+- **The same client is used for Google email and calendar accounts** (Tools → Mail, Tools → Google Calendar): each
+  address has its own authorization, limited to what you ticked (Ava can never change or delete an email, nor delete an
+  event) and separate from Drive's (disconnecting one does not disconnect the other). If an address is used for both,
+  Ava never revokes it when you remove one of the two, because Google might remove both at once. In that case, remove
+  the access from your Google account.
 
 ### SSH servers
 
@@ -875,6 +920,7 @@ Ava is an installable app (PWA). In **Settings → Notifications**, “Add a pho
   to the same place.
 - **Messages from agents**: the `notifier` tool (Notifications pack, to turn on for an agent) lets it notify you itself. The
   reports of [phone calls](#calls-and-sms) arrive there too.
+- **[Reminders](#reminders)**, at the time you chose.
 
 The **Notifications** page keeps the last 200 sent, even when no device is subscribed to the topic or the phone does not
 display them. The menu counts those you have not seen yet. On a phone, look at the bell in the thin bar at the top (in the
@@ -882,14 +928,21 @@ Chat, in the conversation bar). Each one says what Ava knows about its delivery:
 cannot see whether the phone displayed it), failed, or no device subscribed. The test notification of a device is not
 listed there.
 
-**Quiet hours** (Settings, off at first): between the two times you choose, only decisions to make and messages an agent
-marks as urgent (`notifier`, `urgent` parameter) are sent. The rest is kept, then sent as a single notification at the end,
-or with the message of the day if it is about to arrive.
+**Quiet hours** (Settings, off at first): between the two times you choose, only decisions to make, your reminders and
+messages an agent marks as urgent (`notifier`, `urgent` parameter) are sent. The rest is kept, then sent as a single
+notification at the end, or with the message of the day if it is about to arrive.
 **Group repeats** (on at first): the same error or the same agent message that comes back within 6 hours is not sent again,
 and the Notifications page counts how many times it came back. That page can be filtered by topic.
 
 **On the home screen**, the icon shows the number of pending decisions, if the phone allows it. A long press on it offers
 shortcuts: [Talk to Ava](#voice-conversation), Today, Approvals.
+
+**Sharing to Ava**: once the app is installed on Android, Ava is in the “Share” list of the other apps: a page, some
+text, photos, PDFs, text files. What you share waits in the message box of a new conversation, with three usual requests
+(sum it up, keep it in the notebook, remind me tomorrow). Nothing is sent until you press Send. Until then, it stays on
+the phone: the service worker keeps it for the Chat, which takes it once (`share_target` in the manifest,
+`web/public/sw.js`, `web/src/share.ts`). Someone else may have written what you share: the conversation counts as having
+read outside content for the [protection](#safeguards-of-a-run). Safari on iPhone does not support it.
 
 **How it works**: Web Push, the browser standard. The phone subscribes to the push service of its browser (Google for
 Chrome). Ava sends each notification there, encrypted end to end with the keys of the subscription and signed with her
@@ -901,9 +954,9 @@ the code.
 ## Signing in and the vault
 
 - **Everything is protected by default**: every route requires a session, except the sign-in page, the files of the
-  interface and its manifest, `/healthz`, the public page `/privacy` and `POST /hooks/<agent>` (which has its API key). A
-  route added later is protected automatically, and a test checks this route by route (`src/api-auth.ts`,
-  `test/login.test.ts`).
+  interface and its manifest, `/healthz`, the public page `/privacy`, `POST /share` (which reads nothing and opens the
+  Chat, see [Sharing to Ava](#on-your-phone)) and `POST /hooks/<agent>` (which has its API key). A route added later is
+  protected automatically, and a test checks this route by route (`src/api-auth.ts`, `test/login.test.ts`).
 - **The password**: at least 12 characters. Ava only keeps its scrypt hash. A session lasts 30 days and is extended at each
   visit.
 - **The cookie** is `HttpOnly`, `SameSite=Lax`, and `Secure` when `HIVE_URL` uses https. Requests that change something must

@@ -41,8 +41,10 @@ test('calendar: one agent per day, its worst result, and what is planned kept se
   const days = entriesByDay({
     past: [run(1, 8, 'termine'), run(2, 9, 'erreur'), run(3, 10, 'termine')],
     upcoming: [{ id: 'matin', name: 'Matin', at: [at(18), new Date(2026, 11, 3, 7).toISOString()] }],
+    reminders: [{ id: 4, text: 'Call the dentist', at: at(19) }],
   });
-  const [news, morning] = days.get('2026-12-02')!;
+  const [news, morning, reminder] = days.get('2026-12-02')!;
+  assert.deepEqual([reminder!.name, reminder!.planned, reminder!.href], ['Call the dentist', true, '#/reminders/4']);
   assert.deepEqual([news!.status, news!.failed, news!.href, news!.runs.length], ['erreur', 1, '#/runs/2', 3]);
   assert.deepEqual([morning!.planned, morning!.href, morning!.at.length], [true, '#/agents/matin', 1]);
   assert.equal(days.get('2026-12-03')!.length, 1);

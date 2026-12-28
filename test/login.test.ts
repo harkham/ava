@@ -42,7 +42,7 @@ test('every route outside the open list requires a session', async () => {
   // The open list itself is frozen here: widening it must be a decision, not an oversight.
   assert.deepEqual(
     [...OPEN_ROUTES].sort(),
-    ['/*', '/api/auth/first-login', '/api/auth/login', '/api/auth/status', '/confidentialite', '/healthz', '/hooks/:agentId', '/manifest.webmanifest', '/privacy'],
+    ['/*', '/api/auth/first-login', '/api/auth/login', '/api/auth/status', '/confidentialite', '/healthz', '/hooks/:agentId', '/manifest.webmanifest', '/privacy', '/share'],
   );
   // The route tree (“├── /api/agents (GET)” then “│   └── /:id (PUT)”): each level completes the path.
   const routes: Array<{ url: string; method: string }> = [];
@@ -102,6 +102,12 @@ test('first password: only with the code from the logs; the session cookie is pr
   assert.deepEqual((await app.inject({ url: '/api/auth/status', headers: { cookie } })).json(), { connected: true, passwordSet: true, language: null, sessions: 1 });
   const again = await app.inject({ method: 'POST', url: '/api/auth/first-login', ...json({ code: typed, password: PASSWORD }), ...ip });
   assert.equal(again.statusCode, 409);
+});
+
+test('what another app shares opens the Chat, whatever its origin; nothing is read here', async () => {
+  const headers = { 'content-type': 'multipart/form-data; boundary=x', origin: 'null' };
+  const shared = await app.inject({ method: 'POST', url: '/share', headers, payload: '--x\r\n' });
+  assert.deepEqual([shared.statusCode, shared.headers.location], [303, '/#/chat/share']);
 });
 
 test('attempts limited per address (the one the proxy adds), without blocking the others', async () => {

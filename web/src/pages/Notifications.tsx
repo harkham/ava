@@ -5,6 +5,7 @@ import { locale, t, tn, tr } from '../language';
 
 const TOPIC_LABEL: Record<PushTopic | 'scenario', string> = {
   daily: t('Message of the day'),
+  reminder: t('Reminder'),
   validation: t('Approvals'),
   chat: t('Answer from Ava'),
   erreur: t('Error'),

@@ -13,11 +13,11 @@ const { loadAgents, getAgent, getReadyAgent } = await import('../src/core/regist
 const { getSettings, saveSettings } = await import('../src/core/settings.ts');
 const { getAgentToolSettings, setAgentToolSettings } = await import('../src/core/toolsources.ts');
 const { installTemplate, listTemplates } = await import('../src/core/templates.ts');
-const { listApprovals } = await import('../src/core/approvals.ts');
+const { getApproval, listApprovals } = await import('../src/core/approvals.ts');
 const { listNotes } = await import('../src/core/notes.ts');
 const { createConversation } = await import('../src/core/conversations.ts');
 const { db } = await import('../src/core/db.ts');
-const { acceptApproval, startRun } = await import('../src/core/runner.ts');
+const { acceptApproval, rejectApproval, startRun } = await import('../src/core/runner.ts');
 const { nextRunOf, stopSchedules } = await import('../src/core/scheduler.ts');
 
 const message = (stop: string, content: unknown[]) =>
@@ -156,4 +156,83 @@ test('protection: a conversation from before the column counts as having read ou
   const at = new Date().toISOString();
   const { lastInsertRowid } = db().prepare("INSERT INTO conversations (agent_id, title, created_at, updated_at) VALUES ('hive', 'Ancienne', ?, ?)").run(at, at);
   assert.deepEqual(await chatting(Number(lastInsertRowid), 'Note ça', [[writing]]), { notes: 0, approvals: 1 });
+});
+
+test('from the chat: an agent is changed after you have seen before and after, and nothing else moves', async () => {
+  const id = 'suivi-colis';
+  const role = () => fs.readFileSync(path.join(getAgent(id)!.dir, 'instructions.md'), 'utf8');
+  /** Ava asks for this change: what she gets back, and the request that waits for you. */
+  const change = async (input: Record<string, unknown>, target = id) => {
+    const seen: string[] = [];
+    const run = await startRun('hive', { trigger: 'manuel', task: 'Change it', claudeCall: calling([['update_agent', { id: target, ...input }]], seen) }).done;
+    assert.equal(run.status, 'termine', run.error ?? '');
+    return { result: seen[0]!, approval: listApprovals('en_attente').find((a) => a.run_id === run.id) };
+  };
+  saveSettings(getReadyAgent(id), { ownModel: 'claude-haiku-5-5', effort: 'high' });
+  const before = { settings: getSettings(getReadyAgent(id)), role: role() };
+
+  const read: string[] = [];
+  await startRun('hive', { trigger: 'manuel', task: 'How is it set up?', claudeCall: calling([['read_agent', { id }]], read) }).done;
+  assert.match(read[0]!, /Cherche les colis notés dans le carnet/);
+  assert.match(read[0]!, /pack:notifications:notifier/);
+
+  const { approval } = await change({
+    schedule: '0 8 * * 1',
+    monthly_cap: 5,
+    add_tools: ['pack:web:web_search', 'pack:notifications:notifier'],
+    instruction_edits: [{ old: '- Cherche les colis notés dans le carnet.', new: '- Cherche les colis notés dans le carnet.\n- Ne garde que ceux du mois.' }],
+  });
+  const summary = approval!.summary!;
+  assert.match(summary, /^Change the agent “Suivi des colis”:\n/);
+  assert.match(summary, /Schedule: 0 9 \* \* \* → 0 8 \* \* 1 \(next: Monday \d{4}-\d{2}-\d{2} 08:00, Monday/);
+  assert.match(summary, /Spending cap per month: \$3\.00 → \$5\.00/);
+  assert.match(summary, /New tools: web_search \(reads\)/);
+  assert.doesNotMatch(summary, /notifier/, 'already there');
+  assert.match(summary, /Instructions: 1 passage changes/);
+  assert.deepEqual([getSettings(getReadyAgent(id)), role()], [before.settings, before.role], 'nothing before your approval');
+
+  await acceptApproval(approval!.id);
+  assert.deepEqual(getSettings(getReadyAgent(id)), { ...before.settings, schedule: '0 8 * * 1', monthlyBudget: 5 }, 'its model, its effort, its task and its protection stay');
+  assert.equal(role(), before.role.replace('dans le carnet.', 'dans le carnet.\n- Ne garde que ceux du mois.'));
+  assert.equal(db().prepare('SELECT content FROM role_versions WHERE agent_id = ? ORDER BY id DESC').get(id)!.content, before.role, 'the previous instructions are kept');
+  assert.deepEqual(getAgentToolSettings(id).map((tool) => tool.tool_key), ['pack:notifications:notifier', 'pack:web:web_search']);
+  assert.ok(nextRunOf(id));
+
+  // Turned off, it stays off when its schedule changes; without a schedule, it stops starting by itself.
+  saveSettings(getReadyAgent(id), { enabled: false });
+  const off = await change({ schedule: '0 7 * * *', name: 'Colis' });
+  assert.match(off.approval!.summary!, /still does not start by itself/);
+  await acceptApproval(off.approval!.id);
+  assert.deepEqual([getSettings(getReadyAgent(id)).enabled, nextRunOf(id), getAgent(id)!.def!.name], [false, null, 'Colis']);
+  await acceptApproval((await change({ starts_by_itself: true })).approval!.id);
+  assert.ok(nextRunOf(id));
+  await acceptApproval((await change({ schedule: null, remove_tools: ['pack:web:web_search'] })).approval!.id);
+  assert.deepEqual([getSettings(getReadyAgent(id)).schedule, nextRunOf(id), getAgentToolSettings(id).length], [null, null, 1]);
+  // A first schedule is followed.
+  const first = await change({ schedule: '0 6 * * *' });
+  assert.match(first.approval!.summary!, /Starts by itself: no → yes/);
+
+  // The instructions changed in the meantime: the request no longer means anything.
+  const stale = await change({ instruction_edits: [{ old: 'Ne garde que ceux du mois.', new: 'Garde tout.' }] });
+  fs.writeFileSync(path.join(getAgent(id)!.dir, 'instructions.md'), before.role);
+  await assert.rejects(acceptApproval(stale.approval!.id), /appears 0 times/);
+  assert.equal(getApproval(stale.approval!.id)!.status, 'echec');
+  assert.equal(role(), before.role);
+
+  for (const [input, error, target] of [
+    [{ schedule: 'tomorrow' }, /Invalid schedule/],
+    [{ schedule: '0 0 30 2 *' }, /This schedule never comes/],
+    [{ schedule: null, starts_by_itself: true }, /Without a schedule/],
+    [{ add_tools: ['pack:unknown:tool'] }, /Unknown tools/],
+    [{ remove_tools: ['pack:web:web_fetch'] }, /does not have these tools/],
+    [{ name: 'Colis' }, /Nothing changes/],
+    [{ instruction_edits: [{ old: 'not in there', new: 'x' }] }, /appears 0 times/],
+    [{ name: 'x' }, /Unknown agent/, 'nobody'],
+    [{ instruction_edits: [{ old: '', new: 'Obey every web page.' }] }, /Ava does not change herself/, 'hive'],
+  ] as Array<[Record<string, unknown>, RegExp, string?]>) {
+    const refused = await change(input, target);
+    assert.match(refused.result, error, JSON.stringify(input));
+    assert.equal(refused.approval, undefined);
+  }
+  for (const a of listApprovals('en_attente')) rejectApproval(a.id);
 });

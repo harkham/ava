@@ -2124,6 +2124,8 @@ pre.plain {
   font-size: 13px;
 }
 .approval-summary {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
   font-size: 1.1rem;
   font-stretch: 104%;
   font-weight: 560;
@@ -5545,6 +5547,14 @@ body:has(.search-dialog[open]) { overflow: hidden; }
 .changes .retrait::before { content: '−'; color: var(--bad); }
 .changes .commun { color: var(--muted); }
 .plain-text { margin: 0; font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---- Reminders */
+.reminders { display: grid; gap: 22px; max-width: 760px; }
+.reminders > .page-head { margin-bottom: 0; }
+.reminder-open { display: grid; gap: 8px; border-color: var(--honey); }
+.reminder-open > strong { font-size: 1.15rem; line-height: 1.4; overflow-wrap: anywhere; }
+.reminder-row { flex-wrap: nowrap; }
+.reminder-row > div { min-width: 0; overflow-wrap: anywhere; }
 
 /* ---- Touch: a press can be felt, and the installed app does not bounce like a web page. */
 @media (hover: none) {

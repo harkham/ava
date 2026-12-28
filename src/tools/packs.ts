@@ -13,6 +13,8 @@ import { notifierTools } from './notifier.ts';
 import { missingForCalls, missingForSms } from '../core/phone.ts';
 import { phoneTools } from './phone.ts';
 import { listServers } from '../core/servers.ts';
+import { remindersReachYou } from '../core/reminders.ts';
+import { reminderTools } from './reminders.ts';
 import { reportsTools } from './reports.ts';
 import { serverTools } from './servers.ts';
 import { webTools } from './web.ts';
@@ -55,6 +57,14 @@ export const packs: Pack[] = [
     },
   },
   {
+    id: 'reminders',
+    name: 'Reminders',
+    description: 'Remind the user of something at a given time, once: a notification, and an SMS or a call to their own phone if they ask for it. Ava already has it in the chat.',
+    tools: reminderTools,
+    // Ready even without a device: a reminder then shows in Ava, and the tool says so.
+    status: () => ({ ready: true, ...(remindersReachYou() ? {} : { message: t('Turn on notifications in Settings') }) }),
+  },
+  {
     id: 'mail',
     name: 'Mail##tool pack',
     description:
@@ -83,7 +93,8 @@ export const packs: Pack[] = [
   {
     id: 'agenda',
     name: 'Google Calendar',
-    description: 'Read the events of your Google Calendar: the day, the week, a search. Nothing is created or changed.',
+    description:
+      'Read the events of your Google Calendar: the day, the week, a search. Add an event or move one, always with your approval, in the accounts where you allow it. Nothing is ever deleted.',
     tools: calendarTools,
     status: () => {
       const accounts = listMailAccounts().filter((a) => a.rights.calendar).length;

@@ -1,13 +1,14 @@
 // Calls and SMS (Tools → Phone, tools of src/tools/phone.ts). The rules that hold whatever an agent asks:
 // - a call or an SMS only leaves on your word, one at a time: the tools cannot be set to anything but “with your
 //   approval” (approvalOnly), and a second call waits for the first one to end. If you turn it on, asking for it
-//   yourself in the chat is that word (askedInChat);
+//   yourself in the chat is that word (askedInChat). So is letting the SMS to your own number leave (freeSms);
 // - nothing is tried again by itself: without an answer from the service, the phone may have rung;
 // - Ava calls, nobody calls Ava: the agent created at ElevenLabs is never given the number to answer;
 // - a monthly budget, a maximum duration, the countries you allow, no premium-rate number.
 // The keys are in the vault. The reports (summary, transcript) come from what someone else said: outside content.
 import { z } from 'zod';
 import { setApprovalResult, StillWaiting } from './approvals.ts';
+import { localDay, startOfDay } from './days.ts';
 import { db, now, parseJson } from './db.ts';
 import { journalDays, phoneState, savePhoneState } from './hive-settings.ts';
 import { recordEvent } from './journal.ts';
@@ -47,6 +48,10 @@ export const PhoneSettings = z.object({
   countries: z.array(z.string().refine((code) => Object.hasOwn(COUNTRIES, code))).max(20),
   /** Asking for a call or an SMS in the chat is enough: it leaves without waiting for your approval (askedInChat). */
   directChat: z.boolean().default(false),
+  /** Your own phone: “me” for the agents. Empty: they cannot reach you unless you give them the number. */
+  ownNumber: z.string().trim().max(30).default(''),
+  /** The SMS to your own number leave without waiting for your approval, whoever sends them (freeSms). */
+  smsToMe: z.boolean().default(false),
   /** The people Ava can call or write to by their name. */
   contacts: z.array(z.object({ name: z.string().trim().min(1).max(80), number: z.string().trim().min(3).max(30) })).max(50).default([]),
 });
@@ -54,7 +59,7 @@ export type PhoneSettings = z.infer<typeof PhoneSettings>;
 
 const DEFAULTS: PhoneSettings = {
   numberId: null, number: null, voiceId: null, voiceName: null, language: 'en', introduction: '', maxMinutes: 5,
-  smsSender: null, smsSignature: '', monthlyBudget: 10, countries: [], directChat: false, contacts: [],
+  smsSender: null, smsSignature: '', monthlyBudget: 10, countries: [], directChat: false, ownNumber: '', smsToMe: false, contacts: [],
 };
 
 export const phoneSettings = (): PhoneSettings => ({ ...DEFAULTS, language: language(), ...phoneState().settings });
@@ -99,9 +104,22 @@ export async function saveSettings(input: PhoneSettings): Promise<void> {
   if (settings.smsSender && !SENDER_NAME.test(settings.smsSender) && !/^\+\d{8,15}$/.test(settings.smsSender)) {
     throw badRequest(t('The sender is a name of 11 characters at most (plain letters, digits, spaces), or one of your Twilio numbers, written +33…'));
   }
+  if (settings.ownNumber) settings.ownNumber = savedNumber(t('Your number'), settings.ownNumber, settings);
   settings.contacts = checkedContacts(settings);
   savePhoneState({ settings });
   if (key && !missingForCalls()) await syncCaller(key);
+}
+
+/** What an agent writes instead of your own number, in its language. */
+const isMe = (name: string): boolean => ['me', plainName(t('me'))].includes(plainName(name));
+
+/** A number to save, written “+33…”. An error says which one it is about. */
+function savedNumber(name: string, number: string, settings: PhoneSettings): string {
+  try {
+    return internationalNumber(number, settings);
+  } catch (error) {
+    throw badRequest(t('{name}: {text}', { name, text: error instanceof Error ? error.message : String(error) }));
+  }
 }
 
 /** The contacts, with their number written “+33…”. A name must designate one person. */
@@ -112,11 +130,8 @@ function checkedContacts(settings: PhoneSettings): PhoneSettings['contacts'] {
     if (!/\p{L}/u.test(key)) throw badRequest(t('A contact needs a name with letters: {name}', { name }));
     if (names.has(key)) throw badRequest(t('Two contacts have the same name: {name}', { name }));
     names.add(key);
-    try {
-      return { name, number: internationalNumber(number, settings) };
-    } catch (error) {
-      throw badRequest(t('{name}: {text}', { name, text: error instanceof Error ? error.message : String(error) }));
-    }
+    if (settings.ownNumber && isMe(name)) throw badRequest(t('Remove the contact “{name}”: your own number takes its place.', { name }));
+    return { name, number: savedNumber(name, number, settings) };
   });
 }
 
@@ -300,24 +315,27 @@ function internationalNumber(written: string, settings: PhoneSettings): string {
   return wanted;
 }
 
-/** The number to call, given by the agent: a number, or the name of one of your contacts. */
+/** The number to call, given by the agent: a number, the name of one of your contacts, or “me”. */
 function numberFor(written: string): string {
   const settings = phoneSettings();
   if (!/\p{L}/u.test(written)) return internationalNumber(written, settings);
+  // Checked again, here and below: the allowed countries may have changed since.
+  if (settings.ownNumber && isMe(written)) return internationalNumber(settings.ownNumber, settings);
   const contact = settings.contacts.find((c) => plainName(c.name) === plainName(written));
+  if (!contact && isMe(written)) throw new Error(t('The user has not saved their own number: they can add it in Tools → Phone.'));
   if (!contact) throw new Error(t('No contact named {name}. Contacts saved in Tools → Phone: {contacts}.', { name: written, contacts: settings.contacts.map((c) => c.name).join(', ') || t('none') }));
-  // Checked again: the allowed countries may have changed since.
   return internationalNumber(contact.number, settings);
 }
 
 /**
  * Whether you asked for this number yourself, in what you wrote in the chat: the number is there, or the name of the
- * contact it belongs to. Returns the number, or null (always, unless you turned this on in Tools → Phone).
+ * contact it belongs to. Your own number needs neither: “me” is said in too many ways, and a mistake only reaches you. Returns the number, or null (always, unless you turned this on in Tools → Phone).
  */
 export function askedInChat(target: string, written: string): string | null {
   const settings = phoneSettings();
   if (!settings.directChat) return null;
   const number = numberFor(target);
+  if (number === settings.ownNumber) return number;
   const text = ` ${plainName(written)} `;
   const named = settings.contacts.some((c) => c.number === number && text.includes(` ${plainName(c.name)} `));
   return named || isWritten(number, written, homeOf(settings)) ? number : null;
@@ -462,6 +480,22 @@ export function checkSms(request: SmsRequest): { number: string; sender: string;
   const s = phoneSettings();
   const text = [plainSms(request.text), plainSms(s.smsSignature)].filter(Boolean).join('\n');
   return { number: numberFor(request.number), sender: s.smsSender!, text, parts: smsCount(text) };
+}
+
+/** Beyond this, the SMS to yourself wait for your approval again: an agent that loops does not empty your account. */
+export const FREE_SMS_PER_DAY = 10;
+
+/** Whether you let this SMS leave without your approval: it goes to your own number, and today's are not used up. */
+export function freeSms(target: string): boolean {
+  const { smsToMe, ownNumber } = phoneSettings();
+  if (!smsToMe || !ownNumber) return false;
+  try {
+    if (numberFor(target) !== ownNumber) return false;
+  } catch {
+    return false; // the preview of the request says why
+  }
+  const { n } = db().prepare('SELECT count(*) AS n FROM sms_sent WHERE number = ? AND sent_at >= ?').get(ownNumber, startOfDay(localDay(new Date())).toISOString()) as { n: number };
+  return n < FREE_SMS_PER_DAY;
 }
 
 export async function sendSms(request: SmsRequest, origin: { agentId: string | null; runId: number | null }): Promise<SentSms> {

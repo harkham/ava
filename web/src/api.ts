@@ -822,6 +822,10 @@ export interface PhoneSettings {
   countries: string[];
   /** Asking in the chat is enough: the call or the SMS leaves without an approval. */
   directChat: boolean;
+  /** Your own phone: “me” for the agents (empty: not given). */
+  ownNumber: string;
+  /** The SMS to this number leave without an approval, up to freeSmsPerDay. */
+  smsToMe: boolean;
   contacts: Array<{ name: string; number: string }>;
 }
 export interface PhoneCall {
@@ -857,6 +861,7 @@ export interface PhoneView {
   missing: { calls: string | null; sms: string | null };
   countries: Array<{ code: string; name: string }>;
   spent: number;
+  freeSmsPerDay: number;
   calls: PhoneCall[];
   sms: Array<{ id: number; run_id: number | null; number: string; readable: string; sender: string; text: string; parts: number; status: 'sent' | 'delivered' | 'failed' | 'unknown'; cost: number | null; error: string | null; sent_at: string }>;
 }

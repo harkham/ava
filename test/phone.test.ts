@@ -372,7 +372,7 @@ async function chat(text: string, name: string, input: unknown, options: { conve
   assert.equal(run.status, 'termine', run.error ?? '');
   return { run, conversationId, approval: listApprovals().find((a) => a.run_id === run.id) };
 }
-const DIRECT = { ...SETTINGS, directChat: true, contacts: [{ name: 'Zoé', number: '01 99 00 00 03' }, { name: 'me', number: '01 99 00 00 04' }] };
+const DIRECT = { ...SETTINGS, directChat: true, ownNumber: '01 99 00 00 04', contacts: [{ name: 'Zoé', number: '01 99 00 00 03' }, { name: 'Sam', number: '01 99 00 00 05' }] };
 
 test('a number in a text: written in any usual way, and not a part of another one', () => {
   const number = '+33199000001';
@@ -484,10 +484,77 @@ test('the contacts: checked when saved, called by their name, still with your ap
   const saved = await api('PUT', '/settings', { ...SETTINGS, contacts: DIRECT.contacts });
   assert.deepEqual(saved.body.settings.contacts[0], { name: 'Zoé', number: '+33 1 99 00 00 03' });
   assert.match(phoneSms.preview!({ number: 'zoe', text: 'Hello' }, ctx), /\+33 1 99 00 00 03/);
-  assert.throws(() => phoneSms.preview!({ number: 'Louise', text: 'Hello' }, ctx), /No contact named Louise.*Zoé, me/);
+  assert.throws(() => phoneSms.preview!({ number: 'Louise', text: 'Hello' }, ctx), /No contact named Louise.*Zoé, Sam/);
   for (const contacts of [[{ name: 'Zoé', number: '08 99 00 00 01' }], [{ name: 'Zoé', number: '01 99' }], [{ name: '12', number: CALL.number }], [{ name: 'Zoé', number: CALL.number }, { name: 'zoe', number: CALL.number }]]) {
     assert.equal((await api('PUT', '/settings', { ...SETTINGS, contacts })).status, 400, JSON.stringify(contacts));
   }
+});
+
+test('your own number: “me” for the agents, with your approval, except in the chat', async () => {
+  await api('PUT', '/settings', SETTINGS);
+  assert.throws(() => phoneSms.preview!({ number: 'me', text: 'Hello' }, ctx), /has not saved their own number/);
+  // Saved as a contact before this setting existed: still works.
+  await api('PUT', '/settings', { ...SETTINGS, contacts: [{ name: 'me', number: '01 99 00 00 04' }] });
+  assert.match(phoneSms.preview!({ number: 'me', text: 'Hello' }, ctx), /\+33 1 99 00 00 04/);
+
+  const saved = await api('PUT', '/settings', { ...SETTINGS, ownNumber: '01 99 00 00 04' });
+  assert.equal(saved.body.settings.ownNumber, '+33 1 99 00 00 04');
+  assert.equal((await api('PUT', '/settings', saved.body.settings)).status, 200, 'the form sends back what it shows');
+  assert.match(phoneSms.preview!({ number: 'Me', text: 'Hello' }, ctx), /\+33 1 99 00 00 04/);
+  const id = await request('phone_sms', { number: 'me', text: 'Hello' });
+  assert.equal(getApproval(id)!.status, 'en_attente');
+  await acceptApproval(id);
+  assert.equal(sent('/Messages.json')[0]!.body.To, '+33199000004');
+
+  for (const wrong of [{ ownNumber: '01 99' }, { ownNumber: '01 00 00 00 01' }, { ownNumber: '01 99 00 00 04', contacts: [{ name: 'Me', number: '01 99 00 00 03' }] }]) {
+    assert.equal((await api('PUT', '/settings', { ...SETTINGS, ...wrong })).status, 400, JSON.stringify(wrong));
+  }
+
+  // In the chat, however you said it; a schedule still waits.
+  await api('PUT', '/settings', DIRECT);
+  directDelay.ms = 10;
+  const { approval } = await chat('Warn my phone', 'phone_sms', { number: 'me', text: 'Hello.' });
+  await until(() => getApproval(approval!.id)!.status === 'acceptee');
+  const run = await startRun('hotel', { trigger: 'planifie', task: 'Send me an SMS', claudeCall: asking('phone_sms', { number: 'me', text: 'Hello.' }) }).done;
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal(listApprovals().find((a) => a.run_id === run.id)!.status, 'en_attente');
+  assert.equal(sent('/Messages.json').length, 2);
+});
+
+test('SMS to yourself without approval: from any run, only to your number, and not without end', async () => {
+  const mine = { number: 'me', text: 'Rain at 5 pm.' };
+  const scheduled = async (name: string, input: unknown, extra: Partial<Parameters<typeof startRun>[1]> = {}) => {
+    const run = await startRun('hotel', { trigger: 'planifie', task: 'The weather', claudeCall: asking(name, input), ...extra }).done;
+    assert.equal(run.status, 'termine', run.error ?? '');
+    return listApprovals().find((a) => a.run_id === run.id);
+  };
+  const messages = () => sent('/Messages.json').length;
+  await api('PUT', '/settings', { ...SETTINGS, ownNumber: '01 99 00 00 04' });
+  assert.equal((await scheduled('phone_sms', mine))!.status, 'en_attente', 'off by default');
+  assert.equal(messages(), 0);
+
+  const on = { ...SETTINGS, ownNumber: '01 99 00 00 04', smsToMe: true };
+  await api('PUT', '/settings', on);
+  assert.equal(await scheduled('phone_sms', mine), undefined);
+  assert.equal(await scheduled('phone_sms', { ...mine, number: '01 99 00 00 04' }, { extra: 'A page' }), undefined, 'even after outside content');
+  assert.deepEqual(sent('/Messages.json').map((m) => m.body.To), ['+33199000004', '+33199000004']);
+  assert.equal(await scheduled('phone_sms', mine, { dryRun: true }), undefined);
+  assert.equal(messages(), 2, 'a simulation sends nothing');
+
+  assert.equal((await scheduled('phone_sms', { ...mine, number: CALL.number }))!.status, 'en_attente', 'someone else');
+  assert.equal((await scheduled('phone_call', { ...CALL, number: 'me' }))!.status, 'en_attente', 'a call');
+  assert.equal(messages(), 2);
+
+  for (let i = messages(); i < 10; i++) await scheduled('phone_sms', mine);
+  assert.equal(messages(), 10);
+  assert.equal((await scheduled('phone_sms', mine))!.status, 'en_attente', 'the 11th of the day');
+  db().prepare('UPDATE sms_sent SET sent_at = ?').run(new Date(Date.now() - 86_400_000 * 2).toISOString());
+  assert.equal(await scheduled('phone_sms', mine), undefined, 'another day');
+
+  // The number removed: there is no “yourself” anymore.
+  await api('PUT', '/settings', { ...on, ownNumber: '' });
+  await scheduled('phone_sms', mine);
+  assert.equal(messages(), 11);
 });
 
 // ---- SMS

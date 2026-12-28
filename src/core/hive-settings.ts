@@ -94,3 +94,14 @@ export interface PhoneState {
 }
 export const phoneState = (): PhoneState => ({ settings: {}, agentId: null, agentPrint: null, twilio: null, ...read<Partial<PhoneState>>('phone', {}) });
 export const savePhoneState = (patch: Partial<PhoneState>): void => write('phone', { ...phoneState(), ...patch });
+
+/** The ElevenLabs voices in the chat (speech.ts): the most they may cost in a month, and what this month has cost. */
+export interface SpeechState {
+  /** In dollars, like spent. */
+  budget: number;
+  /** The month spent is about (monthStart). */
+  month: string | null;
+  spent: number;
+}
+export const speechState = (): SpeechState => ({ budget: 5, month: null, spent: 0, ...read<Partial<SpeechState>>('speech', {}) });
+export const saveSpeechState = (patch: Partial<SpeechState>): void => write('speech', { ...speechState(), ...patch });

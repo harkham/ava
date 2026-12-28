@@ -47,8 +47,9 @@ Tout tourne dans un seul processus Node avec une base SQLite. Il n'y a ni file d
 ![La page Chat, en anglais : Ava a demandé les chiffres de novembre à l'agent des dépenses, puis préparé un mail qui attend ton accord sous sa réponse.](docs/chat.jpg)
 
 Ava répond avec ton carnet et le web, sources citées, ou sollicite plusieurs agents et fait la synthèse. Tu peux joindre
-des fichiers, dicter, ou tenir une vraie conversation vocale. Demande-lui « Crée-moi un agent qui… » : elle propose son
-rôle, ses outils, son horaire et son plafond de dépenses. Rien n'est créé avant ton accord.
+des fichiers, dicter, ou tenir une vraie conversation vocale, qui peut commencer dès l'ouverture de l'application sur un
+téléphone Android. Demande-lui « Crée-moi un agent qui… » : elle propose son rôle, ses outils, son horaire et son plafond
+de dépenses. Rien n'est créé avant ton accord.
 
 ### Des agents qui travaillent seuls
 

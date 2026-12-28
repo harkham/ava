@@ -15,8 +15,9 @@
     { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
+    { "name": "Talk to Ava", "url": "/#/chat/voice", "icons": [{ "src": "/icons/talk-192.png", "sizes": "192x192", "type": "image/png" }] },
     { "name": "Today", "url": "/#/today" },
-    { "name": "Chat", "url": "/#/chat" },
-    { "name": "Approvals", "url": "/#/approvals" }
+    { "name": "Approvals", "url": "/#/approvals" },
+    { "name": "Chat", "url": "/#/chat" }
   ]
 }

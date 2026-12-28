@@ -193,6 +193,8 @@ function Shell() {
   else if (section === 'notebook') page = <NotesPage />;
   // #/chat/report/<no.>: a new conversation about the report of a run (“Discuss”).
   else if (section === 'chat' && param === 'report' && sub) page = <ChatPage aboutRunId={Number(sub)} overview={overview} />;
+  // #/chat/voice: a new conversation, by voice, right away (the “Talk to Ava” shortcut).
+  else if (section === 'chat' && param === 'voice') page = <ChatPage listen overview={overview} />;
   else if (section === 'chat') page = <ChatPage id={param ? Number(param) : undefined} overview={overview} />;
   else if (section === 'tools') page = <ToolsPage param={param} message={sub} />;
   else if (section === 'history') page = <HistoryPage preset={param} />;

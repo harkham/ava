@@ -1,11 +1,13 @@
 // Voice in the chat: the browser's dictation, and the voice conversation (you speak, Ava answers aloud, then listens to
-// you again). Everything goes through the browser (Web Speech API): free, with no extra service. Chrome sends the sound
-// to its recognition service (Google); the voice that reads is the system's.
+// you again). The browser listens (Web Speech API): free, with no extra service. Chrome sends the sound to its recognition
+// service (Google). The voice that reads is in speech.ts.
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import type { ChatMessage } from './api';
-import { AVA_MARK, AVA_FOLD } from './lib';
-import { isStopPhrase, toSpeech, sentences } from './voice-text';
-import { language, locale, t } from './language';
+import type { ChatMessage, ElevenSpeech } from './api';
+import { AVA_MARK, AVA_FOLD, ErrorBox } from './lib';
+import { isStandalone } from './push';
+import { cancelSpeech, chosenServerVoice, isEleven, loadVoicePrefs, say, saveVoicePrefs, type ServerVoice, type VoicePrefs } from './speech';
+import { isStopPhrase, toSpeech } from './voice-text';
+import { locale, t } from './language';
 
 /**
  * The browser's dictation (Web Speech API). Chrome has it, on Android as on a computer: it sends the sound to its
@@ -35,231 +37,6 @@ export const DICTATION_ERRORS: Record<string, string> = {
 
 /** The voice conversation needs to hear (recognition) and to speak (synthesis). */
 export const voiceSupported = !!SpeechRecognitionApi && typeof window.speechSynthesis !== 'undefined';
-
-// ---- The voice that reads
-// A Google voice (relayed by the server) or a voice of the device, with its speed (Settings), kept in this browser.
-export interface VoicePrefs {
-  /**
-   * “piper:<voice>” for a server voice (the prefix dates from Piper, the server's former voice: kept for choices
-   * already saved), the voiceURI of a device voice, or null: the default voice (the server's first one, if it responds;
-   * otherwise the device's in Ava's language).
-   */
-  voiceURI: string | null;
-  /** 1: normal speed. */
-  rate: number;
-}
-const PREFS_KEY = 'hive-voix';
-const DEFAULT_PREFS: VoicePrefs = { voiceURI: null, rate: 1 };
-
-export function loadVoicePrefs(): VoicePrefs {
-  try {
-    const saved = JSON.parse(localStorage.getItem(PREFS_KEY) ?? 'null') as Partial<VoicePrefs> | null;
-    // A Piper voice chosen before its removal (“piper:fr_FR-siwis-medium”): back to the default voice.
-    if (saved?.voiceURI?.startsWith('piper:fr_FR-')) saved.voiceURI = null;
-    return { ...DEFAULT_PREFS, ...saved };
-  } catch {
-    return DEFAULT_PREFS;
-  }
-}
-
-export function saveVoicePrefs(prefs: VoicePrefs): void {
-  try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
-  } catch {
-    // storage unavailable (private browsing): the setting applies only to this page
-  }
-}
-
-const deviceVoices = () => window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(language()));
-
-/** The device's voices in Ava's language (the list sometimes arrives after the page has loaded). */
-export function useDeviceVoices(): SpeechSynthesisVoice[] {
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => (typeof window.speechSynthesis === 'undefined' ? [] : deviceVoices()));
-  useEffect(() => {
-    if (typeof window.speechSynthesis === 'undefined') return;
-    const update = () => setVoices(deviceVoices());
-    window.speechSynthesis.addEventListener('voiceschanged', update);
-    update();
-    return () => window.speechSynthesis.removeEventListener('voiceschanged', update);
-  }, []);
-  return voices;
-}
-
-/** A server voice: a Google voice (Chirp 3 HD), with a saved key. */
-export interface ServerVoice {
-  id: string;
-  name: string;
-}
-let serverList: Promise<ServerVoice[]> | undefined;
-/**
- * The server's voices (requested once, or again after a change of the Google key); none without a key, or if the server
- * or Google does not respond.
- */
-export function serverVoices(refresh = false): Promise<ServerVoice[]> {
-  if (refresh) serverList = undefined;
-  serverList ??= fetch('/api/voice')
-    .then((r) => (r.ok ? (r.json() as Promise<{ voices: ServerVoice[] }>) : { voices: [] }))
-    .then((data) => data.voices)
-    .catch(() => []);
-  return serverList;
-}
-
-/** The server's voices, and a way to request them again (the Google key has just been saved or removed). */
-export function useServerVoices(): [ServerVoice[], () => void] {
-  const [voices, setVoices] = useState<ServerVoice[]>([]);
-  const reload = () => void serverVoices(true).then(setVoices);
-  useEffect(() => {
-    void serverVoices().then(setVoices);
-  }, []);
-  return [voices, reload];
-}
-
-/**
- * The server voice to use: the one chosen, or the first by default; undefined: a device voice. After a language change,
- * it is the same voice in the other language (“fr-FR-Chirp3-HD-Aoede”, “en-GB-Chirp3-HD-Aoede”).
- */
-function chosenServerVoice(prefs: VoicePrefs, server: ServerVoice[]): ServerVoice | undefined {
-  if (prefs.voiceURI === null) return server[0];
-  if (!prefs.voiceURI.startsWith('piper:')) return undefined;
-  const id = prefs.voiceURI.slice('piper:'.length);
-  return server.find((v) => v.id === id) ?? server.find((v) => v.id.split('-').at(-1) === id.split('-').at(-1));
-}
-
-/** Cuts off what is being said, whatever the voice. */
-let stopCurrent: (() => void) | null = null;
-export function cancelSpeech(): void {
-  const stop = stopCurrent;
-  stopCurrent = null;
-  stop?.();
-  if (typeof window.speechSynthesis !== 'undefined') window.speechSynthesis.cancel();
-}
-
-/**
- * Says a text, sentence by sentence, with the chosen voice: a server voice if that is the one (or by default if the
- * server responds), otherwise the device's voice. Ends when the reading is finished, or when it is cut off
- * (cancelSpeech).
- */
-export async function say(text: string, prefs: VoicePrefs = loadVoicePrefs()): Promise<void> {
-  cancelSpeech();
-  const parts = sentences(text);
-  if (parts.length === 0) return;
-  const server = await serverVoices();
-  const chosen = chosenServerVoice(prefs, server);
-  if (chosen) {
-    try {
-      return await sayWithServer(parts, chosen.id, prefs.rate);
-    } catch {
-      // The server did not respond for the first sentence: the device's voice takes over.
-    }
-  }
-  return sayWithDevice(parts, prefs);
-}
-
-/** A server voice: each sentence is requested while the previous one is being read. */
-function sayWithServer(parts: string[], voice: string, rate: number): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const controller = new AbortController();
-    const urls: string[] = [];
-    let audio: HTMLAudioElement | undefined;
-    let wake: (() => void) | undefined;
-    let stopped = false;
-    const finish = () => {
-      stopped = true;
-      controller.abort();
-      audio?.pause();
-      wake?.();
-      urls.forEach((url) => URL.revokeObjectURL(url));
-      resolve();
-    };
-    stopCurrent = finish;
-    const fetchPart = (i: number) =>
-      fetch('/api/voice/speak', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text: parts[i], voice, speed: rate }),
-        signal: controller.signal,
-      })
-        .then((r) => {
-          if (!r.ok) throw new Error(t('Server voice: {status}', { status: r.status }));
-          return r.blob();
-        })
-        .then((blob) => {
-          const url = URL.createObjectURL(blob);
-          urls.push(url);
-          return url;
-        });
-    void (async () => {
-      let next = fetchPart(0);
-      for (let i = 0; i < parts.length; i++) {
-        let url: string;
-        try {
-          url = await next;
-        } catch (error) {
-          if (stopped) return;
-          if (stopCurrent === finish) stopCurrent = null;
-          if (i === 0) return reject(error);
-          return finish();
-        }
-        if (stopped) return;
-        if (i + 1 < parts.length) {
-          next = fetchPart(i + 1);
-          next.catch(() => {}); // an error is handled in the next round
-        }
-        audio = new Audio(url);
-        const played = await new Promise<boolean>((done) => {
-          wake = () => done(true);
-          audio!.onended = () => done(true);
-          audio!.onerror = () => done(true);
-          audio!.play().then(
-            () => {},
-            () => done(false),
-          );
-        });
-        // Playback refused by the browser from the first sentence: the device's voice will take over.
-        if (!played && i === 0 && !stopped) {
-          if (stopCurrent === finish) stopCurrent = null;
-          controller.abort();
-          return reject(new Error(t('Playback refused by the browser')));
-        }
-        if (stopped) return;
-      }
-      if (stopCurrent === finish) stopCurrent = null;
-      finish();
-    })();
-  });
-}
-
-/** The device's voice (the browser's synthesis). */
-function sayWithDevice(parts: string[], prefs: VoicePrefs): Promise<void> {
-  return new Promise((resolve) => {
-    if (typeof window.speechSynthesis === 'undefined') return resolve();
-    const synth = window.speechSynthesis;
-    stopCurrent = resolve;
-    parts.forEach((part, i) => {
-      const u = utterance(part, prefs);
-      u.onend = () => i === parts.length - 1 && resolve();
-      u.onerror = () => {
-        // Cut off (Interrupt, End) or failed: stop everything, so as not to listen while it is still speaking.
-        synth.cancel();
-        resolve();
-      };
-      synth.speak(u);
-    });
-  });
-}
-
-/** A sentence to read, with the chosen voice and speed (the language's default voice if the chosen one is gone). */
-function utterance(text: string, prefs: VoicePrefs): SpeechSynthesisUtterance {
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = locale();
-  u.rate = prefs.rate;
-  const voice = prefs.voiceURI ? deviceVoices().find((v) => v.voiceURI === prefs.voiceURI) : undefined;
-  if (voice) {
-    u.voice = voice;
-    u.lang = voice.lang;
-  }
-  return u;
-}
 
 /** After this number of listens without a word, the conversation stops and the microphone is released. */
 const MAX_SILENT = 3;
@@ -341,8 +118,8 @@ export function useVoiceConversation({ send, messages }: { send: (text: string) 
       failure = event.error;
     };
     recognition.onend = () => {
-      if (recognizer.current === recognition) recognizer.current = undefined;
-      if (!active.current) return;
+      if (recognizer.current !== recognition) return; // stopped, and perhaps started again since
+      recognizer.current = undefined;
       const text = spoken.trim();
       if (text && isStopPhrase(text)) {
         // “Done”, “stop”, “goodbye”…: nothing is sent to Ava, she says goodbye and releases the microphone.
@@ -413,6 +190,8 @@ export function useVoiceConversation({ send, messages }: { send: (text: string) 
   }, []);
 
   function start() {
+    if (active.current) return;
+    if (!voiceSupported) return setError(t('This browser cannot listen: the voice conversation needs Chrome.'));
     active.current = true;
     silent.current = 0;
     setError(undefined);
@@ -421,7 +200,8 @@ export function useVoiceConversation({ send, messages }: { send: (text: string) 
       ?.request('screen')
       .then((l) => (lock.current = l))
       .catch(() => {});
-    // Said during the press: the browser then allows the voice for the answers, read later.
+    // Said during the press: the browser then allows the voice for the answers, read later. Without a press (useHandsFree),
+    // the installed app is allowed to speak too.
     void speak(t('I’m listening.')).then(listen);
   }
 
@@ -435,6 +215,83 @@ export function useVoiceConversation({ send, messages }: { send: (text: string) 
     stop,
     interrupt: cancelSpeech,
   };
+}
+
+// ---- Without a press: the “Talk to Ava” shortcut, and listening as soon as the installed app opens.
+const LISTEN_KEY = 'ava-listen-on-open';
+/** Chosen for this device, in Settings. */
+export function listensOnOpen(): boolean {
+  try {
+    return localStorage.getItem(LISTEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+/** Turning it on asks for the microphone now: at the next opening, nobody may be looking at the screen to accept. */
+export async function setListensOnOpen(on: boolean): Promise<void> {
+  if (on) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((track) => track.stop());
+    } catch (error) {
+      throw new Error(DICTATION_ERRORS[error instanceof Error && error.name === 'NotFoundError' ? 'audio-capture' : 'not-allowed']);
+    }
+  }
+  localStorage.setItem(LISTEN_KEY, on ? '1' : '0');
+}
+
+/** The page was just opened on the Chat, as the icon does (not reloaded, not on another page): true until it is used. */
+let opened =
+  /^#\/chat\/?$/.test(window.location.hash) &&
+  (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type !== 'reload';
+window.addEventListener('hashchange', () => (opened = false), { once: true });
+/** Past this, it is no longer an opening: you had to sign in first. */
+const OPENING_MS = 15_000;
+/** Coming back sooner is only a look at another app. */
+const AWAY_MS = 60_000;
+/** A notification brings Ava back to the screen, then says which page to show: time for it to say so. */
+const NOTIFICATION_MS = 700;
+
+/**
+ * Starts the voice conversation by itself:
+ * - now, for the address #/chat/voice (the shortcut of the installed app);
+ * - if you chose it for this device, when the installed app opens on the Chat, or comes back to it after a while. Chrome
+ *   on Android does not tell a page that its icon was tapped again (no LaunchQueue there): coming back is the only sign.
+ */
+export function useHandsFree(now: boolean, start: () => void): void {
+  const latest = useRef(start);
+  latest.current = start;
+  useEffect(() => {
+    const wanted = () => now || (opened && performance.now() < OPENING_MS && isStandalone() && listensOnOpen());
+    if (!wanted()) return;
+    // Not during the effect: React runs it twice in development.
+    const timer = setTimeout(() => {
+      opened = false;
+      // The address of the shortcut is used once: going back or reloading does not listen again.
+      if (now) window.location.replace('#/chat');
+      latest.current();
+    });
+    return () => clearTimeout(timer);
+  }, [now]);
+  useEffect(() => {
+    let left: number | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const change = () => {
+      clearTimeout(timer);
+      if (document.visibilityState === 'hidden') {
+        left = Date.now();
+        return;
+      }
+      if (left === undefined || Date.now() - left < AWAY_MS || !isStandalone() || !listensOnOpen()) return;
+      const page = window.location.hash;
+      timer = setTimeout(() => window.location.hash === page && latest.current(), NOTIFICATION_MS);
+    };
+    document.addEventListener('visibilitychange', change);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', change);
+    };
+  }, []);
 }
 
 const LABEL: Record<VoiceState, string> = {
@@ -536,36 +393,68 @@ export function useVoicePrefs(): [VoicePrefs, (patch: Partial<VoicePrefs>) => vo
   return [prefs, update];
 }
 
+/** “Camille (parisian)”. */
+const elevenName = (voice: ElevenSpeech['voices'][number]) => (voice.accent ? `${voice.name} (${voice.accent})` : voice.name);
+
 /** In one line, for Settings: “Google français (online), speed ×1.2”. */
-export function voiceSummary(prefs: VoicePrefs, voices: SpeechSynthesisVoice[], server: ServerVoice[] = []): string {
-  const serverVoice = chosenServerVoice(prefs, server);
-  const voice = voices.find((v) => v.voiceURI === prefs.voiceURI);
-  const name = serverVoice ? `${serverVoice.name} (Google)` : voice ? `${voice.name}${voice.localService ? '' : t(' (online)')}` : t('Device voice');
-  return t('{name}, speed {rate}', { name, rate: rateLabel(prefs.rate) });
+export function voiceSummary(prefs: VoicePrefs, voices: SpeechSynthesisVoice[], server: ServerVoice[] = [], eleven: ElevenSpeech['voices'] = []): string {
+  const google = chosenServerVoice(prefs, server);
+  const device = voices.find((v) => v.voiceURI === prefs.voiceURI);
+  const nameOf = () => {
+    if (isEleven(prefs.voiceURI)) {
+      const chosen = eleven.find((v) => `eleven:${v.id}` === prefs.voiceURI);
+      return chosen ? `${chosen.name} (ElevenLabs)` : t('ElevenLabs voice');
+    }
+    if (google) return `${google.name} (Google)`;
+    return device ? `${device.name}${device.localService ? '' : t(' (online)')}` : t('Device voice');
+  };
+  return t('{name}, speed {rate}', { name: nameOf(), rate: rateLabel(prefs.rate) });
 }
 
-/** The voice (Google's, then the device's) and the reading speed, with a try-out. */
+/** The voice (Google's, ElevenLabs', then the device's) and the reading speed, with a try-out. */
 export function VoiceFields({
   prefs,
   voices,
   server = [],
+  eleven = [],
   onChange,
+  onTried,
 }: {
   prefs: VoicePrefs;
   voices: SpeechSynthesisVoice[];
   server?: ServerVoice[];
+  eleven?: ElevenSpeech['voices'];
   onChange: (patch: Partial<VoicePrefs>) => void;
+  /** After a try-out, which is billed with ElevenLabs. */
+  onTried?: () => void;
 }) {
-  const serverVoice = prefs.voiceURI === null ? undefined : chosenServerVoice(prefs, server);
-  const selected = serverVoice ? `piper:${serverVoice.id}` : (prefs.voiceURI ?? '');
-  const tryIt = () => void say(t('Hello, I’m Ava. This is my voice, at this speed.'), prefs);
+  // Why the voice heard is not the one chosen: only said here, a conversation goes on with the other voice.
+  const [problem, setProblem] = useState<string>();
+  const google = prefs.voiceURI === null || isEleven(prefs.voiceURI) ? undefined : chosenServerVoice(prefs, server);
+  const selected = google ? `piper:${google.id}` : (prefs.voiceURI ?? '');
+  const tryIt = () => {
+    setProblem(undefined);
+    void say(t('Hello, I’m Ava. This is my voice, at this speed.'), prefs, setProblem).then(onTried);
+  };
+  const groups = [
+    { label: t('ElevenLabs voices (billed)'), voices: eleven.filter((v) => v.speaks || v.calls) },
+    { label: t('Other ElevenLabs voices (billed)'), voices: eleven.filter((v) => !v.speaks && !v.calls) },
+  ].filter((group) => group.voices.length > 0);
   return (
     <>
       <div className="row voice-fields">
         <label className="field">
           <span>{t('Voice')}</span>
-          <select value={selected} onChange={(e) => onChange({ voiceURI: e.target.value || null })}>
+          <select
+            value={selected}
+            onChange={(e) => {
+              setProblem(undefined);
+              onChange({ voiceURI: e.target.value || null });
+            }}
+          >
             <option value="">{server[0] ? t('Default ({name}, Google)', { name: server[0].name }) : t('Device voice')}</option>
+            {/* Its list has not arrived, or no longer has it: the choice stays visible. */}
+            {isEleven(selected) && !eleven.some((v) => `eleven:${v.id}` === selected) && <option value={selected}>{t('ElevenLabs voice')}</option>}
             {server.length > 0 && (
               <optgroup label={t('Google voices (Chirp 3 HD)')}>
                 {server.map((v) => (
@@ -575,6 +464,15 @@ export function VoiceFields({
                 ))}
               </optgroup>
             )}
+            {groups.map((group) => (
+              <optgroup key={group.label} label={group.label}>
+                {group.voices.map((v) => (
+                  <option key={v.id} value={`eleven:${v.id}`}>
+                    {v.calls ? t('{name}, the voice of your calls', { name: elevenName(v) }) : elevenName(v)}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
             {voices.length > 0 && (
               <optgroup label={t('Voices on this device')}>
                 {voices.map((v) => (
@@ -593,8 +491,9 @@ export function VoiceFields({
         </label>
         <button onClick={tryIt}>{t('Listen')}</button>
       </div>
+      <ErrorBox message={problem && t('Another voice was used. {problem}', { problem })} />
       <p className="muted small">
-        {t('For this device. Google’s voices are the most natural: the text read out goes to Google. Those on the device often go through Google too (“online”). On Android, more device voices can be installed in the phone settings, under “Text-to-speech”.')}
+        {t('For this device. The voices of Google and ElevenLabs are the most natural: the text read out goes to them. Those on the device often go through Google too (“online”). On Android, more device voices can be installed in the phone settings, under “Text-to-speech”.')}
       </p>
     </>
   );

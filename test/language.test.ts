@@ -75,7 +75,7 @@ test('never chosen, on a new installation: everything is in English, and nothing
   assert.doesNotMatch(system, /## Language/);
   assert.match(tools.find((x) => x.name === 'carnet_lire')!.description, /^Reads a full note/);
   const manifest = (await call('GET', '/manifest.webmanifest')).body;
-  assert.deepEqual([manifest.lang, manifest.description, manifest.shortcuts[0].name], ['en', 'Your AI agents, on your server.', 'Today']);
+  assert.deepEqual([manifest.lang, manifest.description, manifest.shortcuts[0].name], ['en', 'Your AI agents, on your server.', 'Talk to Ava']);
 });
 
 test('chosen with the first password: the agents included, the errors and the manifest switch to French', async () => {

@@ -49,8 +49,9 @@ after.
 ![The Chat page: Ava asked the Spending agent for the November figures, then prepared an email that waits for your approval below her answer.](docs/chat.jpg)
 
 Ava answers from your notebook and the web, with sources, or calls on several agents and sums up. You can attach files,
-dictate, or have a full voice conversation. Ask her “Create an agent that…” and she proposes its role, tools, schedule
-and spending cap. Nothing is created before you approve it.
+dictate, or have a full voice conversation, which can start as soon as you open the app on an Android phone. Ask her
+“Create an agent that…” and she proposes its role, tools, schedule and spending cap. Nothing is created before you approve
+it.
 
 ### Agents that work on their own
 

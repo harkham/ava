@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/harkham/ava/compare/v0.14.0...v0.15.0) (2026-12-28)
+
+
+### Features
+
+* add reminders, sharing from Android, calendar changes and agent edits ([#34](https://github.com/harkham/ava/issues/34)) ([111e6be](https://github.com/harkham/ava/commit/111e6be8f4148f07f78cc623e7afce2543a4dec4))
+
 ## [0.14.0](https://github.com/harkham/ava/compare/v0.13.0...v0.14.0) (2026-12-28)
 
 

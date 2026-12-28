@@ -877,6 +877,7 @@ export const fr = {
   'ElevenLabs API key': 'Clé d’API ElevenLabs',
   'SMS, with Twilio': 'Les SMS, avec Twilio',
   'Account <code>{account}</code>. The key is in Ava’s vault.': 'Compte <code>{account}</code>. La clé est dans le coffre d’Ava.',
+  'Your balance is in <a>the Twilio console</a>, under “Billing”.': 'Ton solde est dans <a>la console Twilio</a>, sous « Billing ».',
   'In <a>the Twilio console</a>, under “API keys & auth tokens”, create a restricted API key with these rights only: Messaging → Messages (read, list, create) and Voice → Calls (read, for the cost of each call). Ava never asks for the main token of the account.':
     'Dans <a>la console Twilio</a>, à la page « API keys & auth tokens », crée une clé d’API limitée (« Restricted ») avec ces seuls droits : Messaging → Messages (read, list, create) et Voice → Calls (read, pour le coût de chaque appel). Ava ne demande jamais le jeton principal du compte.',
   'Account SID': 'SID du compte (Account SID)',
@@ -890,8 +891,9 @@ export const fr = {
   'Language of the calls': 'Langue des appels',
   'At ElevenLabs, the agent “{name}” answers whoever calls this number. Ava never answers: to be called back yourself, remove this agent and forward the number to your phone, in Twilio.':
     'Chez ElevenLabs, l’agent « {name} » répond à qui appelle ce numéro. Ava, elle, ne répond jamais : pour qu’on te rappelle toi, retire cet agent et renvoie le numéro vers ton téléphone, dans Twilio.',
-  'A voice of <a>the ElevenLabs library</a> appears here once you add it to your voices. Check its accent: “canadian” and “parisian” are both French.':
-    'Une voix de <a>la bibliothèque ElevenLabs</a> apparaît ici une fois ajoutée à tes voix. Regarde son accent : « canadian » et « parisian » sont toutes les deux du français.',
+  'A voice of <a>the ElevenLabs library</a> appears here once you add it to your voices. Check its accent: “canadian” and “parisian” are both French. “Listen” plays its recording, for free: on the phone, the sound is less clear.':
+    'Une voix de <a>la bibliothèque ElevenLabs</a> apparaît ici une fois ajoutée à tes voix. Regarde son accent : « canadian » et « parisian » sont toutes les deux du français. « Écouter » lit son extrait, gratuitement : au téléphone, le son est moins net.',
+  'This recording could not be played.': 'Cet extrait n’a pas pu être lu.',
   'First words of every call': 'Premiers mots de chaque appel',
   'Hello, I am Camille’s AI assistant.': 'Bonjour, je suis l’assistante IA de Camille.',
   'Minutes per call, at most': 'Minutes par appel, au plus',

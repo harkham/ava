@@ -862,7 +862,7 @@ export interface PhoneView {
 }
 export interface PhoneAccount {
   numbers: Array<{ id: string; number: string; readable: string; country: string | null; label: string; answeredBy: { id: string; name: string } | null }>;
-  voices: Array<{ id: string; name: string; languages: Array<{ language: string; accent: string | null }>; preview: string | null }>;
+  voices: Array<{ id: string; name: string; languages: Array<{ language: string; accent: string | null; sample: string | null }>; sample: string | null }>;
 }
 export const phoneApi = {
   view: () => request<PhoneView>('GET', '/api/phone'),

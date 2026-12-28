@@ -1,6 +1,6 @@
 // Tools → Phone: the two services (ElevenLabs for the calls, Twilio for the SMS), what Ava says and may spend, a test to
 // your own phone, and the last calls and SMS. The keys go to the vault and never come back.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { phoneApi, type PhoneAccount, type PhoneSettings, type PhoneView } from '../api';
 import { ago, dateTime, ErrorBox, usd, useData } from '../lib';
 import { language, locale, t, tr } from '../language';
@@ -130,9 +130,13 @@ function TwilioKey({ account, busy, act }: { account: string | null; busy: boole
     <section>
       <h3>{t('SMS, with Twilio')}</h3>
       {account ? (
-        <SavedKey busy={busy} onForget={() => void act(phoneApi.forgetTwilio)}>
-          {tr('Account <code>{account}</code>. The key is in Ava’s vault.', { account: `${account.slice(0, 6)}…${account.slice(-4)}`, code: (x) => <code>{x}</code> })}
-        </SavedKey>
+        <>
+          <SavedKey busy={busy} onForget={() => void act(phoneApi.forgetTwilio)}>
+            {tr('Account <code>{account}</code>. The key is in Ava’s vault.', { account: `${account.slice(0, 6)}…${account.slice(-4)}`, code: (x) => <code>{x}</code> })}
+          </SavedKey>
+          {/* Not shown here: no right of a restricted key reads the balance, and a key that can do more is not worth it. */}
+          <p className="muted small">{tr('Your balance is in <a>the Twilio console</a>, under “Billing”.', { a: (x) => <a href="https://console.twilio.com/" target="_blank" rel="noreferrer">{x}</a> })}</p>
+        </>
       ) : (
         <form
           className="setup"
@@ -177,6 +181,9 @@ function SettingsForm({ view, account, busy, onSave }: { view: PhoneView; accoun
     { label: t('Other voices'), voices: voices.filter((v) => !speaks(v)) },
   ].filter((g) => g.voices.length > 0);
   const number = account?.numbers.find((n) => n.id === form.numberId);
+  const voice = voices.find((v) => v.id === form.voiceId);
+  // In the language of the calls when there is one: the main recording of many voices is in English.
+  const sample = voice && (speaks(voice)?.sample ?? voice.sample);
   return (
     <form
       className="panel form compact-form"
@@ -218,31 +225,35 @@ function SettingsForm({ view, account, busy, onSave }: { view: PhoneView; accoun
                 ))}
               </select>
             </label>
-            <label className="field">
-              <span>{t('Voice')}</span>
-              <select value={form.voiceId ?? ''} onChange={(e) => set({ voiceId: e.target.value || null, voiceName: voices.find((v) => v.id === e.target.value)?.name ?? null })}>
-                <option value="">{t('Choose…')}</option>
-                {form.voiceId && !voices.some((v) => v.id === form.voiceId) && <option value={form.voiceId}>{form.voiceName ?? form.voiceId}</option>}
-                {groups.map((group) => (
-                  <optgroup key={group.label} label={group.label}>
-                    {group.voices.map((v) => {
-                      const accent = speaks(v)?.accent;
-                      return (
-                        <option key={v.id} value={v.id}>
-                          {accent ? `${v.name} (${accent})` : v.name}
-                        </option>
-                      );
-                    })}
-                  </optgroup>
-                ))}
-              </select>
-            </label>
+            <div className="field">
+              <label htmlFor="phone-voice">{t('Voice')}</label>
+              <div className="phone-voice">
+                <select id="phone-voice" value={form.voiceId ?? ''} onChange={(e) => set({ voiceId: e.target.value || null, voiceName: voices.find((v) => v.id === e.target.value)?.name ?? null })}>
+                  <option value="">{t('Choose…')}</option>
+                  {form.voiceId && !voices.some((v) => v.id === form.voiceId) && <option value={form.voiceId}>{form.voiceName ?? form.voiceId}</option>}
+                  {groups.map((group) => (
+                    <optgroup key={group.label} label={group.label}>
+                      {group.voices.map((v) => {
+                        const accent = speaks(v)?.accent;
+                        return (
+                          <option key={v.id} value={v.id}>
+                            {accent ? `${v.name} (${accent})` : v.name}
+                          </option>
+                        );
+                      })}
+                    </optgroup>
+                  ))}
+                </select>
+                {/* Another voice or language: another recording, and the one being played stops. */}
+                {sample && <VoiceSample key={sample} url={sample} />}
+              </div>
+            </div>
           </div>
           {number?.answeredBy && (
             <p className="muted small">{t('At ElevenLabs, the agent “{name}” answers whoever calls this number. Ava never answers: to be called back yourself, remove this agent and forward the number to your phone, in Twilio.', { name: number.answeredBy.name })}</p>
           )}
           <p className="muted small">
-            {tr('A voice of <a>the ElevenLabs library</a> appears here once you add it to your voices. Check its accent: “canadian” and “parisian” are both French.', { a: (x) => <a href="https://elevenlabs.io/app/voice-library" target="_blank" rel="noreferrer">{x}</a> })}
+            {tr('A voice of <a>the ElevenLabs library</a> appears here once you add it to your voices. Check its accent: “canadian” and “parisian” are both French. “Listen” plays its recording, for free: on the phone, the sound is less clear.', { a: (x) => <a href="https://elevenlabs.io/app/voice-library" target="_blank" rel="noreferrer">{x}</a> })}
           </p>
           <div className="row form-pair">
             <label className="field">
@@ -332,6 +343,38 @@ function SettingsForm({ view, account, busy, onSave }: { view: PhoneView; accoun
         </span>
       </div>
     </form>
+  );
+}
+
+/** Plays the recording ElevenLabs provides with a voice: no call, nothing billed. */
+function VoiceSample({ url }: { url: string }) {
+  const audio = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => () => audio.current?.pause(), []);
+
+  function toggle() {
+    if (playing) return audio.current?.pause();
+    setFailed(false);
+    const player = (audio.current ??= new Audio(url));
+    player.onplay = () => setPlaying(true);
+    player.onpause = () => setPlaying(false); // also at the end
+    player.currentTime = 0;
+    player.play().catch((e: Error) => {
+      // Stopped before it started: not a failure.
+      if (e.name === 'AbortError') return;
+      audio.current = null; // the next try downloads it again
+      setPlaying(false);
+      setFailed(true);
+    });
+  }
+  return (
+    <>
+      <button type="button" onClick={toggle}>
+        {playing ? t('Stop') : t('Listen')}
+      </button>
+      {failed && <p className="muted small" role="alert">{t('This recording could not be played.')}</p>}
+    </>
   );
 }
 

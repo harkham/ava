@@ -24,7 +24,7 @@ let answers: Record<string, () => Answer>;
 let calls = 0;
 const defaults = (): typeof answers => ({
   'GET /v1/convai/phone-numbers': () => ({ body: [{ phone_number: '+33100000001', label: 'Ava', phone_number_id: 'num1', provider: 'twilio', assigned_agent: null }, { phone_number: '+33100000002', label: 'SIP', phone_number_id: 'num2', provider: 'sip_trunk' }] }),
-  'GET /v2/voices': () => ({ body: { voices: [{ voice_id: 'v1', name: 'Louise', labels: { language: 'fr', accent: 'parisian' }, preview_url: null, verified_languages: [{ language: 'fr', accent: 'standard' }, { language: 'en', accent: null }] }] } }),
+  'GET /v2/voices': () => ({ body: { voices: [{ voice_id: 'v1', name: 'Louise', labels: { language: 'fr', accent: 'parisian' }, preview_url: 'https://samples.test/louise.mp3', verified_languages: [{ language: 'fr', accent: 'standard' }, { language: 'en', accent: null, preview_url: 'https://samples.test/louise-en.mp3' }] }] } }),
   'POST /v1/convai/agents/create': () => ({ body: { agent_id: 'agent_ava' } }),
   'PATCH /v1/convai/agents/agent_ava': () => ({ body: {} }),
   'POST /v1/convai/twilio/outbound-call': () => ({ body: { success: true, message: 'ok', conversation_id: `conv${++calls}`, callSid: `CA${calls}` } }),
@@ -185,10 +185,14 @@ test('keys: checked before being kept, in the vault, never sent back', async () 
   assert.equal(getSecret('phone.elevenlabs'), undefined);
 });
 
-test('the account: the Twilio numbers and the voices, with their accent', async () => {
+test('the account: the Twilio numbers and the voices, with their accent and a recording in each language', async () => {
   const { body } = await api('GET', '/account');
   assert.deepEqual(body.numbers, [{ id: 'num1', number: '+33100000001', label: 'Ava', answeredBy: null, readable: '+33 1 00 00 00 01', country: 'FR' }]);
-  assert.deepEqual(body.voices[0].languages, [{ language: 'fr', accent: 'parisian' }, { language: 'en', accent: null }]);
+  assert.deepEqual(body.voices[0].languages, [
+    { language: 'fr', accent: 'parisian', sample: 'https://samples.test/louise.mp3' },
+    { language: 'en', accent: null, sample: 'https://samples.test/louise-en.mp3' },
+  ]);
+  assert.equal(body.voices[0].sample, 'https://samples.test/louise.mp3');
 });
 
 test('the voice at ElevenLabs: closed to the public, one call at a time, updated only when the settings change', async () => {

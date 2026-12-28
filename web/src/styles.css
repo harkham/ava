@@ -2517,13 +2517,13 @@ a.button.primary:hover {
   color: var(--honey);
 }
 /* The Google key of the voices: under the choice of voice (for this device), separated by a line (for all devices). */
-.google-voice {
+.voice-source {
   display: grid;
   gap: 10px;
   padding-top: 12px;
   border-top: 1px solid var(--line);
 }
-.google-voice > p {
+.voice-source > p {
   margin: 0;
 }
 .voice-fields {

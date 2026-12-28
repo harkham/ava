@@ -184,7 +184,8 @@ Ava calls with [ElevenLabs](https://elevenlabs.io) (the voice and the conversati
 2. At ElevenLabs, link this number (Agents → Phone Numbers → Import from Twilio). **Do not give it an agent**: whoever
    calls the number would talk to it.
 3. At ElevenLabs, add a voice that speaks your language to your voices, then create an API key with two rights only:
-   “Write” on ElevenAgents and “Read” on Voices.
+   “Write” on ElevenAgents and “Read” on Voices. Add “Text to Speech” if this voice must also
+   [read Ava's answers](#voice) in the chat.
 4. In Tools → Phone, paste the key, then choose the number, the voice, the first words of every call and the countries Ava
    may call.
 
@@ -227,6 +228,14 @@ Ava reads her answers with Google's **Chirp 3 HD** voices, in her language:
 3. paste it in Settings → Ava → Voice.
 
 Without a key, one of the device's own voices reads the answers.
+
+**With a voice of [ElevenLabs](https://elevenlabs.io)** instead, billed for each sentence (about $0.04 per 1,000
+characters):
+1. create an API key with two rights, “Text to Speech” and “Read” on Voices, or add the first one to the key of the
+   [calls](#calls-and-sms): Ava uses the same key for both;
+2. paste it in Settings → Ava → Voice, unless it is already in Tools → Phone;
+3. choose the voice in the list, press “Listen”, and set the budget per month. With the free plan, ElevenLabs refuses the
+   voices of its library here, even if the calls use one: take a default voice, or a paid plan.
 
 ### Notifications on your phone
 

@@ -4,6 +4,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 
+/** The ElevenLabs voices of an account, in the page: nothing is asked of ElevenLabs. */
+const fakeVoices = `
+  const realFetch = window.fetch.bind(window);
+  window.fetch = (url, init) => (url === '/api/voice/eleven' ? Promise.resolve(Response.json({
+    configured: true, error: null, budget: 5, spent: 0.42,
+    voices: [{ id: 'camille1', name: 'Camille', accent: 'parisian', speaks: true, calls: true }, { id: 'brian1', name: 'Brian', accent: null, speaks: false, calls: false }],
+  })) : realFetch(url, init));`;
+
 export async function checkInterface({ send, evaluate, address, conversation, report }: {
   send: (method: string, params: Record<string, unknown>) => Promise<any>;
   evaluate: (expression: string) => Promise<any>;
@@ -216,6 +224,72 @@ export async function checkInterface({ send, evaluate, address, conversation, re
     await wait('!!document.querySelector(".exchange:last-child .chat-reply.termine")');
     await wait('performance.getEntriesByType("resource").some(r => r.name.includes("/stream?"))');
     await inspect('chat');
+    // Without a press, with the fake microphone, in a page that believes it is the installed app: the shortcut, then the
+    // opening on the Chat once it is turned on in Settings, but not a reload.
+    const handsFree = await send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `${fs.readFileSync(path.join(import.meta.dirname, 'screenshots-fake-mic.js'), 'utf8')}
+        const media = window.matchMedia.bind(window);
+        window.matchMedia = (query) => (query.includes('standalone') ? { matches: true, addEventListener() {}, removeEventListener() {} } : media(query));
+        Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: async () => ({ getTracks: () => [] }) } });
+        ${mobile ? fakeVoices : ''}`,
+    });
+    const opening = async (name: string, route: string) => send('Page.navigate', { url: `${address}/?test=${width}-${name}${route}` });
+    const stage = '!!document.querySelector(".voice-stage")';
+    await opening('shortcut', '#/chat/voice');
+    await wait('!!document.querySelector(".voice-stage.is-listening")');
+    // The address is used once: the voice conversation goes on, going back or reloading does not start another.
+    assert.equal(await evaluate('location.hash'), '#/chat');
+    await inspect('voice');
+    await click('End');
+    await wait('!!document.querySelector(".chat-composer")');
+    await opening('off', '#/chat');
+    await wait('!!document.querySelector(".chat-composer")');
+    await pause(400);
+    assert.equal(await evaluate(stage), false, 'the voice conversation starts by itself without being asked to');
+    await page('#/settings/ava', '[aria-label="Listen on opening"]');
+    await evaluate('document.querySelector("[aria-controls=setting-voice]").click()');
+    if (mobile) {
+      // With a key, the voice of the calls first. The real server has none: “Listen” says why another voice is heard.
+      await wait('document.querySelector(".voice-fields optgroup option")?.textContent === "Camille (parisian), the voice of your calls"');
+      await evaluate(`(() => { const list = document.querySelector('.voice-fields select'); list.value = 'eleven:camille1'; list.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+      await wait('document.querySelector("[aria-controls=setting-voice]").innerText.includes("Camille (ElevenLabs)")');
+      await click('Listen');
+      await wait('document.body.innerText.includes("Another voice was used. No ElevenLabs key")');
+      await evaluate('localStorage.removeItem("hive-voix")');
+    } else await wait('document.querySelectorAll(".voice-source input[type=password]").length === 2');
+    await evaluate('document.querySelector("[aria-controls=setting-voice]").scrollIntoView()');
+    await inspect('settings-voice');
+    await evaluate('document.querySelector("[aria-label=\\"Listen on opening\\"]").click()');
+    await wait('localStorage.getItem("ava-listen-on-open") === "1"');
+    await opening('on', '#/chat');
+    await wait(stage);
+    await click('End');
+    await send('Page.reload', {});
+    await pause(300);
+    await wait('document.readyState === "complete" && !!document.querySelector(".chat-composer")');
+    await pause(400);
+    assert.equal(await evaluate(stage), false, 'a reload starts the voice conversation');
+    // Back on the screen: after a while only, and never over a message being written.
+    const back = async (away: number) => {
+      await evaluate(`(() => {
+        const at = (state) => { Object.defineProperty(document, 'visibilityState', { value: state, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); };
+        const now = Date.now;
+        at('hidden');
+        Date.now = () => now() + ${away};
+        at('visible');
+        Date.now = now;
+      })()`);
+      await pause(1000);
+      return evaluate(stage);
+    };
+    assert.equal(await back(5_000), false, 'a look at another app starts the voice conversation');
+    await input('.chat-composer textarea', 'A message being written');
+    assert.equal(await back(120_000), false, 'the voice conversation covers a message being written');
+    await input('.chat-composer textarea', '');
+    assert.equal(await back(120_000), true, 'coming back to the Chat does not listen');
+    await click('End');
+    await evaluate('localStorage.removeItem("ava-listen-on-open")');
+    await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: handsFree.identifier });
     // French has its own dictionary, loaded separately: the page follows it after the language change, then goes back.
     const language = async (choice: string, expected: string) => {
       await evaluate(`fetch('/api/settings/language', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ language: '${choice}' }) }).then((r) => r.status)`);

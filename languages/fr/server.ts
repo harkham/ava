@@ -94,6 +94,11 @@ export const fr = {
   'Key too short': 'Clé trop courte',
   'Key refused by Google: {error}': 'Clé refusée par Google : {error}',
   'Google offers no Chirp 3 HD voices in this language with this key.': 'Google ne propose aucune voix Chirp 3 HD dans cette langue avec cette clé.',
+  // src/core/speech.ts
+  'No ElevenLabs key for the voices (Settings → Voice).': 'Pas de clé ElevenLabs pour les voix (Réglages → Voix).',
+  'Budget of the ElevenLabs voices reached ({budget} per month): another voice takes over until next month.':
+    'Budget des voix d’ElevenLabs atteint ({budget} par mois) : une autre voix prend le relais jusqu’au mois prochain.',
+  'ElevenLabs returned no sound.': 'ElevenLabs n’a pas renvoyé de son.',
   // src/api.ts
   'Invalid schedule: {error}': 'Horaire invalide : {error}',
   'Unknown error': 'Erreur inconnue',
@@ -977,6 +982,7 @@ export const fr = {
   'Your main assistant, on the Chat page: answers your questions with the notebook and the web, and hands tasks to your other agents.': 'Ton assistante principale, dans la page Chat : répond à tes questions avec le carnet et le web, et confie les tâches à tes autres agents.',
   'Your AI agents, on your server.': 'Tes agents IA, sur ton serveur.',
   'Today': 'Aujourd’hui',
+  'Talk to Ava': 'Parler à Ava',
   'Chat': 'Chat',
   'Approvals': 'À valider',
 } as const;

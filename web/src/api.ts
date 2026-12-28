@@ -604,8 +604,20 @@ export const settingsApi = {
   saveLanguage: (language: Language) => request<{ language: Language }>('PUT', '/api/settings/language', { language }),
 };
 
-// ---- The Google key for the Chirp 3 HD voices (Settings → Voice): for all devices, never shown again.
+/** The ElevenLabs voices for the voice conversation (src/core/speech.ts). Amounts in dollars. */
+export interface ElevenSpeech {
+  configured: boolean;
+  voices: Array<{ id: string; name: string; accent: string | null; speaks: boolean; calls: boolean }>;
+  error: string | null;
+  budget: number;
+  spent: number;
+}
+
+// ---- The keys of the voices (Settings → Voice): for all devices, never shown again.
 export const voiceApi = {
+  eleven: () => request<ElevenSpeech>('GET', '/api/voice/eleven'),
+  saveElevenKey: (key: string) => request<ElevenSpeech>('PUT', '/api/voice/eleven/key', { key }),
+  saveElevenBudget: (budget: number) => request<ElevenSpeech>('PUT', '/api/voice/eleven/budget', { budget }),
   googleKey: () => request<{ configured: boolean }>('GET', '/api/voice/google'),
   saveGoogleKey: (apiKey: string) => request<{ configured: boolean; voices: number }>('PUT', '/api/voice/google', { apiKey }),
   deleteGoogleKey: () => request<{ configured: boolean }>('DELETE', '/api/voice/google'),

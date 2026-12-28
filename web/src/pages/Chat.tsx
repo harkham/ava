@@ -5,10 +5,11 @@ import { api, chatApi, type ChatMessage, type Conversation, type ConversationAbo
 import { ApprovalCard, DecideAll, STATUS_LABEL, useDecisions } from './Approvals';
 import { Markdown } from '../markdown';
 import { ago, base64Of, duration, ErrorBox, FileChips, go, HexGlyph, Icon, Logo, NotificationBell, useData, usd } from '../lib';
-import { DICTATION_ERRORS, SpeechRecognitionApi, useVoiceConversation, VoiceStage, voiceSupported, type Dictation } from '../voice';
+import { DICTATION_ERRORS, SpeechRecognitionApi, useHandsFree, useVoiceConversation, VoiceStage, voiceSupported, type Dictation } from '../voice';
 import { locale, t, tn, tr } from '../language';
 
-export function ChatPage({ id, aboutRunId, overview }: { id?: number; aboutRunId?: number; overview?: Overview }) {
+/** listen: start a voice conversation right away (#/chat/voice, the shortcut of the installed app). */
+export function ChatPage({ id, aboutRunId, listen = false, overview }: { id?: number; aboutRunId?: number; listen?: boolean; overview?: Overview }) {
   const [query, setQuery] = useState('');
   const [archived, setArchived] = useState(false);
   const [offset, setOffset] = useState(0);
@@ -103,6 +104,11 @@ export function ChatPage({ id, aboutRunId, overview }: { id?: number; aboutRunId
   }
 
   const busy = detail?.busy ?? false;
+  // By itself, never over an answer being written or a message you started.
+  const drafting = useRef(false);
+  useHandsFree(listen, () => {
+    if (!busy && !drafting.current) voice.start();
+  });
   // Past conversations: a panel that opens from the chat bar, over the conversation (which stays centered). It closes
   // when you choose a conversation, press Escape or click outside it.
   const [listOpen, setListOpen] = useState(false);
@@ -221,6 +227,7 @@ export function ChatPage({ id, aboutRunId, overview }: { id?: number; aboutRunId
               suggest={id === undefined && aboutRunId === undefined}
               onSend={(message, files) => send(message, files).then(() => {})}
               onVoice={voiceSupported ? voice.start : undefined}
+              drafting={drafting}
               autoFocus
               key={id ?? `nouvelle-${aboutRunId ?? ''}`}
               placeholder={id === undefined && aboutRunId !== undefined ? t('Ask your question about this report') : undefined}
@@ -467,6 +474,7 @@ export function Composer({
   suggest,
   onSend,
   onVoice,
+  drafting,
   autoFocus,
   placeholder,
 }: {
@@ -477,6 +485,8 @@ export function Composer({
   onSend: (message: string, files: File[]) => Promise<void>;
   /** Starts the voice conversation (absent if the browser cannot listen and speak). */
   onVoice?: () => void;
+  /** Kept up to date: is there something here that would be lost? */
+  drafting?: { current: boolean };
   autoFocus?: boolean;
   /** In place of “Write to Ava”. */
   placeholder?: string;
@@ -488,6 +498,7 @@ export function Composer({
   const dictation = useRef<Dictation>(undefined);
   const [listening, setListening] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
+  if (drafting) drafting.current = text.trim() !== '' || files.length > 0 || sending || listening;
   const picker = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const { data: agents } = useData(api.agents, []);

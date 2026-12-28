@@ -515,8 +515,34 @@ Three silences in a row, “End”, Esc or putting the app in the background als
 Settings → Ava → Voice (see [how to create it](installation.md#voice)). Ava passes each sentence to Google
 (`src/api-voice.ts`) and the browser plays the sound, preparing the next sentence while the current one is read. The text
 that is read goes to Google. Without a key, or if Google does not answer, the device's own voice takes over (the browser's
-speech synthesis). The voice and the speed are chosen in Settings, for each device (`web/src/voice.tsx`); by default, it is
+speech synthesis). The voice and the speed are chosen in Settings, for each device (`web/src/speech.ts`); by default, it is
 Google's first voice.
+
+**An ElevenLabs voice**, that of your [calls](#calls-and-sms) for example, can be chosen in the same list
+(`src/core/speech.ts`):
+
+- It is never the default, because every sentence is billed: about $0.04 per 1,000 characters, a minute of speech. The text
+  that is read goes to ElevenLabs.
+- The key is that of the calls, with the “Text to Speech” right in addition. It can also be entered in Settings → Ava →
+  Voice without using the calls.
+- With the free plan of ElevenLabs, only its default voices are allowed here: one of its library is refused, even if the
+  calls use it. Google's voice then answers.
+- A **monthly budget** of its own ($5 at first) counts what Ava estimates from the number of characters. The invoice of
+  ElevenLabs is authoritative.
+- Once the budget is reached, or if ElevenLabs does not answer, Google's voice goes on from the same sentence, then the
+  device's. In Settings, “Listen” says why the voice heard is not the one you chose.
+
+**Without touching the screen**, in the installed app, on a device whose browser can listen (Chrome on Android):
+
+- **The “Talk to Ava” shortcut** (a long press on Ava's icon) opens a new voice conversation right away. It can be dragged to
+  the home screen. Its address is `#/chat/voice`.
+- **Listen on opening** (Settings → Ava, off at first, for each device): opening Ava from her icon starts the voice
+  conversation. So does coming back to the Chat after more than a minute away, unless a message is being written or Ava is
+  answering. Chrome on Android does not tell a page that its icon was tapped again, so coming back is the only sign: it also
+  listens when you unlock the phone on the Chat. If Ava was left on another page, nothing starts.
+
+Ava cannot wait for a word such as “OK Ava”: the browser cuts off the microphone of an app in the background. A voice
+assistant that opens apps does that part: with “Listen on opening”, asking it to open Ava is enough.
 
 ## The notebook
 
@@ -862,7 +888,8 @@ or with the message of the day if it is about to arrive.
 **Group repeats** (on at first): the same error or the same agent message that comes back within 6 hours is not sent again,
 and the Notifications page counts how many times it came back. That page can be filtered by topic.
 
-**On the home screen**, the icon shows the number of pending decisions, if the phone allows it.
+**On the home screen**, the icon shows the number of pending decisions, if the phone allows it. A long press on it offers
+shortcuts: [Talk to Ava](#voice-conversation), Today, Approvals.
 
 **How it works**: Web Push, the browser standard. The phone subscribes to the push service of its browser (Google for
 Chrome). Ava sends each notification there, encrypted end to end with the keys of the subscription and signed with her

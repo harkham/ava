@@ -1134,6 +1134,20 @@ export const fr = {
   'In the Google Cloud console, enable the Cloud Text-to-Speech API: billing must be enabled, but the first million characters per month is free. Then create an API key restricted to this API. Ava checks it by asking for the available voices, then encrypts it in the vault.': 'Dans la console Google Cloud, active l’API Cloud Text-to-Speech : la facturation doit être activée, mais le premier million de caractères par mois est gratuit. Crée ensuite une clé d’API limitée à cette API. Ava la vérifie en demandant la liste des voix, puis la chiffre dans le coffre.',
   'Key removed from the vault.': 'Clé retirée du coffre.',
   'Remove the key': 'Retirer la clé',
+  'Listen on opening': 'Écouter dès l’ouverture',
+  'Opening Ava starts the voice conversation, on this device': 'Ouvrir Ava lance la conversation vocale, sur cet appareil',
+  'In the installed app only: install Ava on this device first': 'Dans l’application installée seulement : installe d’abord Ava sur cet appareil',
+  'When you open Ava from her icon, or come back to the Chat after more than a minute. A message you started is left alone. A voice assistant that opens apps can then do it for you, without touching the screen.':
+    'Quand tu ouvres Ava par son icône, ou que tu reviens au Chat après plus d’une minute. Un message commencé reste tel quel. Un assistant vocal qui ouvre les applications peut alors le faire pour toi, sans toucher l’écran.',
+  '<strong>ElevenLabs voices</strong>, for all devices: with the key of <a>Tools → Phone</a>, which needs the “Text to Speech” right for this.':
+    '<strong>Voix d’ElevenLabs</strong>, pour tous les appareils : avec la clé d’<a>Outils → Téléphone</a>, qui a besoin en plus du droit « Text to Speech ».',
+  '{spent} spent this month, by Ava’s estimate ($0.04 per 1,000 characters, about a minute of speech). Once the budget is reached, Google’s voice takes over, or the device’s. The calls have their own budget.':
+    '{spent} dépensés ce mois-ci, selon l’estimation d’Ava (0,04 $ les 1 000 caractères, environ une minute de parole). Une fois le budget atteint, la voix de Google prend le relais, ou celle de l’appareil. Les appels ont leur propre budget.',
+  'With the free plan of ElevenLabs, only its default voices can read the chat, not those of its library, even if your calls use one.':
+    'Avec l’offre gratuite d’ElevenLabs, seules ses voix par défaut peuvent lire le chat, pas celles de sa bibliothèque, même si tes appels en utilisent une.',
+  '<strong>ElevenLabs voices</strong>, for all devices: your own voices, billed by ElevenLabs.': '<strong>Voix d’ElevenLabs</strong>, pour tous les appareils : tes propres voix, facturées par ElevenLabs.',
+  'In <a>your ElevenLabs account</a>, create an API key with two rights only: “Text to Speech” and “Read” on Voices. About $0.04 per 1,000 characters read, a minute of speech. The same key is used for the calls.':
+    'Dans <a>ton compte ElevenLabs</a>, crée une clé d’API avec deux droits seulement : « Text to Speech » et « Read » sur Voices. Compte environ 0,04 $ les 1 000 caractères lus, soit une minute de parole. La même clé sert aux appels.',
   'Check and save': 'Vérifier et enregistrer',
   'Notifications enabled.': 'Notifications activées.',
   'Notifications disabled.': 'Notifications désactivées.',
@@ -1562,12 +1576,13 @@ export const fr = {
   'Sources': 'Sources',
   'There is a code block, to read in the chat.': 'Il y a un bloc de code, à lire dans le chat.',
   'stop / done / I’m done / finished / that’s all / that is all / thanks, that’s all / thank you, that’s all / bye / bye bye / goodbye / good bye': 'termine / terminé / terminer / c’est terminé / stop / arrête / arrêter / c’est tout / merci, c’est tout / au revoir',
+  // speech.ts
+  'Server voice: {status}': 'Voix du serveur : {status}',
+  'Playback refused by the browser': 'Lecture refusée par le navigateur',
   // voice.tsx
   'Microphone denied: allow it for this site in the browser.': 'Micro refusé : autorise-le pour ce site dans le navigateur.',
   'No microphone found.': 'Aucun micro trouvé.',
   'Dictation could not reach the browser’s speech recognition service.': 'La dictée n’a pas pu joindre le service de reconnaissance du navigateur.',
-  'Server voice: {status}': 'Voix du serveur : {status}',
-  'Playback refused by the browser': 'Lecture refusée par le navigateur',
   'See you later.': 'À plus tard.',
   'I couldn’t hear anything anymore: voice conversation stopped.': 'Je n’entendais plus rien : conversation vocale arrêtée.',
   'I couldn’t send your question.': 'Je n’ai pas pu envoyer ta question.',
@@ -1575,6 +1590,7 @@ export const fr = {
   'The answer was stopped.': 'La réponse a été arrêtée.',
   'I couldn’t answer. The details are in the chat.': 'Je n’ai pas pu répondre. Le détail est dans le chat.',
   'Voice conversation stopped: the app went to the background.': 'Conversation vocale arrêtée : l’app est passée en arrière-plan.',
+  'This browser cannot listen: the voice conversation needs Chrome.': 'Ce navigateur ne sait pas écouter : la conversation vocale a besoin de Chrome.',
   'I’m listening.': 'Je t’écoute.',
   'Ava is thinking…': 'Ava réfléchit…',
   'Ava is speaking…': 'Ava parle…',
@@ -1588,10 +1604,16 @@ export const fr = {
   'Hello, I’m Ava. This is my voice, at this speed.': 'Bonjour, je suis Ava. Voici ma voix, à cette vitesse.',
   'Default ({name}, Google)': 'Par défaut ({name}, Google)',
   'Google voices (Chirp 3 HD)': 'Voix de Google (Chirp 3 HD)',
+  'ElevenLabs voice': 'Voix d’ElevenLabs',
+  'ElevenLabs voices (billed)': 'Voix d’ElevenLabs (payantes)',
+  'Other ElevenLabs voices (billed)': 'Autres voix d’ElevenLabs (payantes)',
+  '{name}, the voice of your calls': '{name}, la voix de tes appels',
+  'Another voice was used. {problem}': 'Une autre voix a pris le relais. {problem}',
   'Voices on this device': 'Voix de cet appareil',
   'Speed: {rate}': 'Vitesse : {rate}',
   'Listen': 'Écouter',
-  'For this device. Google’s voices are the most natural: the text read out goes to Google. Those on the device often go through Google too (“online”). On Android, more device voices can be installed in the phone settings, under “Text-to-speech”.': 'Pour cet appareil. Les voix de Google sont les plus naturelles : le texte lu part chez Google. Celles de l’appareil passent souvent par Google aussi (« en ligne »). Sur Android, d’autres voix de l’appareil s’installent dans les réglages du téléphone, à « Synthèse vocale ».',
+  'For this device. The voices of Google and ElevenLabs are the most natural: the text read out goes to them. Those on the device often go through Google too (“online”). On Android, more device voices can be installed in the phone settings, under “Text-to-speech”.':
+    'Pour cet appareil. Les voix de Google et d’ElevenLabs sont les plus naturelles : le texte lu part chez eux. Celles de l’appareil passent souvent par Google aussi (« en ligne »). Sur Android, d’autres voix de l’appareil s’installent dans les réglages du téléphone, à « Synthèse vocale ».',
   // widgets.ts
   'Since your last visit': 'Depuis ta dernière visite',
   'Live': 'En direct',

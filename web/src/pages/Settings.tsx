@@ -1,12 +1,13 @@
 // Settings: one page in five groups. What changes in one gesture (theme, quiet hours, logs) is directly on its line;
 // the rest unfolds. Each group says whether it applies to this device or to all of Ava.
 import { BuildInfo, HOW_TO_UPDATE } from '../version';
-import { useEffect, useState } from 'react';
-import { api, backupApi, chatApi, pushApi, settingsApi, activityApi, voiceApi, type ApiKeyStatus, type Personality, type Provider, type PushTopic } from '../api';
-import { ago, chooseTheme, dateTime, decimal, ErrorBox, Icon, LanguageSelect, PALETTES, PROVIDERS, Setting, SettingsGroups, Toggle, useData, usePalette, useSaver, useTheme, type Palette, type RowState, type SettingsGroup, type Theme } from '../lib';
+import { useEffect, useState, type ReactNode } from 'react';
+import { api, backupApi, chatApi, pushApi, settingsApi, activityApi, voiceApi, type ApiKeyStatus, type ElevenSpeech, type Personality, type Provider, type PushTopic } from '../api';
+import { ago, chooseTheme, dateTime, decimal, ErrorBox, Icon, LanguageSelect, PALETTES, PROVIDERS, Setting, SettingsGroups, Toggle, usd, useData, usePalette, useSaver, useTheme, type Palette, type RowState, type SettingsGroup, type Theme } from '../lib';
 import { ModelOptions, modelName } from '../models';
 import { currentSubscription, deviceIdOf, deviceLabel, pushSupported, subscribe, useInstall } from '../push';
-import { useDeviceVoices, useServerVoices, useVoicePrefs, VoiceFields, voiceSummary } from '../voice';
+import { useDeviceVoices, useServerVoices } from '../speech';
+import { listensOnOpen, setListensOnOpen, useVoicePrefs, VoiceFields, voiceSummary, voiceSupported } from '../voice';
 import { rememberLanguage, t, tn, tr } from '../language';
 
 /** section: the group to show on arrival (#/settings/data, the link of a backup notification). */
@@ -35,6 +36,7 @@ export function SettingsPage({ section, onChange }: { section?: string; onChange
           <LanguageRow />
           <PersonalityRow />
           <VoiceRow />
+          {voiceSupported && <ListenRow />}
         </>
       ),
     },
@@ -275,15 +277,35 @@ function PersonalityRow() {
   );
 }
 
-/** The voice of the voice conversation: the choice applies to this device, the Google key to all. */
+/** The voice of the voice conversation: the choice applies to this device, the keys to all. */
 function VoiceRow() {
   const voices = useDeviceVoices();
   const [server, reloadServer] = useServerVoices();
+  const { data: eleven, reload: reloadEleven } = useData(voiceApi.eleven, []);
   const [prefs, update] = useVoicePrefs();
   return (
-    <Setting id="setting-voice" name={t('Voice')} info={t('{prefs}, on this device', { prefs: voiceSummary(prefs, voices, server) })}>
-      <VoiceFields prefs={prefs} voices={voices} server={server} onChange={update} />
+    <Setting id="setting-voice" name={t('Voice')} info={t('{prefs}, on this device', { prefs: voiceSummary(prefs, voices, server, eleven?.voices) })}>
+      <VoiceFields prefs={prefs} voices={voices} server={server} eleven={eleven?.voices} onChange={update} onTried={() => void reloadEleven()} />
       <GoogleVoiceKey onChange={reloadServer} />
+      {eleven && <ElevenVoices speech={eleven} onChange={() => void reloadEleven()} />}
+    </Setting>
+  );
+}
+
+/** The voice conversation starts by itself when the installed app opens: for this device. */
+function ListenRow() {
+  const { installed } = useInstall();
+  const [on, setOn] = useState(listensOnOpen);
+  const { busy, run, feedback } = useSaver(() => setOn(listensOnOpen()));
+  return (
+    <Setting
+      id="setting-listen"
+      name={t('Listen on opening')}
+      info={installed ? t('Opening Ava starts the voice conversation, on this device') : t('In the installed app only: install Ava on this device first')}
+      tip={t('When you open Ava from her icon, or come back to the Chat after more than a minute. A message you started is left alone. A voice assistant that opens apps can then do it for you, without touching the screen.')}
+      control={<Toggle label={t('Listen on opening')} checked={on && installed} disabled={busy || !installed} onChange={(next) => void run(() => setListensOnOpen(next), '')} />}
+    >
+      {feedback}
     </Setting>
   );
 }
@@ -316,7 +338,7 @@ function GoogleVoiceKey({ onChange }: { onChange: () => void }) {
 
   if (!status) return null;
   return (
-    <div className="google-voice">
+    <div className="voice-source">
       <p className="small">
         {tr('<strong>Google voices</strong>, for all devices: {extra}', { strong: (x) => <strong>{x}</strong>, extra: status.configured ? t('key saved in the vault.') : t('the most natural ones, with a Google API key.') })}
       </p>
@@ -351,6 +373,64 @@ function GoogleVoiceKey({ onChange }: { onChange: () => void }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** The ElevenLabs voices: the key, shared with the calls, and what they may cost in a month. */
+function ElevenVoices({ speech, onChange }: { speech: ElevenSpeech; onChange: () => void }) {
+  const [key, setKey] = useState('');
+  const [budget, setBudget] = useState(speech.budget);
+  const { busy, run, feedback } = useSaver(onChange);
+  const strong = (x: ReactNode) => <strong>{x}</strong>;
+  return (
+    <form
+      className="voice-source"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void run(async () => {
+          if (speech.configured) return voiceApi.saveElevenBudget(budget);
+          await voiceApi.saveElevenKey(key);
+          setKey('');
+        });
+      }}
+    >
+      {speech.configured ? (
+        <>
+          <p className="small">
+            {tr('<strong>ElevenLabs voices</strong>, for all devices: with the key of <a>Tools → Phone</a>, which needs the “Text to Speech” right for this.', { strong, a: (x) => <a href="#/tools">{x}</a> })}
+          </p>
+          <ErrorBox message={speech.error ?? undefined} />
+          <div className="row form-pair with-action">
+            <label className="field narrow">
+              <span>{t('Budget per month, in dollars')}</span>
+              <input type="number" min={1} max={1000} step="any" value={budget} onChange={(e) => setBudget(Number(e.target.value))} required />
+            </label>
+            <button disabled={busy || budget === speech.budget}>{t('Save')}</button>
+          </div>
+          <p className="muted small">
+            {t('{spent} spent this month, by Ava’s estimate ($0.04 per 1,000 characters, about a minute of speech). Once the budget is reached, Google’s voice takes over, or the device’s. The calls have their own budget.', { spent: usd(speech.spent) })}
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="small">{tr('<strong>ElevenLabs voices</strong>, for all devices: your own voices, billed by ElevenLabs.', { strong })}</p>
+          <label className="field">
+            <span>{t('ElevenLabs API key')}</span>
+            <input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} required minLength={10} />
+          </label>
+          <p className="muted small">
+            {tr('In <a>your ElevenLabs account</a>, create an API key with two rights only: “Text to Speech” and “Read” on Voices. About $0.04 per 1,000 characters read, a minute of speech. The same key is used for the calls.', { a: (x) => <a href="https://elevenlabs.io/app/developers/api-keys" target="_blank" rel="noreferrer">{x}</a> })}
+          </p>
+          <div className="row">
+            <button className="primary" disabled={busy || !key.trim()}>
+              {busy ? t('Checking…') : t('Check and save')}
+            </button>
+          </div>
+        </>
+      )}
+      <p className="muted small">{t('With the free plan of ElevenLabs, only its default voices can read the chat, not those of its library, even if your calls use one.')}</p>
+      {feedback}
+    </form>
   );
 }
 

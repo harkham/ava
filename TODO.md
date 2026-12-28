@@ -39,6 +39,9 @@ Covered by the automated tests, but not yet, or only partly, tried with the real
       three boxes, “Test reading”, then a search and an email read by an agent; the same with an IMAP server.
 - [ ] **Calls**: “Call me”, its report and calling the number back work. Left: a call asked by an agent and accepted in
       “Approvals”, an answering machine, a phone that nobody picks up, and the cost of the line, which Twilio gives late.
+- [ ] **An ElevenLabs voice in the chat**: reading works with a default voice (0.3 s for “I'm listening”, about 0.7 s for a
+      sentence). Left: a voice of the library with a paid plan, the same times with Google, and the estimate in Settings
+      compared with the invoice.
 - [ ] **SMS**: “Send me an SMS” under a name arrives. Left: “Delivered” and its cost, once Twilio gives them.
 - [ ] **Files**: an agent that writes a letter (`pdf_creer`), then sends it by email. Check the layout of the PDF, that the
       right file is attached without inventing a recipient and that an exact text is not changed.
@@ -64,6 +67,9 @@ Covered by the automated tests, but not yet, or only partly, tried with the real
 - [ ] **Notifications**: “Send a test” with the app installed, the error of a scheduled agent, quiet hours and the icon badge.
 - [ ] **The message of the day**: it arrives at the chosen time after quiet hours, once, with what was held during the night,
       and touching it opens the page. Decide and answer Ava from there.
+- [ ] **Without touching the screen**, in the app installed on Android: the “Talk to Ava” shortcut, “Listen on opening” with
+      the app closed then in the background, and “open Ava” said to the phone's assistant. Check that the microphone and the
+      voice start without a tap.
 - [ ] **Voice conversation** in Chrome on Android: the microphone permission, an answer that arrives several seconds after
       the tap, and the screen staying on.
 - [ ] Mentions, archives, and resuming the chat stream after sleep.

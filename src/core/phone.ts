@@ -23,7 +23,8 @@ import { monthStart } from './runs.ts';
 import { deleteSecret, getSecret, hasSecret, setSecret } from './vault.ts';
 import { dollars, language, locale, t } from './language.ts';
 
-const ELEVEN_KEY = 'phone.elevenlabs';
+/** Also used by the voices of the chat (speech.ts): one key for the whole account. */
+export const ELEVEN_KEY = 'phone.elevenlabs';
 const TWILIO_KEY = 'phone.twilio';
 
 const badRequest = (message: string) => Object.assign(new Error(message), { statusCode: 400 });

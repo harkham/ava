@@ -1,11 +1,13 @@
 // The server voices for the voice conversation: Google's (Chirp 3 HD), with an API key stored in the vault (Settings →
 // Voice). Ava lists their voices and passes each sentence to say on to Google; the browser receives the sound. The text
 // read aloud goes to Google; the first million characters per month is free. Without a key, or if Google does not
-// answer, the interface keeps the device's voices.
+// answer, the interface keeps the device's voices. Those of ElevenLabs, billed from the first sentence, are used only if
+// you choose one (src/core/speech.ts).
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { deleteSecret, getSecret, hasSecret, setSecret } from './core/vault.ts';
 import { LANGUAGES, locale, t } from './core/language.ts';
+import { elevenSpeech, readWithEleven, saveSpeechBudget, saveSpeechKey } from './core/speech.ts';
 
 /** The Google API key, restricted to Text-to-Speech. */
 export const GOOGLE_TTS_SECRET = 'google.tts_api_key';
@@ -16,6 +18,8 @@ const googlePrefix = () => `${locale()}-Chirp3-HD-`;
 const GOOGLE_DEFAULT = 'Aoede';
 /** A voice in any of Ava's languages: a page opened before a language change can still speak. */
 const GOOGLE_VOICE = new RegExp(`^(${Object.values(LANGUAGES).map((l) => l.locale).join('|')})-Chirp3-HD-\\w{1,40}$`);
+/** “eleven:<voice>”: a voice of the ElevenLabs account. */
+const ELEVEN_VOICE = /^eleven:(\w{1,60})$/;
 
 export interface ServerVoice {
   id: string;
@@ -24,8 +28,8 @@ export interface ServerVoice {
 
 const Speak = z.object({
   text: z.string().trim().min(1).max(1500),
-  voice: z.string().regex(GOOGLE_VOICE, 'Unknown voice'),
-  // 1: normal speed.
+  voice: z.string().refine((voice) => GOOGLE_VOICE.test(voice) || ELEVEN_VOICE.test(voice), 'Unknown voice'),
+  // 1: normal speed. Only for Google: the browser itself speeds up the sound of ElevenLabs, over the whole range.
   speed: z.number().min(0.5).max(2).default(1),
 });
 
@@ -72,6 +76,9 @@ export async function registerVoiceApi(app: FastifyInstance): Promise<void> {
 
   app.post('/api/voice/speak', async (req, reply) => {
     const { text, voice, speed } = Speak.parse(req.body);
+    const sound = (bytes: Buffer) => reply.header('content-type', 'audio/mpeg').header('cache-control', 'no-store').send(bytes);
+    const eleven = ELEVEN_VOICE.exec(voice);
+    if (eleven) return sound(await readWithEleven(eleven[1]!, text));
     const key = getSecret(GOOGLE_TTS_SECRET);
     if (!key) throw httpError(404, t('No Google key for the voices (Settings → Voice).'));
     let google: Response;
@@ -92,7 +99,7 @@ export async function registerVoiceApi(app: FastifyInstance): Promise<void> {
     if (!google.ok) throw httpError(502, t('Google’s voice service failed: {google}', { google: await googleError(google) }));
     const { audioContent } = (await google.json()) as { audioContent?: string };
     if (!audioContent) throw httpError(502, t('Google’s voice service returned no sound.'));
-    return reply.header('content-type', 'audio/mpeg').header('cache-control', 'no-store').send(Buffer.from(audioContent, 'base64'));
+    return sound(Buffer.from(audioContent, 'base64'));
   });
 
   // The Google key: checked by asking for the voices (a key that is refused, or whose API is disabled or has no voice
@@ -115,5 +122,18 @@ export async function registerVoiceApi(app: FastifyInstance): Promise<void> {
   app.delete('/api/voice/google', async () => {
     deleteSecret(GOOGLE_TTS_SECRET);
     return { configured: false };
+  });
+
+  // ElevenLabs: its voices and its budget. The key is removed in Tools → Phone, since the calls use it too.
+  app.get('/api/voice/eleven', () => elevenSpeech());
+
+  app.put('/api/voice/eleven/key', async (req) => {
+    await saveSpeechKey(z.object({ key: z.string().trim().min(10).max(300) }).parse(req.body).key);
+    return elevenSpeech();
+  });
+
+  app.put('/api/voice/eleven/budget', async (req) => {
+    saveSpeechBudget(z.object({ budget: z.number().min(1).max(1000) }).parse(req.body).budget);
+    return elevenSpeech();
   });
 }

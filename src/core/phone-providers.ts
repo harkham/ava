@@ -32,35 +32,42 @@ function reasonOf(body: unknown): string | null {
   return reasonOf(detail ?? message ?? msg);
 }
 
-async function call<T>(provider: string, url: string, init: RequestInit): Promise<T> {
-  let response: Response;
-  let body: unknown;
+function readJson(raw: Buffer): unknown {
   try {
-    response = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
-    const text = await response.text();
-    try {
-      body = JSON.parse(text);
-    } catch {
-      body = null;
-    }
+    return JSON.parse(raw.toString());
+  } catch {
+    return null;
+  }
+}
+
+/** What the service sent back, as is (JSON, a sound); its refusal, or its silence, is a ProviderError. */
+async function ask(provider: string, url: string, init: RequestInit, timeoutMs = TIMEOUT_MS): Promise<Buffer> {
+  let response: Response;
+  let raw: Buffer;
+  try {
+    response = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+    raw = Buffer.from(await response.arrayBuffer());
   } catch {
     throw new ProviderError(t('{provider} did not answer.', { provider }), null);
   }
-  if (response.ok) return body as T;
+  if (response.ok) return raw;
+  const body = readJson(raw);
   if (response.status === 401 || response.status === 403) {
     const reason = reasonOf(body);
     throw new ProviderError(t('{provider} refuses the key{reason}. Check it in Tools → Phone, along with its rights.', { provider, reason: reason ? ` (${reason.slice(0, 200)})` : '' }), response.status);
   }
   throw new ProviderError(t('{provider}: {reason}', { provider, reason: (reasonOf(body) ?? t('error {status}', { status: response.status })).slice(0, 300) }), response.status);
 }
+const call = async <T>(provider: string, url: string, init: RequestInit): Promise<T> => readJson(await ask(provider, url, init)) as T;
 
 // ---- ElevenLabs
+const elevenRequest = (key: string, method: string, body?: unknown): RequestInit => ({
+  method,
+  headers: { 'xi-api-key': key, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+  ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+});
 const eleven = <T>(key: string, method: string, path: string, body?: unknown): Promise<T> =>
-  call<T>('ElevenLabs', `https://api.elevenlabs.io${path}`, {
-    method,
-    headers: { 'xi-api-key': key, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
+  call<T>('ElevenLabs', `https://api.elevenlabs.io${path}`, elevenRequest(key, method, body));
 
 export interface LinkedNumber {
   id: string;
@@ -98,6 +105,23 @@ export async function accountVoices(key: string): Promise<Voice[]> {
     return { id: v.voice_id, name: v.name ?? v.voice_id, languages, sample };
   });
 }
+
+/** The model that reads Ava's answers in the chat: the one ElevenLabs recommends when the sound must come quickly. */
+const SPEECH_MODEL = 'eleven_v4_turbo';
+/** What it costs, in dollars per character (elevenlabs.io/pricing/api). An estimate: a plan includes some of them. */
+export const SPEECH_PRICE = 0.04 / 1000;
+/** Someone is waiting for the answer: past this, another voice takes over. */
+const SPEECH_TIMEOUT_MS = 10_000;
+
+/** A sentence read aloud, as MP3. The key needs the “Text to Speech” right. */
+export const readAloud = (key: string, voiceId: string, text: string, language: string): Promise<Buffer> =>
+  ask(
+    'ElevenLabs',
+    `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
+    // In square brackets, this model reads stage directions (“[laughs]”): an answer may quote some, not play them.
+    elevenRequest(key, 'POST', { text: text.replace(/[[\]]/g, ''), model_id: SPEECH_MODEL, language_code: language }),
+    SPEECH_TIMEOUT_MS,
+  );
 
 /** What the voice at the other end of the line is, and may do. */
 export interface CallerSetup {

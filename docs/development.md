@@ -109,6 +109,7 @@ src/
     calendar.ts       reading the events of Google Calendar
     phone.ts          calls and SMS: settings, limits, following a call to its report; phone-numbers.ts checks a number
                       and counts the SMS, phone-providers.ts talks to ElevenLabs and Twilio
+    speech.ts         the ElevenLabs voices that read the chat aloud, and their budget
     google-accounts.ts  the rights of a Google account, its requests and their errors
     days.ts           days and times in your time zone
     run-files.ts      the files of a run: isolated, deleted at the end

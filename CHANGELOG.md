@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/harkham/ava/compare/v0.12.0...v0.13.0) (2026-12-28)
+
+
+### Features
+
+* **tools:** let every call of the chat leave without an approval ([#30](https://github.com/harkham/ava/issues/30)) ([223578f](https://github.com/harkham/ava/commit/223578f9f18e98811d2653c16f96b63822e85e90))
+
 ## [0.12.0](https://github.com/harkham/ava/compare/v0.11.0...v0.12.0) (2026-12-28)
 
 

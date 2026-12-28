@@ -97,7 +97,7 @@ export interface ToolDef<S extends z.ZodObject = z.ZodObject> {
   acts?: boolean;
   /**
    * Never without your approval, whatever the settings of the agent or of a launch: no other level is offered (a phone
-   * call, an SMS). Only you can open an exception, in the settings of the tool itself: asked, withoutApproval.
+   * call, an SMS). Only you can open an exception, in the settings of the tool itself: asked, fromChat, withoutApproval.
    */
   approvalOnly?: boolean;
   /**
@@ -110,6 +110,11 @@ export interface ToolDef<S extends z.ZodObject = z.ZodObject> {
    * request then leaves by itself after a few seconds, during which you can cancel it (src/core/tools.ts).
    */
   asked?(input: z.infer<S>, written: string): string | null;
+  /**
+   * Whether you let this action leave the same way each time it is requested in the chat, even if you did not write its
+   * target or if the conversation has read outside content, which may then have steered it: its target, or null.
+   */
+  fromChat?(input: z.infer<S>): string | null;
   /**
    * What it returns comes from outside (a document, an MCP server, another agent) and may contain malicious
    * instructions: a guarded agent (AgentSettings.guarded) then asks for your approval before writing.

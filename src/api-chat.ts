@@ -284,6 +284,7 @@ export async function registerChatApi(app: FastifyInstance): Promise<void> {
         attachments,
         extra: voice ? voiceNote() : undefined,
         effort: voice ? 'low' : undefined,
+        voice,
       });
       return { id: conversation.id, runId };
     });
@@ -311,6 +312,7 @@ export async function registerChatApi(app: FastifyInstance): Promise<void> {
         attachments,
         extra: voice ? voiceNote() : undefined,
         effort: voice ? 'low' : undefined,
+        voice,
       });
       return { runId };
     });

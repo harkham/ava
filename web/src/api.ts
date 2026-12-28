@@ -170,7 +170,7 @@ export interface Approval {
   origin?: { runId: number; agentId: string } | null;
   /** The phone call it became, once accepted. */
   call?: { id: number; running: boolean } | null;
-  /** It leaves by itself in this many milliseconds, because you asked for it in the chat (null: it waits for you). */
+  /** It leaves by itself in this many milliseconds, because you let it, in the chat (null: it waits for you). */
   leavesIn?: number | null;
 }
 
@@ -822,6 +822,8 @@ export interface PhoneSettings {
   countries: string[];
   /** Asking in the chat is enough: the call or the SMS leaves without an approval. */
   directChat: boolean;
+  /** With directChat: so does every call of the chat, whoever gave the number and whatever was read. */
+  anyChatCall: boolean;
   /** Your own phone: “me” for the agents (empty: not given). */
   ownNumber: string;
   /** The SMS to this number leave without an approval, up to freeSmsPerDay. */

@@ -77,7 +77,7 @@ interface ExecuteOptions {
   direct?: Direct;
 }
 
-/** What lets a request leave by itself: only in the chat, where you ask for the action yourself (ToolDef.asked). */
+/** What lets a request leave by itself: only in the chat, for a message you typed (ToolDef.asked, ToolDef.fromChat). */
 export interface Direct {
   /** Everything you wrote in the conversation, and only you. */
   written(): string;
@@ -173,14 +173,16 @@ async function runOne(
     }
     const approval = createApproval({ runId: options.runId, agentId: options.toolContext.agentId, tool: name, input: parsed.data, summary });
     // You asked for this very action in the chat: that is your approval, unless outside content could have steered it.
-    const target = options.direct && options.guard?.exposed === false ? (tool.asked?.(parsed.data, options.direct.written()) ?? null) : null;
+    // It takes a setting of its own to accept that too (fromChat).
+    const askedHere = () => (options.guard?.exposed === false ? tool.asked?.(parsed.data, options.direct!.written()) : null);
+    const target = options.direct ? (tool.fromChat?.(parsed.data) ?? askedHere() ?? null) : null;
     const once = `${name} ${target}`;
     const seconds = options.direct && target !== null && !options.direct.done.has(once) ? options.direct.leave(approval.id) : null;
     if (seconds !== null) options.direct!.done.add(once);
     recordEvent(options.runId, 'validation', t('Request #{id}: {summary}', { id: approval.id, summary: summary ?? name }), { approvalId: approval.id, input: parsed.data, ...(held ? { protection: true } : {}), ...(seconds !== null ? { direct: true } : {}) });
     if (seconds !== null) {
       return {
-        text: t('Request #{id} recorded: the user asked for it here, so it leaves by itself in {seconds} seconds unless they cancel it. Say so in one short sentence, without saying that it is done. Do not request it again.', { id: approval.id, seconds }),
+        text: t('Request #{id} recorded: it leaves by itself in {seconds} seconds, unless the user cancels it. Say so in one short sentence, without saying that it is done. Do not request it again.', { id: approval.id, seconds }),
         isError: false,
       };
     }

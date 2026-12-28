@@ -379,8 +379,8 @@ export const fr = {
   'How to update': 'Comment mettre à jour',
   'Hide until the next version': 'Masquer jusqu’à la prochaine version',
   // pages/Approvals.tsx
-  'You asked for it: it leaves in {n} second.': 'Tu l’as demandé : départ dans {n} seconde.',
-  'You asked for it: it leaves in {n} seconds.': 'Tu l’as demandé : départ dans {n} secondes.',
+  'It leaves in {n} second.': 'Départ dans {n} seconde.',
+  'It leaves in {n} seconds.': 'Départ dans {n} secondes.',
   'It did not leave by itself: {reason}': 'Elle n’est pas partie toute seule : {reason}',
   '{n} item': '{n} élément',
   '{n} items': '{n} éléments',
@@ -917,6 +917,9 @@ export const fr = {
   'Call and write without my approval when I ask for it in the chat': 'Appeler et écrire sans mon accord quand je le demande dans le chat',
   'You have 5 seconds to cancel. It takes a message you typed, with the number or the name of a contact (nothing more for your own number). Ava still waits for your approval by voice, for a scheduled agent, and once the conversation has read something from outside (a web page, an email, a file, another agent).':
     'Tu as 5 secondes pour annuler. Il faut un message que tu as écrit, avec le numéro ou le nom d’un contact (rien de plus pour ton propre numéro). Ava attend toujours ton accord à la voix, pour un agent programmé, et dès que la conversation a lu quelque chose d’extérieur (une page web, un email, un fichier, un autre agent).',
+  'In the chat, never wait for my approval to call': 'Dans le chat, ne jamais attendre mon accord pour appeler',
+  'Even if the number is not in your messages, and after a web page, an email or a file. A trapped page could then make Ava call a stranger and tell them what she knows: watch the 5 seconds. Calls only: the SMS keep the rule above. By voice and for a scheduled agent, Ava still waits for your approval.':
+    'Même si le numéro n’est pas dans tes messages, et après une page web, un email ou un fichier. Une page piégée pourrait alors faire appeler un inconnu par Ava et lui faire dire ce qu’elle sait : surveille les 5 secondes. Appels seulement : les SMS gardent la règle du dessus. À la voix et pour un agent programmé, Ava attend toujours ton accord.',
   'Some countries only allow automated calls from certain numbers, or not at all: check the rules of yours first.':
     'Certains pays n’autorisent les appels automatisés que depuis certains numéros, ou pas du tout : vérifie d’abord les règles du tien.',
   'Budget per month, in dollars': 'Budget par mois, en dollars',

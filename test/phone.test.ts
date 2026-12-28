@@ -366,7 +366,7 @@ test('after a restart: a running call is followed again, one cut while starting 
 
 // ---- Asked for in the chat
 /** You write this in the chat, and the agent asks for the action: its request. */
-async function chat(text: string, name: string, input: unknown, options: { conversationId?: number; dryRun?: boolean; extra?: string } = {}) {
+async function chat(text: string, name: string, input: unknown, options: { conversationId?: number; dryRun?: boolean; extra?: string; voice?: boolean } = {}) {
   const conversationId = options.conversationId ?? createConversation('hotel', text).id;
   const run = await startRun('hotel', { trigger: 'chat', task: text, ...options, conversationId, claudeCall: asking(name, input) }).done;
   assert.equal(run.status, 'termine', run.error ?? '');
@@ -478,6 +478,50 @@ test('asked for in the chat: a call that cannot leave, or whose answer was inter
   assert.equal(sent('/outbound-call').length, 0);
   await acceptApproval(id);
   assert.equal(sent('/outbound-call').length, 1, 'still yours to accept');
+});
+
+test('any call of the chat, once turned on: whatever was read and whoever gave the number, but nothing else', async () => {
+  directDelay.ms = 20;
+  const exposed = () => {
+    const { id } = createConversation('hotel', 'x');
+    markExposed(id);
+    return id;
+  };
+  const leaves = async (why: string, result: Promise<{ approval?: { id: number } }>) => {
+    const { approval } = await result;
+    assert.ok(leavesIn(approval!.id) !== null, why);
+    await until(() => getApproval(approval!.id)!.status === 'acceptee');
+    await until(noCallRunning);
+  };
+  const waits = async (why: string, result: Promise<{ approval?: { id: number } }>) => {
+    const { approval } = await result;
+    assert.ok(approval, why);
+    assert.equal(leavesIn(approval.id), null, why);
+  };
+  answers['GET /v1/convai/conversations'] = over();
+
+  // Not on its own: it completes the first option.
+  await api('PUT', '/settings', { ...DIRECT, directChat: false, anyChatCall: true });
+  await waits('the first option is off', chat('Call 01 99 00 00 01', 'phone_call', CALL));
+
+  await api('PUT', '/settings', { ...DIRECT, anyChatCall: true });
+  await leaves('a number you did not write', chat('Find the number of Chez Louise and book a table', 'phone_call', CALL));
+  await leaves('the conversation has read outside content', chat('Go ahead', 'phone_call', CALL, { conversationId: exposed() }));
+  assert.equal(sent('/outbound-call').length, 2);
+
+  await waits('an SMS keeps its rule', chat('Text them', 'phone_sms', { number: CALL.number, text: 'Hello' }, { conversationId: exposed() }));
+  await waits('dictated: a number can be misheard', chat('Call 01 99 00 00 01', 'phone_call', CALL, { extra: 'Spoken', voice: true }));
+  for (const trigger of ['planifie', 'agent', 'manuel', 'webhook'] as const) {
+    const run = await startRun('hotel', { trigger, task: 'Call 01 99 00 00 01', claudeCall: asking('phone_call', CALL) }).done;
+    await waits(trigger, Promise.resolve({ approval: listApprovals().find((a) => a.run_id === run.id) }));
+  }
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(sent('/outbound-call').length, 2);
+
+  const cancelled = await chat('Find their number and call', 'phone_call', CALL);
+  rejectApproval(cancelled.approval!.id);
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(sent('/outbound-call').length, 2, 'there is still time to cancel');
 });
 
 test('the contacts: checked when saved, called by their name, still with your approval', async () => {

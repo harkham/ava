@@ -79,6 +79,11 @@ export interface StartOptions {
   mailLock?: MailLock;
   /** The effort for this launch only, instead of the agent's (voice conversation: answer fast). */
   effort?: Effort;
+  /**
+   * The message was dictated in a voice conversation: no request leaves by itself. A number can be misheard, and the
+   * countdown would be hidden.
+   */
+  voice?: boolean;
 }
 
 /** Beyond this, an agent can no longer hand over a task: it keeps them from passing the buck forever. */
@@ -150,7 +155,7 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
   };
   // Only a message you wrote in the chat can stand for your approval. The one of a task handed over was written by Ava.
   const { conversationId } = options;
-  const direct: Direct | undefined = options.trigger === 'chat' && conversationId !== undefined
+  const direct: Direct | undefined = options.trigger === 'chat' && conversationId !== undefined && !options.voice
     ? {
         written: () => conversationRuns(conversationId).filter((run) => run.trigger === 'chat').map((run) => run.task).join('\n'),
         done: new Set(),

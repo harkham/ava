@@ -427,8 +427,8 @@ starting level, which stays visible once you have changed it. A tool that writes
 simulation. There are three exceptions. `web_search` and `web_fetch` are run by the model's own API: Ava can neither
 simulate them nor hold them back. A task handed to another agent (`agent_…`) cannot be “with your approval”: if it was
 accepted later, there would be no one left to receive its answer. And [a phone call or an SMS](#calls-and-sms) is always
-“with your approval”: no other level is offered (`approvalOnly`, `src/core/types.ts`). You can only decide that asking for
-it yourself in the chat is this approval.
+“with your approval”: no other level is offered (`approvalOnly`, `src/core/types.ts`). The only exceptions are the ones you
+turn on yourself in Tools → Phone.
 
 An action that cannot run at the moment you accept it (a call while another one is in progress) stays in “Approvals”, and
 you accept it again later.
@@ -680,7 +680,7 @@ reads how the calls went (`phone_reports`). It is set up once in Tools → Phone
 (`src/core/phone.ts`, `src/core/phone-providers.ts`, `src/tools/phone.ts`).
 
 - **Nothing leaves without you**: each call and each SMS waits in “Approvals”, whatever the settings of the agent,
-  unless you turn on one of the two exceptions below. For a call, you see who, at which number, the first words and the
+  unless you turn on one of the three exceptions below. For a call, you see who, at which number, the first words and the
   whole purpose, which is all the voice knows. For an SMS, you see the exact text, its sender, and how many SMS it is
   billed as.
 - **Asking in the chat can be enough**, if you turn it on in Tools → Phone (off by default). “Call Camille and say I will be
@@ -698,6 +698,15 @@ reads how the calls went (`phone_reports`). It is set up once in Tools → Phone
 
   A request that cannot leave (budget reached, another call in progress, an answer you stopped) waits for you and says why.
   So does one whose countdown is cut by a restart.
+- **Never waiting for you to call from the chat**, if you also tick the box that appears under the previous one (off by
+  default). “Find the number of this restaurant and book a table” then leaves by itself too: the number no longer has to be
+  in what you wrote, and the conversation may have read a web page, an email, a file or another agent (`fromChat` in
+  `src/core/types.ts`, `calledFromChat` in `src/core/phone.ts`). The 5 seconds and “Cancel” stay, and so do the limits
+  below: one call at a time, the countries, the budget. SMS keep the previous rule. A schedule, a webhook, an agent Ava
+  hands a task to and a voice conversation still wait for you.
+
+  This gives up a real protection: what Ava reads can contain instructions meant to trap her, and make her call a stranger
+  and tell them what she knows. During the countdown, look at who is called and what will be said.
 - **Contacts**: the names you save in Tools → Phone. An agent can give one instead of a number.
 - **Your number**, saved in the same place, is “me” for every agent that has the Phone pack: “send me an SMS when it is
   done” is enough. By default, the rules are the same as for anyone else.

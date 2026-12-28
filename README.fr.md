@@ -88,8 +88,9 @@ aussi les pays qu'elle peut appeler et un budget par mois, et personne ne peut l
 
 Si tu préfères, le demander toi-même dans le chat suffit. Enregistre ton numéro et tes contacts, écris « Envoie-moi un
 SMS » ou « Appelle Camille et dis que j'aurai dix minutes de retard », et ça part au bout de 5 secondes, sauf si tu
-annules. Un agent programmé, ou une conversation qui a lu une page web ou un email, attend toujours ton accord. Pour les
-SMS vers ton propre numéro, tu peux aussi t'en passer : un résumé du jour ou une alerte arrive alors tout seul.
+annules. Un agent programmé, ou une conversation qui a lu une page web ou un email, attend toujours ton accord. Deux autres
+options vont plus loin : tous les appels du chat partent ainsi, même vers un numéro qu'Ava a trouvé sur le web, et les SMS
+vers ton propre numéro partent tout seuls, pour un résumé du jour ou une alerte.
 
 Il te faut tes propres comptes [ElevenLabs](https://elevenlabs.io) et [Twilio](https://www.twilio.com), qui te facturent
 directement : [comment les relier](docs/installation.md#calls-and-sms).

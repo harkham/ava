@@ -555,7 +555,7 @@ export const fr = {
   'Invalid parameters: {error}': 'Paramètres invalides : {error}',
   '[simulation] {name} was not executed (simulation mode: nothing is written).': "[simulation] {name} n'a pas été exécuté (mode simulation : aucune écriture).",
   'Request #{id}: {summary}': 'Demande n°{id} : {summary}',
-  'Request #{id} recorded: the user asked for it here, so it leaves by itself in {seconds} seconds unless they cancel it. Say so in one short sentence, without saying that it is done. Do not request it again.': 'Demande n°{id} enregistrée : l’utilisateur l’a demandée ici, elle part donc toute seule dans {seconds} secondes, sauf s’il l’annule. Dis-le en une phrase courte, sans dire que c’est fait. Ne la redemande pas.',
+  'Request #{id} recorded: it leaves by itself in {seconds} seconds, unless the user cancels it. Say so in one short sentence, without saying that it is done. Do not request it again.': 'Demande n°{id} enregistrée : elle part toute seule dans {seconds} secondes, sauf si l’utilisateur l’annule. Dis-le en une phrase courte, sans dire que c’est fait. Ne la redemande pas.',
   'Request #{id} recorded: the action will run only if the user approves it. Do not request it again.': "Demande n°{id} enregistrée : l'action sera exécutée seulement si l'utilisateur l'accepte. Ne la redemande pas.",
   // src/core/toolsources.ts
   '{name} is run by the Claude API: its level cannot be set.': '{name} est exécuté par l’API Claude : son niveau ne se règle pas.',

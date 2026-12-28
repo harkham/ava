@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/harkham/ava/compare/v0.8.0...v0.9.0) (2026-12-28)
+
+
+### Features
+
+* **setup:** guide the first steps of a new Ava ([#22](https://github.com/harkham/ava/issues/22)) ([46eb8e6](https://github.com/harkham/ava/commit/46eb8e68b932a2ddf4cbc5be3fd4f5fe5510c6f0))
+
 ## [0.8.0](https://github.com/harkham/ava/compare/v0.7.0...v0.8.0) (2026-12-28)
 
 

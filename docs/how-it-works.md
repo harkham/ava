@@ -6,6 +6,7 @@ document goes through the features one by one, with their rules, their limits an
 Tools, a few identifiers and stored values have French names.
 [Development](development.md#names-that-stay-in-french) lists them.
 
+- [The first steps](#the-first-steps)
 - [Agents and their runs](#agents-and-their-runs)
 - [Tool access levels](#tool-access-levels)
 - [The chat](#the-chat)
@@ -18,6 +19,26 @@ Tools, a few identifiers and stored values have French names.
 - [Claude or OpenAI](#claude-or-openai)
 - [Writing a harness](#writing-a-harness)
 - [Debugging a harness](#debugging-a-harness)
+
+## The first steps
+
+After the first password, Ava opens on a page of her own (`#/start`, `web/src/pages/Start.tsx`, `src/core/setup.ts`): the
+key of a model, the phone, a first agent. Nothing else is asked, because nothing else is needed to see an agent work.
+Google, email and the calendar are connected later, when an agent needs them.
+
+- **The model**: the key is checked before it is saved. An account without credit passes that check, so the page says it
+  first, and the error of a run says it in plain words.
+- **The phone**: over HTTPS, a QR code opens the same step on the phone (`web/src/qr.ts`, drawn by Ava, so the address is
+  sent to no one). Once subscribed, the phone appears on the computer's page, and “Send a test” proves that it works.
+  Without HTTPS, the page explains the two ways to get [an address](installation.md#an-https-address). A computer can be
+  notified too, even on `localhost`.
+- **The first agent**: the news watch of [the library](#the-library-and-creating-from-the-chat), with your topics in a
+  pinned note, on weekdays at the time you choose. It starts at once, and its report appears on the page. If your time zone
+  is not Ava's (`FUSEAU`), the page says how to change hers.
+
+The page opens by itself, once per tab, until you finish it or choose “Finish later”. What is left then stays at the top of
+Today, along with the nightly backup, until it is done or you say you do not want it. An Ava already in use before these
+steps existed never sees them, but “Add a phone” (Settings → Notifications) opens the second one.
 
 ## Agents and their runs
 
@@ -116,6 +137,9 @@ be hidden: it goes away after the next good backup, or if you stop backups.
 The block shows the five latest runs that finished or were interrupted, without simulations, chat and tasks handed over.
 Pending requests stay visible even if they are older than the visit. The summary uses extracts from reports and recorded
 statuses, without calling the model.
+
+**To review** lists the agents with a problem. The included Mail agent is left out until it is used for the first time: on a
+new Ava, a mail account that no one has asked for is not a problem.
 
 **Favorites** (the star on an agent) are in the database, so they are the same on all your devices.
 
@@ -776,8 +800,8 @@ without a Save button. The rest unfolds.
 
 ## On your phone
 
-Ava is an installable app (PWA). In **Settings → Notifications**, the “On this device” switch subscribes the device to
-notifications, topic by topic:
+Ava is an installable app (PWA). In **Settings → Notifications**, “Add a phone” shows a code to scan, and the
+“On this device” switch subscribes the device to notifications, topic by topic:
 
 - **Message of the day**: what is new and what is waiting for you, [once a day](#the-message-of-the-day).
 - **Actions to approve**: a single notification, updated (“3 actions are waiting for your decision”). Touching it opens

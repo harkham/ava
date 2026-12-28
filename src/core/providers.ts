@@ -43,8 +43,14 @@ export const callModel: ModelCall = async (params, signal, onText) => {
   return CALLS[provider]({ ...params, messages }, signal, onText);
 };
 
+/** The account has no credit left: each provider says it in its own way, OpenAI as if too many requests had been sent. */
+const outOfCredit = (error: unknown): boolean =>
+  (error instanceof Anthropic.APIError && (error.status === 402 || /credit balance is too low/i.test(error.message))) ||
+  (error instanceof OpenAI.APIError && error.code === 'insufficient_quota');
+
 /** The provider is overloaded, limits the requests or cannot be reached: the same request may succeed a little later. */
 export function isTemporary(error: unknown): boolean {
+  if (outOfCredit(error)) return false;
   return [Anthropic, OpenAI].some(
     (api) => error instanceof api.APIConnectionError || (error instanceof api.APIError && typeof error.status === 'number' && (error.status === 429 || error.status >= 500)),
   );
@@ -52,9 +58,15 @@ export function isTemporary(error: unknown): boolean {
 
 /** The error of an API, in plain words (null: it does not come from an API). */
 export function explainApi(error: unknown): string | null {
-  for (const [api, name] of [[Anthropic, 'Claude'], [OpenAI, 'OpenAI']] as const) {
+  for (const [api, name, site] of [[Anthropic, 'Claude', 'platform.claude.com'], [OpenAI, 'OpenAI', 'platform.openai.com']] as const) {
     if (error instanceof api.AuthenticationError) return t('{name} API key refused: check it in Settings.', { name });
-    if (error instanceof api.APIError) return t('{name} API ({status}): {message}', { name, status: error.status ?? t('network'), message: error.message });
+    if (error instanceof api.APIError) {
+      if (outOfCredit(error)) return t('Your {name} account has no credit left: add some at {site}, then try again.', { name, site });
+      // The message of the SDK repeats the status, and holds the whole answer when it does not recognize it.
+      const { error: inner, message } = (error.error ?? {}) as { error?: { message?: unknown }; message?: unknown };
+      const said = [inner?.message, message].find((m) => typeof m === 'string') ?? error.message;
+      return t('{name} API ({status}): {message}', { name, status: error.status ?? t('network'), message: String(said) });
+    }
   }
   return null;
 }

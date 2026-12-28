@@ -130,15 +130,16 @@ docker compose logs ava
 
 1. Ouvre http://localhost:3000.
 2. Choisis la langue et un mot de passe. Ava demande le **code de première connexion**, écrit dans les journaux.
-3. Colle ta clé API dans Réglages → Modèles et données.
+3. Suis les trois premières étapes : la clé API, ton téléphone, et un premier agent qui suit l'actualité de tes sujets.
 4. Écris à Ava dans la page Chat.
 
 Sans Docker, avec Node 24 et git : `git clone https://github.com/harkham/ava.git`, puis `npm ci` et `npm run dev` dans le
 dossier.
 
-Les horaires, les webhooks et les notifications du téléphone demandent qu'Ava tourne en continu, sur un serveur en HTTPS.
-Le [guide d'installation](docs/installation.md) l'explique, avec Google Drive, le mail, l'agenda, les appels et les SMS,
-la voix, les sauvegardes, les mises à jour et les variables d'environnement.
+Les horaires demandent qu'Ava tourne en continu, et les notifications du téléphone une adresse en HTTPS : privée avec
+Tailscale, ou un serveur avec un domaine. Le [guide d'installation](docs/installation.md#an-https-address) explique les
+deux, avec Google Drive, le mail, l'agenda, les appels et les SMS, la voix, les sauvegardes, les mises à jour et les
+variables d'environnement.
 
 ## Sécurité et données
 

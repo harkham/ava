@@ -8,7 +8,7 @@ import { db, now } from './db.ts';
 import { KEYS, generalModel } from './providers.ts';
 import { PROVIDERS, providerOf, PROVIDER_NAME, type Provider } from './llm.ts';
 import { countPendingQuestions } from './questions.ts';
-import { declaredTools, listAgents, type ReadyAgent } from './registry.ts';
+import { includedAgents, declaredTools, listAgents, type ReadyAgent } from './registry.ts';
 import { outagesView, pauseOf } from './pauses.ts';
 import { reportIssue } from './report-exports.ts';
 import { monthCosts, stats, type Run } from './runs.ts';
@@ -83,6 +83,11 @@ export function diagnostic() {
     }
   }
 
+  // The agents Ava comes with, as long as they have never worked: nobody has asked to send email yet, so the missing
+  // account is not an incident.
+  const included = new Set(includedAgents());
+  const unset = new Set(sources.filter((s) => s.kind !== 'mcp' && s.id === 'mail' && !s.ready).flatMap((s) => s.tools.map((tool) => available.get(tool.key))));
+
   const used = new Set<Connection>();
   const costs = monthCosts();
   const agents = listAgents().map(agent => {
@@ -90,8 +95,10 @@ export function diagnostic() {
     const issues = new Set<string>();
     let reportProblem: string | null = null;
     const spent = costs.get(id)?.cost ?? 0;
+    const last = lastResult(id);
+    const idle = included.has(id) && !last;
     const inspect = (connection?: Connection) => {
-      if (!connection) return;
+      if (!connection || (idle && unset.has(connection))) return;
       used.add(connection);
       if (connection.problem) issues.add(connection.name + ' · ' + connection.state);
     };
@@ -114,7 +121,7 @@ export function diagnostic() {
         else if (getWatchState(id)?.outcome === 'erreur') issues.add(t('The last watch check failed.'));
       }
     } catch { issues.add(t('Check this agent’s tools and settings.')); }
-    return { id, name: agent.def?.name ?? id, issues: [...issues], reportProblem, spent, last: lastResult(id), next: nextRunOf(id), pause: pauseOf(id) };
+    return { id, name: agent.def?.name ?? id, issues: [...issues], reportProblem, spent, last, next: nextRunOf(id), pause: pauseOf(id) };
   });
   const providers = PROVIDERS.flatMap((id): Connection[] => {
     const key = !!KEYS[id].active();

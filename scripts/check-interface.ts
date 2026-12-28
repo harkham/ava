@@ -145,6 +145,12 @@ export async function checkInterface({ send, evaluate, address, conversation, re
     await page('#/settings/data', '#setting-updates');
     await evaluate('document.querySelector("#setting-updates").scrollIntoView({ block: "center" })');
     await inspect('settings-updates');
+    // One of the first steps on its own, on an Ava without HTTPS: how to get an address, then back to Today.
+    await page('#/start/phone', '.start-note');
+    await evaluate('document.querySelectorAll(".start-more").forEach((d) => (d.open = true))');
+    await inspect('start-phone');
+    await click('Close');
+    await wait('!!document.querySelector(".today-grid")');
     // What Ava may do with an account: the boxes ticked are what is asked of Google; a reading server for SMTP.
     const source = (name: string) => `[...document.querySelectorAll('.source-row-head')].find((b) => b.querySelector('.source-name').textContent === '${name}')`;
     const tickedRights = async () => new URL(await evaluate('document.querySelector(".google-rights a.primary").href')).searchParams.get('rights');

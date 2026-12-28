@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { api, type AuthState } from '../api';
 import { Honeycomb } from '../Honeycomb';
-import { ErrorBox, Icon, LanguageSelect, Logo } from '../lib';
+import { ErrorBox, go, Icon, LanguageSelect, Logo } from '../lib';
 import { language, rememberLanguage, t } from '../language';
 
 export function LoginPage({ state, onConnected }: { state: AuthState; onConnected: () => void }) {
@@ -20,7 +20,9 @@ export function LoginPage({ state, onConnected }: { state: AuthState; onConnecte
     setBusy(true);
     setError(undefined);
     try {
-      await (first ? api.firstLogin(code, password, language()) : api.login(password));
+      if (!first) await api.login(password);
+      // A new Ava opens on its first steps.
+      else if ((await api.firstLogin(code, password, language())).setup) go('/start');
       onConnected();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

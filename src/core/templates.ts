@@ -173,12 +173,13 @@ export function listTemplates() {
   };
 }
 
-export async function installTemplate(id: string): Promise<string> {
+/** Off by default: you review the agent, then turn its schedule on. The first steps (setup.ts) let you choose it there. */
+export async function installTemplate(id: string, chosen: { enabled?: boolean; schedule?: string } = {}): Promise<string> {
   const template = translateAll(AGENTS).find((model) => model.id === id);
   if (!template) throw Object.assign(new Error(t('Unknown template: {id}', { id })), { statusCode: 404 });
   const { mcp, similar: _similar, ...plan } = template;
   // The tools of an MCP template are chosen for reading: “read”, so that they work without approval and in a
   // simulation.
   const tools = toolsOf(template).keys.map((key) => ({ key, ...(mcp && key.startsWith('mcp:') ? { access: 'lecture' as const } : {}) }));
-  return createFromPlan({ ...plan, tools, enabled: false });
+  return createFromPlan({ ...plan, tools, enabled: false, ...chosen });
 }

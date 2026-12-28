@@ -2,7 +2,7 @@
 // you install it for a dedicated user on the server, with limited or full access (sudo without a password).
 import { useState } from 'react';
 import { toolsApi, type Server, type ServerInput, type ServersView } from '../api';
-import { EmptyState, ErrorBox, Icon, useData, type RowState } from '../lib';
+import { EmptyState, ErrorBox, Icon, LineToCopy, useData, type RowState } from '../lib';
 import { t, tr } from '../language';
 
 type SetView = (view: ServersView) => void;
@@ -236,7 +236,7 @@ function ServerRow({ serveur: server, onView, defaultOpen }: { serveur: Server; 
                   <p>
                     {tr('Full access: on the server, once, from your account (the one with sudo), give <code>{username}</code> passwordless sudo (the file is checked by <code>visudo</code> before being installed). “Test the connection” then checks that sudo works.', { username: server.username, code: (x) => <code>{x}</code> })}
                   </p>
-                  <LineToCopy texte={sudoersCommand(server.username)} />
+                  <LineToCopy text={sudoersCommand(server.username)} />
                 </div>
               )}
               <p className="muted small">
@@ -276,25 +276,6 @@ function ServerRow({ serveur: server, onView, defaultOpen }: { serveur: Server; 
           )}
         </div>
       )}
-    </div>
-  );
-}
-
-/** A line to copy (a command to run on the server). */
-function LineToCopy({ texte: text }: { texte: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="copy-line command">
-      <code>{text}</code>
-      <button
-        onClick={async () => {
-          await navigator.clipboard.writeText(text).catch(() => undefined);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 2000);
-        }}
-      >
-        {copied ? t('Copied') : t('Copy')}
-      </button>
     </div>
   );
 }

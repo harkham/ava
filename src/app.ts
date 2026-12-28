@@ -14,6 +14,7 @@ import { registerFilesApi } from './api-files.ts';
 import { registerPhoneApi } from './api-phone.ts';
 import { registerPushApi } from './api-push.ts';
 import { registerServersApi } from './api-servers.ts';
+import { registerSetupApi } from './api-setup.ts';
 import { registerActivityApi } from './api-activity.ts';
 import { registerToolsApi } from './api-tools.ts';
 import { registerVoiceApi } from './api-voice.ts';
@@ -57,6 +58,7 @@ export async function buildApp(options: { webDist?: string } = {}): Promise<Fast
   await registerServersApi(app);
   await registerPhoneApi(app);
   await registerActivityApi(app);
+  await registerSetupApi(app);
 
   // In production, the server also serves the built interface (npm run build). Locally, Vite does (port 5173).
   if (fs.existsSync(webDist)) {

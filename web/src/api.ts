@@ -196,6 +196,8 @@ export interface Overview {
   generalModel: string;
   /** A version newer than this one. */
   update: UpdateInfo['available'];
+  /** The first steps; null: this Ava was in use before they existed. */
+  setup: { open: boolean; left: SetupStep[] } | null;
 }
 
 export interface UpdateInfo {
@@ -273,7 +275,7 @@ export const api = {
   authState: () => request<AuthState>('GET', '/api/auth/status'),
   login: (password: string) => request<{ connected: boolean }>('POST', '/api/auth/login', { password }),
   firstLogin: (code: string, password: string, language: Language) =>
-    request<{ connected: boolean }>('POST', '/api/auth/first-login', { code, password, language }),
+    request<{ connected: boolean; setup: boolean }>('POST', '/api/auth/first-login', { code, password, language }),
   logout: () => request<{ connected: boolean }>('POST', '/api/auth/logout'),
   changePassword: (current: string, next: string) => request<{ sessions: number }>('POST', '/api/auth/password', { current, next }),
   logoutOthers: () => request<{ sessions: number }>('POST', '/api/auth/logout-others'),
@@ -762,6 +764,26 @@ export const pushApi = {
   test: (id: string) => request<{ sent: number }>('POST', '/api/push/test', { id }),
   notifications: () => request<SentNotification[]>('GET', '/api/notifications'),
   markRead: (until: number) => request<{ ok: boolean }>('POST', '/api/notifications/read', { until }),
+};
+
+// ---- The first steps (src/api-setup.ts), page #/start
+export type SetupStep = 'key' | 'phone' | 'agent' | 'backup';
+export interface SetupView {
+  open: boolean;
+  done: Record<SetupStep, boolean>;
+  /** The only address Ava answers on (HIVE_URL). */
+  address: string;
+  reach: 'https' | 'computer' | 'network';
+  timezone: string;
+  devices: Array<{ id: string; label: string }>;
+  /** The first agent you added, and its last run. */
+  agent: { id: string; name: string; runId: number | null } | null;
+}
+export const setupApi = {
+  view: () => request<SetupView>('GET', '/api/setup'),
+  close: () => request<{ ok: boolean }>('POST', '/api/setup/close'),
+  hide: (step: SetupStep) => request<{ ok: boolean }>('POST', '/api/setup/hide', { step }),
+  watch: (topics: string, time: string) => request<{ agentId: string; runId: number }>('POST', '/api/setup/watch', { topics, time }),
 };
 
 // ---- SSH servers (src/api-servers.ts): Tools → Servers, for the Servers pack

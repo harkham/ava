@@ -32,6 +32,9 @@ export function startPwa(): void {
   });
 }
 
+/** A phone or a tablet. An iPad says it is a Mac, but a Mac has no touch screen. */
+export const onPhone = () => /Android|iPhone|iPod|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches;
 
 /** Can the installation be offered, and is the interface already running as an app? */

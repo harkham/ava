@@ -36,6 +36,14 @@ export interface DailyState {
 export const dailyState = (): DailyState | null => read<DailyState | null>('daily', null);
 export const saveDailyState = (state: DailyState): void => write('daily', state);
 
+/** The first steps (setup.ts): opened by themselves until you close them, and what you took off the list. */
+export interface SetupState {
+  open: boolean;
+  hidden: string[];
+}
+export const setupState = (): SetupState | null => read<SetupState | null>('setup', null);
+export const saveSetupState = (state: SetupState): void => write('setup', state);
+
 /** The detail of the logs is erased after this number of days (null, at first: everything is kept). */
 export const journalDays = (): number | null => read<{ days: number | null }>('journaux', { days: null }).days;
 /** The general model chosen in Settings (null: no choice yet, see providers.ts). */

@@ -107,6 +107,12 @@ async function loadHarnesses(): Promise<Map<string, LoadedHarness>> {
   return next;
 }
 
+/** The agents Ava comes with (agents/ in the repository). */
+export function includedAgents(): string[] {
+  if (!fs.existsSync(config.seedAgentsDir)) return [];
+  return fs.readdirSync(config.seedAgentsDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+}
+
 /** The list of included agents already offered (in the agents folder): a deleted agent does not come back. */
 const OFFERED_FILE = '.agents-livres.json';
 
@@ -116,9 +122,7 @@ const OFFERED_FILE = '.agents-livres.json';
  * declares (agent.json, “tools”) are enabled when it arrives.
  */
 function seedAgents(): void {
-  const seeds = fs.existsSync(config.seedAgentsDir)
-    ? fs.readdirSync(config.seedAgentsDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)
-    : [];
+  const seeds = includedAgents();
   const listFile = path.join(config.agentsDir, OFFERED_FILE);
   const fresh = !fs.existsSync(config.agentsDir);
   // An installation older than this list had already received Ava and Notebook (if deleted since, they do not come

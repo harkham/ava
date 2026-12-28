@@ -4,7 +4,7 @@ import hljs from 'highlight.js/lib/core';
 import typescript from 'highlight.js/lib/languages/typescript';
 import json from 'highlight.js/lib/languages/json';
 import markdown from 'highlight.js/lib/languages/markdown';
-import type { RunStatus } from './api';
+import type { Provider, RunStatus } from './api';
 import { currentRoute } from './routes';
 import { codes, LANGUAGES, language, locale, t, tn, type Language } from './language';
 
@@ -230,6 +230,7 @@ const ICONS = {
   info: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17z M12 11.2v5 M12 7.8v.2',
   bell: 'M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14z M10 21h4',
   down: 'M6 9.5 12 15.5l6-6',
+  phone: 'M8.5 2.8h7A1.7 1.7 0 0 1 17.2 4.5v15a1.7 1.7 0 0 1-1.7 1.7h-7a1.7 1.7 0 0 1-1.7-1.7v-15a1.7 1.7 0 0 1 1.7-1.7z M10.8 18.2h2.4',
 } as const;
 
 export function Icon({ name, size = 18 }: { name: keyof typeof ICONS; size?: number }) {
@@ -628,6 +629,31 @@ export function useSaver(onSaved: () => void) {
   const feedback = message?.text && <span className={message.ok ? 'muted small' : 'bad-text small'}>{message.text}</span>;
   return { busy, run, feedback };
 }
+
+/** A line to copy, a command to run for example. */
+export function LineToCopy({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="copy-line command">
+      <code>{text}</code>
+      <button
+        onClick={async () => {
+          await navigator.clipboard.writeText(text).catch(() => undefined);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        }}
+      >
+        {copied ? t('Copied') : t('Copy')}
+      </button>
+    </div>
+  );
+}
+
+/** Who the models come from, and where to create a key. */
+export const PROVIDERS: Array<{ id: Provider; name: string; env: string; example: string; site: string; url: string }> = [
+  { id: 'anthropic', name: 'Claude', env: 'ANTHROPIC_API_KEY', example: 'sk-ant-…', site: 'platform.claude.com', url: 'https://platform.claude.com/settings/keys' },
+  { id: 'openai', name: 'OpenAI', env: 'OPENAI_API_KEY', example: 'sk-…', site: 'platform.openai.com', url: 'https://platform.openai.com/api-keys' },
+];
 
 /** Ava's languages, each by its own name. A list, not buttons: it fits however many there are. */
 export function LanguageSelect({ label, disabled, onChange }: { label?: string; disabled?: boolean; onChange: (choice: Language) => void }) {

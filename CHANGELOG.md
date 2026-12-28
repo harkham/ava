@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/harkham/ava/compare/v0.9.0...v0.10.0) (2026-12-28)
+
+
+### Features
+
+* **tools:** let a call or an SMS asked for in the chat leave without approval ([#24](https://github.com/harkham/ava/issues/24)) ([cbec8ee](https://github.com/harkham/ava/commit/cbec8ee0559ebb9cd4b82a468143eccc9f6a0b5f))
+
 ## [0.9.0](https://github.com/harkham/ava/compare/v0.8.0...v0.9.0) (2026-12-28)
 
 

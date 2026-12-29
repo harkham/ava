@@ -190,6 +190,10 @@ test('site: the cost of each model is worked out with the prices of Ava', () => 
     let sum = 0;
     for (const row of rows) {
       const options = [...row.matchAll(/<option value="([^"]+)" data-month="([\d.]+)"( selected)?>/g)];
+      // A model of your own costs nothing, and is not offered to the agent that needs the web.
+      const own = options.findIndex(([, id]) => id === 'own');
+      assert.equal(own === -1, /news|web|veille/i.test(row.slice(0, row.indexOf('<select'))), language);
+      if (own !== -1) assert.equal(Number(options.splice(own, 1)[0]![2]), 0);
       for (const [, id] of options) assert.ok(MODELS.includes(id!), id);
       // The same work: between two models, only the price changes.
       const month = (id: string) => Number(options.find(([, other]) => other === id)![2]);

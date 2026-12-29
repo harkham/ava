@@ -387,12 +387,14 @@ const MODELS: Array<[id: string, name: string]> = [
 ];
 /** What all the agents would run on if nobody chose: the bars are drawn against it. */
 const LARGE = 'claude-opus-5-6';
+/** A model on your own machine: free, but without the web (src/core/llm.ts, canSearchWeb). */
+const OWN = 'own';
 
 /** Three agents of the library: what a run reads and writes, in tokens, how many runs a month, and the model to start with. */
 const WORKERS = [
-  { id: 'infrastructure', reads: 12_000, writes: 800, runs: 30, model: 'claude-haiku-5-5' },
-  { id: 'news', reads: 32_000, writes: 2_300, runs: 21, model: 'claude-sonnet-5-6' },
-  { id: 'finances', reads: 45_000, writes: 3_500, runs: 4, model: 'claude-opus-5-6' },
+  { id: 'infrastructure', reads: 12_000, writes: 800, runs: 30, model: 'claude-haiku-5-5', web: false },
+  { id: 'news', reads: 32_000, writes: 2_300, runs: 21, model: 'claude-sonnet-5-6', web: true },
+  { id: 'finances', reads: 45_000, writes: 3_500, runs: 4, model: 'claude-opus-5-6', web: false },
 ] as const;
 const monthly = ({ reads, writes, runs }: (typeof WORKERS)[number], model: string) => costUsd(model, { input_tokens: reads, output_tokens: writes }) * runs;
 
@@ -410,8 +412,8 @@ export function page(language: SiteLanguage, version: string): string {
 
   const title = t('Ava: AI agents on your own server', 'Ava : des agents IA sur ton propre serveur');
   const description = t(
-    'Self-hosted AI agents with Claude or OpenAI. Get a morning briefing, ask Ava to make calls and send texts, and approve actions from your phone. Open source.',
-    'Des agents IA sur ton serveur avec Claude ou OpenAI. Reçois ton briefing, confie tes appels et SMS à Ava et valide les actions depuis ton téléphone. Open source.',
+    'Self-hosted AI agents with Claude, OpenAI or your own models. Get a morning briefing, ask Ava to make calls and send texts, and approve actions from your phone. Open source.',
+    'Des agents IA sur ton serveur avec Claude, OpenAI ou tes modèles. Reçois ton briefing, confie tes appels et SMS à Ava et valide les actions depuis ton téléphone. Open source.',
   );
   const address = language === 'en' ? ADDRESS : `${ADDRESS}fr/`;
   const demo = scenes(t);
@@ -588,7 +590,7 @@ export function page(language: SiteLanguage, version: string): string {
           },
           ava: {
             key: t('At your place', 'Chez toi'),
-            text: t('On your machine. Claude or OpenAI only receives what a task needs, and you see what each run costs.', 'Sur ta machine. Claude ou OpenAI ne reçoit que ce qu’une tâche demande, et tu vois ce que coûte chaque exécution.'),
+            text: t('On your machine. The model you choose only receives what a task needs, and it can run at your place too.', 'Sur ta machine. Le modèle que tu choisis ne reçoit que ce qu’une tâche demande, et il peut tourner chez toi aussi.'),
           },
         },
       ],
@@ -633,7 +635,7 @@ export function page(language: SiteLanguage, version: string): string {
           },
         },
       ],
-      other: t('you want to talk to it from WhatsApp, Signal or Discord, or to run a model on your own machine.', 'tu veux lui parler depuis WhatsApp, Signal ou Discord, ou faire tourner un modèle sur ta machine.'),
+      other: t('you want to talk to it from WhatsApp, Signal or Discord.', 'tu veux lui parler depuis WhatsApp, Signal ou Discord.'),
       ava: t('you want agents that work at night and that you check in the morning, without setting up every protection yourself.', 'tu veux des agents qui travaillent la nuit et que tu vérifies le matin, sans régler chaque protection toi-même.'),
     },
     {
@@ -733,6 +735,13 @@ export function page(language: SiteLanguage, version: string): string {
       t(
         'No. You need an API key, from Claude or from OpenAI. You can enter both, choose a model for each agent, and switch in the middle of a conversation.',
         'Non. Il faut une clé API, de Claude ou d’OpenAI. Tu peux mettre les deux, choisir un modèle par agent, et en changer au milieu d’une conversation.',
+      ),
+    ],
+    [
+      t('Can I use a model on my own machine?', 'Puis-je utiliser un modèle sur ma machine ?'),
+      t(
+        'Yes, with Ollama or LM Studio, or a model from another service such as OpenRouter. Ava tries it on a small task and tells you whether it can work for an agent. These models have no web search: the agents that need it stay on Claude or OpenAI.',
+        'Oui, avec Ollama ou LM Studio, ou un modèle d’un autre service comme OpenRouter. Ava l’essaie sur une petite tâche et te dit s’il peut travailler pour un agent. Ces modèles n’ont pas la recherche web : les agents qui en ont besoin restent sur Claude ou OpenAI.',
       ),
     ],
     [
@@ -846,7 +855,7 @@ export function page(language: SiteLanguage, version: string): string {
         'Ava suit tes sujets, t’envoie un résumé chaque matin et appelle le restaurant pour toi. Un agent se trompe ? Corrige-le en une phrase, et vois la différence avant d’accepter.',
       )}</p>
       <p class="actions"><a class="button" href="#install">${t('Install Ava', 'Installer Ava')}</a> <a class="outline" href="#try" data-scene="call">${icon('play')}${t('Simulate a call', 'Simuler un appel')}</a></p>
-      <p class="soft">${t('Free and open source. Bring your Claude or OpenAI API key.', 'Gratuit et open source. Avec ta clé API Claude ou OpenAI.')}</p>
+      <p class="soft">${t('Free and open source. Bring your Claude or OpenAI API key, or your own model.', 'Gratuit et open source. Avec ta clé API Claude ou OpenAI, ou ton propre modèle.')}</p>
     </div>
     <a class="state" href="#try" data-alone="${t('An agent is working', 'Un agent travaille')}" data-free="${t('Briefing ready', 'Résumé prêt à lire')}" data-work="${t('Ava is working', 'Ava travaille')}" data-ask="${t('Ava is waiting for your answer', 'Ava attend ta réponse')}" data-done="${t('Noted', 'C’est noté')}">${t('An agent is working', 'Un agent travaille')}</a>
   </div>
@@ -1074,8 +1083,8 @@ export function page(language: SiteLanguage, version: string): string {
     <div>
       <h3>${t('The right model for each agent', 'À chaque agent son modèle')}</h3>
       <p>${t(
-        'A small model is enough to check a disk. Keep the most capable one for the work that deserves it. For each agent, you choose the model, from Claude or OpenAI, how hard it thinks and its monthly cap.',
-        'Un petit modèle suffit pour vérifier un disque. Garde le plus puissant pour le travail qui le mérite. Pour chaque agent, tu choisis le modèle, de Claude ou d’OpenAI, son niveau de réflexion et son plafond par mois.',
+        'A small model is enough to check a disk. Keep the most capable one for the work that deserves it. For each agent, you choose the model, from Claude, OpenAI or your own machine, how hard it thinks and its monthly cap.',
+        'Un petit modèle suffit pour vérifier un disque. Garde le plus puissant pour le travail qui le mérite. Pour chaque agent, tu choisis le modèle, de Claude, d’OpenAI ou de ta machine, son niveau de réflexion et son plafond par mois.',
       )}</p>
       <p>${t('Not sure? The lab replays the same task with several models, and you compare the answers.', 'Tu hésites ? Le laboratoire rejoue la même tâche avec plusieurs modèles, et tu compares les réponses.')}</p>
     </div>
@@ -1084,11 +1093,11 @@ export function page(language: SiteLanguage, version: string): string {
         ${WORKERS.map((worker) => {
           const [symbol, tone, name, need] = workers[worker.id];
           const cost = monthly(worker, worker.model);
-          return `<li><span class="emblem ${tone}">${icon(symbol)}</span><p><strong>${name}</strong>${need}</p><select aria-label="${t(`Model of ${name}`, `Modèle de ${name}`)}" disabled>${MODELS.map(([id, label]) => `<option value="${id}" data-month="${monthly(worker, id).toFixed(4)}"${id === worker.model ? ' selected' : ''}>${label}</option>`).join('')}</select><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true" data-most="${dearest.toFixed(4)}"><rect width="100" height="6"/><rect class="spent" width="${Math.max(0.8, (cost / dearest) * 100).toFixed(1)}" height="6"/></svg><span class="month">${dollars(cost)}</span></li>`;
+          return `<li><span class="emblem ${tone}">${icon(symbol)}</span><p><strong>${name}</strong>${need}</p><select aria-label="${t(`Model of ${name}`, `Modèle de ${name}`)}" disabled>${MODELS.map(([id, label]) => `<option value="${id}" data-month="${monthly(worker, id).toFixed(4)}"${id === worker.model ? ' selected' : ''}>${label}</option>`).join('')}${worker.web ? '' : `<option value="${OWN}" data-month="0">${t('Your machine', 'Ta machine')}</option>`}</select><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true" data-most="${dearest.toFixed(4)}"><rect width="100" height="6"/><rect class="spent" width="${Math.max(0.8, (cost / dearest) * 100).toFixed(1)}" height="6"/></svg><span class="month">${dollars(cost)}</span></li>`;
         }).join('\n        ')}
       </ul>
       <p class="sum" aria-live="polite"><span>${t('These three agents, per month', 'Ces trois agents, par mois')}</span><strong>${dollars(month((worker) => worker.model))}</strong></p>
-      <p class="against">${t(`With Opus 5.6 everywhere: ${dollars(month(() => LARGE))}. Estimated at public prices, web searches not included.`, `Avec Opus 5.6 partout : ${dollars(month(() => LARGE))}. Estimation aux prix publics, hors recherches sur le web.`)}</p>
+      <p class="against">${t(`With Opus 5.6 everywhere: ${dollars(month(() => LARGE))}. Estimated at public prices, web searches and electricity not included. The news watch searches the web, so it cannot use a model on your machine.`, `Avec Opus 5.6 partout : ${dollars(month(() => LARGE))}. Estimation aux prix publics, hors recherches sur le web et électricité. La veille cherche sur le web : elle ne peut pas utiliser un modèle sur ta machine.`)}</p>
     </div>
   </div>
   <div class="describe">
@@ -1112,9 +1121,17 @@ export function page(language: SiteLanguage, version: string): string {
 <section class="home">
   <div class="wrap">
     <div class="head">
-      <h2>${t('It runs at your place', 'Elle tourne chez toi')}</h2>
-      <p class="lede">${t('One container, one database file. No message queue, no database server, no account to create with us.', 'Un conteneur, un fichier de base de données. Pas de file de messages, pas de serveur de base de données, pas de compte à créer chez nous.')}</p>
+      <h2>${t('It runs at your place, even the model', 'Elle tourne chez toi, même le modèle')}</h2>
+      <p class="lede">${t(
+        'One container, one database file, no account to create with us. Connect a model that runs on your machine, and what an agent reads does not go to an AI provider.',
+        'Un conteneur, un fichier de base de données, pas de compte à créer chez nous. Relie un modèle qui tourne sur ta machine, et ce qu’un agent lit ne part pas chez un fournisseur d’IA.',
+      )}</p>
     </div>
+    <fieldset class="engine">
+      <legend>${t('Where does the model run?', 'Où tourne le modèle ?')}</legend>
+      <label><input type="radio" name="engine" value="here" checked><span>${t('On your machine', 'Sur ta machine')}</span></label>
+      <label><input type="radio" name="engine" value="there"><span>${t('At Claude or OpenAI', 'Chez Claude ou OpenAI')}</span></label>
+    </fieldset>
     <div class="plan">
       <div class="yours">
         <h3>${t('On your machine', 'Sur ta machine')}</h3>
@@ -1122,15 +1139,22 @@ export function page(language: SiteLanguage, version: string): string {
           <li><strong>Ava</strong>${t('The interface, the agents, the schedules', 'L’interface, les agents, les horaires')}</li>
           <li><strong>SQLite</strong>${t('Conversations, notebook, reports, logs', 'Conversations, carnet, rapports, journaux')}</li>
           <li><strong>${t('The vault', 'Le coffre')}</strong>${t('Your keys, encrypted, never shown to the model', 'Tes clés, chiffrées, jamais montrées au modèle')}</li>
+          <li class="brain"><strong>${t('The model', 'Le modèle')}</strong><span class="when-here">${t('In Ollama or LM Studio: what an agent reads stays here', 'Dans Ollama ou LM Studio : ce qu’un agent lit reste ici')}</span><span class="when-there">${t('Elsewhere, with your own API key', 'Ailleurs, avec ta propre clé API')}</span></li>
         </ul>
       </div>
       <svg class="wires" viewBox="0 0 200 300" preserveAspectRatio="none" aria-hidden="true"><path d="M0 150C90 150 110 50 200 50"/><path d="M0 150H200"/><path d="M0 150C90 150 110 250 200 250"/></svg>
       <ul class="outside">
-        <li><strong>${t('Claude or OpenAI', 'Claude ou OpenAI')}</strong>${t('receives what an agent needs for its task', 'reçoit ce dont un agent a besoin pour sa tâche')}</li>
+        <li class="provider"><strong>${t('Claude or OpenAI', 'Claude ou OpenAI')}</strong><span class="when-here">${t('receives nothing from this agent', 'ne reçoit rien de cet agent')}</span><span class="when-there">${t('receives what an agent needs for its task', 'reçoit ce dont un agent a besoin pour sa tâche')}</span></li>
         <li><strong>${t('The services you connect', 'Les services que tu relies')}</strong>${t('directly, with your own access', 'en direct, avec tes propres accès')}</li>
         <li><strong>${t('Your Google Drive', 'Ton Google Drive')}</strong>${t('receives the nightly backup, encrypted, if you want one', 'reçoit la sauvegarde de nuit, chiffrée, si tu en veux une')}</li>
       </ul>
     </div>
+    <ul class="gains">
+      <li><h3>${t('You choose agent by agent', 'Tu choisis agent par agent')}</h3><p>${t('Your own model reads your accounts, Claude prepares the big analysis. You can change your mind in the middle of a conversation.', 'Ton modèle lit tes comptes, Claude prépare la grosse analyse. Tu peux changer d’avis au milieu d’une conversation.')}</p></li>
+      <li><h3>${t('Nothing to pay per run', 'Rien à payer par exécution')}</h3><p>${t('A check every hour costs what your machine uses in electricity. Other models can come from OpenRouter or DeepSeek, at their price.', 'Une vérification toutes les heures coûte l’électricité de ta machine. D’autres modèles peuvent venir d’OpenRouter ou de DeepSeek, à leur prix.')}</p></li>
+      <li><h3>${t('You know if it is good enough', 'Tu sais s’il est à la hauteur')}</h3><p>${t('Ava tries it on a small task first. The lab compares it with Claude on your own runs, and your corrections are checked again when an agent changes model.', 'Ava l’essaie d’abord sur une petite tâche. Le laboratoire le compare à Claude sur tes propres exécutions, et tes corrections sont revérifiées quand un agent change de modèle.')}</p></li>
+    </ul>
+    <p class="fine">${t('You need a machine that can run a model able to use tools. These models have no web search: the agents that need it stay on Claude or OpenAI.', 'Il faut une machine capable de faire tourner un modèle qui sait se servir d’outils. Ces modèles n’ont pas la recherche web : les agents qui en ont besoin restent sur Claude ou OpenAI.')} <a href="${guide}${t('#a-model-on-your-machine', '#un-modèle-sur-ta-machine')}">${t('Connect a model', 'Relier un modèle')}</a></p>
   </div>
 </section>
 

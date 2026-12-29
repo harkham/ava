@@ -12,7 +12,7 @@ export function runModels(bench) {
     for (const row of rows) {
       const cost = costOf(row);
       row.month.textContent = dollars(cost);
-      row.bar.querySelector('.spent').setAttribute('width', String(Math.max(0.8, (cost / Number(row.bar.dataset.most)) * 100)));
+      row.bar.querySelector('.spent').setAttribute('width', String(cost && Math.max(0.8, (cost / Number(row.bar.dataset.most)) * 100)));
     }
     bench.querySelector('.sum strong').textContent = dollars(rows.reduce((sum, row) => sum + costOf(row), 0));
   };

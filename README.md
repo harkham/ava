@@ -59,9 +59,11 @@ first:
    changed.
 4. **You compare the answers before and after**, then accept or not. The previous instructions are kept, and you can go
    back to them.
+5. **Ava keeps the correction**: she checks it again when the agent's instructions or model change, and tells you if the
+   mistake is back.
 
-After three failures in a row, the agent looks for the cause by itself. These trials are billed like the rest of its work,
-within its monthly cap: [how it works](docs/how-it-works.md#when-an-agent-improves).
+After three failures in a row, the agent looks for the cause by itself. These trials and checks are billed like the rest
+of its work, within its monthly cap: [how it works](docs/how-it-works.md#when-an-agent-improves).
 
 ## What it does
 

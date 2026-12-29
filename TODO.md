@@ -84,8 +84,8 @@ Covered by the automated tests, but not yet, or only partly, tried with the real
 
 ## Platform
 
-- [ ] **Corrections, continued**: after two weeks of real use, say on the website and in the README that corrections are
-      checked again. Then, as an option, judge the real reports too (one more call per run).
+- [ ] **Corrections, continued**: as an option, judge the real reports too (one more call per run), to notice a mistake that
+      comes back on new data while nothing changed.
 - [ ] Easier to connect for someone without a Google Cloud project: Gmail with an app password (the server names already
       filled in), and a calendar through its secret iCal address, read only.
 - [ ] A backup that does not need Google Drive (a local folder, or a file to download).

@@ -736,8 +736,8 @@ export function page(language: SiteLanguage, version: string): string {
   <div class="head wrap">
     <h2>${t('Correct an agent, see the difference', 'Corrige un agent, vois la différence')}</h2>
     <p class="lede">${t(
-      'That is the strength of Ava: your remark is not just remembered, it is put to the test. The agent corrects its instructions and tries them on past reports. You compare before and after, then you decide.',
-      'C’est la force d’Ava : ta remarque n’est pas seulement retenue, elle est mise à l’épreuve. L’agent corrige ses instructions et les essaie sur d’anciens rapports. Tu compares avant et après, puis tu décides.',
+      'That is the strength of Ava: your remark is not just remembered, it is put to the test. The agent corrects its instructions and tries them on past reports. You compare before and after, then you decide. Ava keeps the correction, checks it again when the agent changes, and tells you if the mistake is back.',
+      'C’est la force d’Ava : ta remarque n’est pas seulement retenue, elle est mise à l’épreuve. L’agent corrige ses instructions et les essaie sur d’anciens rapports. Tu compares avant et après, puis tu décides. Ava garde la correction, la revérifie quand l’agent change, et te prévient si l’erreur est de retour.',
     )}</p>
   </div>
   <div class="reasons wrap" role="group" aria-label="${t('What starts a change', 'Ce qui déclenche un changement')}">

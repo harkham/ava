@@ -56,9 +56,12 @@ assistant retient seulement ta remarque, tu découvres la fois suivante s'il a c
    enregistrées à l'époque : rien n'est envoyé ni modifié.
 4. **Tu compares les réponses avant et après**, puis tu acceptes ou non. Les instructions précédentes sont gardées, et tu
    peux y revenir.
+5. **Ava garde la correction** : elle la revérifie quand les instructions ou le modèle de l'agent changent, et te prévient
+   si l'erreur est de retour.
 
-Après trois échecs de suite, l'agent cherche la cause tout seul. Ces essais sont facturés comme le reste de son travail,
-dans la limite de son plafond par mois : [comment ça marche](docs/how-it-works.md#when-an-agent-improves) (en anglais).
+Après trois échecs de suite, l'agent cherche la cause tout seul. Ces essais et ces vérifications sont facturés comme le
+reste de son travail, dans la limite de son plafond par mois :
+[comment ça marche](docs/how-it-works.md#when-an-agent-improves) (en anglais).
 
 ## Ce que fait Ava
 

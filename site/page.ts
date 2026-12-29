@@ -2,12 +2,13 @@
 // so that one never changes without the other. `npm run site:build` writes it to site/dist (scripts/site.ts).
 //
 // From top to bottom: the sign of Ava and a window of the interface to try (page.js, sign.js), a day of her agents
-// (day.js, hive.js), how they improve (improve.js), the phone and its notifications (notices.js), what waits for your
-// approval, the library and the model of each agent (models.js), your server, the door of the vault (locks.js, vault.js),
-// the installation, the questions.
+// (day.js, hive.js), how they improve (improve.js), what each one knows (memory.js, notes.js), the phone and its
+// notifications (notices.js), what waits for your approval, the library and the model of each agent (models.js), your
+// server, the door of the vault (locks.js, vault.js), the other tools (versus.js), the installation, the questions.
 // Without JavaScript or without WebGL, every text is there and reads in order.
 //
-// Everything said here must be true of the released version: docs/how-it-works.md is the reference.
+// Everything said here must be true of the released version: docs/how-it-works.md is the reference. What is said of the
+// other tools comes from docs/comparison.md, with its sources and the day they were read.
 
 import { costUsd } from '../src/core/cost.ts';
 
@@ -63,6 +64,7 @@ const ICONS = {
   history: 'M12 20.5a8.5 8.5 0 1 0-8.5-8.5 M3.5 12V7.5 M3.5 12h4.5 M12 7.5V12l3 2',
   phone: 'M8.5 2.8h7A1.7 1.7 0 0 1 17.2 4.5v15a1.7 1.7 0 0 1-1.7 1.7h-7a1.7 1.7 0 0 1-1.7-1.7v-15a1.7 1.7 0 0 1 1.7-1.7z M10.8 18.2h2.4',
   mail: 'M3 6q0-1 1-1h16q1 0 1 1v12q0 1-1 1H4q-1 0-1-1Z M3 6l9 7 9-7',
+  spending: 'M10 3.5a8.6 8.6 0 1 0 10.5 10H10z M14 2.5a8 8 0 0 1 7.5 7.5H14z',
   news: 'M20.5 10a8.8 8.8 0 1 1-6.5-6.5 M16.5 11a4.6 4.6 0 1 1-3.5-3.5 M12 12l8-8',
   pie: 'M10 3.5a8.6 8.6 0 1 0 10.5 10H10z M14 2.5a8 8 0 0 1 7.5 7.5H14z',
   pulse: 'M2 12h5l3-8 4 16 3-8h5',
@@ -530,14 +532,195 @@ export function page(language: SiteLanguage, version: string): string {
     ['flow', t('MCP servers', 'Serveurs MCP'), t('GitHub, Actual Budget and the whole official registry', 'GitHub, Actual Budget et tout le registre officiel')],
   ];
 
+  /** The notes of the notebook, in the order of the sheets (notes.js), and who receives them. Two lines at most. */
+  const notes: Array<[title: string, text: string, readers: string, says: string]> = [
+    [t('My rules', 'Mes règles'), t('Keep it short. Nothing before 8 am.', 'Des réponses courtes. Rien avant 8 h.'), 'ava mail spending news', t('Read by all your agents', 'Lue par tous tes agents')],
+    [t('My accounts', 'Mes comptes'), t('Rent on the 5th. Never touch the savings.', 'Loyer le 5. Ne jamais toucher à l’épargne.'), 'spending', t('Read by Spending', 'Lue par Dépenses')],
+    [t('How I write', 'Ma façon d’écrire'), t('First names. Five lines at most.', 'Par le prénom. Cinq lignes au plus.'), 'ava mail', t('Read by Ava and Mail', 'Lue par Ava et Mail')],
+    [t('My topics', 'Mes sujets'), t('Energy, housing, trains. No celebrities.', 'Énergie, logement, trains. Pas de people.'), 'news', t('Read by News', 'Lue par Actualités')],
+    [t('The family', 'La famille'), t('Lou is allergic to nuts. School ends at 4:30.', 'Lou est allergique aux noix. Sortie d’école à 16 h 30.'), 'ava', t('Read by Ava', 'Lue par Ava')],
+    [t('Paul is away', 'Paul est absent'), t('Back on the 12th. Until then, write to Inès.', 'De retour le 12. D’ici là, écrire à Inès.'), 'mail', t('Written by Mail, for itself', 'Écrite par Mail, pour lui')],
+  ];
+  const readers: Array<[id: string, symbol: IconName, name: string, says: string]> = [
+    ['you', 'notebook', t('You', 'Toi'), t('You read everything. Correct a note or delete it: the next run takes it into account.', 'Tu lis tout. Corrige une note ou efface-la : l’exécution suivante en tient compte.')],
+    ['ava', 'agents', 'Ava', t('Ava knows your family, not your accounts. For those, she asks the Spending agent.', 'Ava connaît ta famille, pas tes comptes. Pour eux, elle demande à l’agent Dépenses.')],
+    ['mail', 'mail', 'Mail', t('A trap in an email asks for your accounts? This agent never received that note, and cannot find it by searching.', 'Un mail piégé lui demande tes comptes ? Cet agent n’a jamais reçu cette note, et ne la trouve pas en cherchant.')],
+    ['spending', 'spending', t('Spending', 'Dépenses'), t('It follows your accounts, and knows nothing about your family.', 'Il suit tes comptes, et ne sait rien de ta famille.')],
+  ];
+
+  interface Side {
+    key: string;
+    text: string;
+  }
+  /** The other tools, with what their own documentation says (docs/comparison.md), and what Ava does in the same case. */
+  const rivals: Array<{ id: string; name: string; cases: Array<{ when: string; other: Side; ava: Side }>; other: string; ava: string }> = [
+    {
+      id: 'dots',
+      name: 'ChatGPT Dots',
+      cases: [
+        {
+          when: t('It remembers something wrong about you', 'Il a retenu quelque chose de faux sur toi'),
+          other: {
+            key: t('A memory cannot be opened', 'Un souvenir ne s’ouvre pas'),
+            text: t('You can ask your dot what it remembers, but not view, change or delete one memory. To erase them, you delete the dot.', 'Tu peux demander à ton dot ce qu’il a retenu, mais pas voir, modifier ou effacer un souvenir précis. Pour les effacer, tu supprimes le dot.'),
+          },
+          ava: {
+            key: t('You open the note', 'Tu ouvres la note'),
+            text: t('The memory is a notebook. You correct a note, delete it, and choose the agents that receive it.', 'La mémoire est un carnet. Tu corriges une note, tu l’effaces, et tu choisis les agents qui la reçoivent.'),
+          },
+        },
+        {
+          when: t('Its work is not what you wanted', 'Son travail n’est pas ce que tu voulais'),
+          other: {
+            key: t('You tell it', 'Tu le lui dis'),
+            text: t('Or you edit its instructions. We found no trial on past work in its documentation.', 'Ou tu modifies ses instructions. Nous n’avons pas trouvé d’essai sur le travail passé dans sa documentation.'),
+          },
+          ava: {
+            key: t('You see the difference first', 'Tu vois d’abord la différence'),
+            text: t('The new instructions are tried on past reports. You compare before and after, then you decide.', 'Les nouvelles instructions sont essayées sur d’anciens rapports. Tu compares avant et après, puis tu décides.'),
+          },
+        },
+        {
+          when: t('You wonder where it runs', 'Tu te demandes où il tourne'),
+          other: {
+            key: t('At OpenAI', 'Chez OpenAI'),
+            text: t('In its cloud, with its models. Nothing to install, and it comes with a paid ChatGPT plan.', 'Dans son cloud, avec ses modèles. Rien à installer, et c’est compris dans un abonnement ChatGPT payant.'),
+          },
+          ava: {
+            key: t('At your place', 'Chez toi'),
+            text: t('On your machine. Claude or OpenAI only receives what a task needs, and you see what each run costs.', 'Sur ta machine. Claude ou OpenAI ne reçoit que ce qu’une tâche demande, et tu vois ce que coûte chaque exécution.'),
+          },
+        },
+      ],
+      other: t('you want nothing to install, a fixed price, and an agent with its own browser.', 'tu veux ne rien installer, payer un prix fixe, et donner un navigateur à ton agent.'),
+      ava: t('you want to read what it knows, check what a correction changes, and keep its memory on your machine.', 'tu veux lire ce qu’il sait, vérifier ce que change une correction, et garder sa mémoire sur ta machine.'),
+    },
+    {
+      id: 'openclaw',
+      name: 'OpenClaw',
+      cases: [
+        {
+          when: t('At 3 am, it needs your approval', 'À 3 h du matin, il lui faut ton accord'),
+          other: {
+            key: '30 minutes',
+            text: t('By default, a command waits half an hour, then it is refused.', 'Par défaut, une commande attend une demi-heure, puis elle est refusée.'),
+          },
+          ava: {
+            key: t('Until you wake up', 'Jusqu’à ton réveil'),
+            text: t('The request does not expire. You accept it in the morning, and Ava runs it exactly as you read it.', 'La demande n’expire pas. Tu l’acceptes le matin, et Ava l’exécute exactement comme tu l’as lue.'),
+          },
+        },
+        {
+          when: t('It learns from your correction', 'Il apprend de ta correction'),
+          other: {
+            key: t('Applied, then undone if needed', 'Appliqué, puis annulé au besoin'),
+            text: t('It turns your correction into a skill, applied right away. You can undo it, or ask to review it first.', 'Il tire de ta correction une compétence, appliquée aussitôt. Tu peux l’annuler, ou demander à la relire avant.'),
+          },
+          ava: {
+            key: t('Tried, then applied', 'Essayé, puis appliqué'),
+            text: t('You read the old and the new answers side by side. If you accept, Ava checks again each time the agent changes.', 'Tu lis l’ancienne et la nouvelle réponse côte à côte. Si tu acceptes, Ava revérifie à chaque changement de l’agent.'),
+          },
+        },
+        {
+          when: t('It reads an email from a stranger', 'Il lit le mail d’un inconnu'),
+          other: {
+            key: t('You set the limits', 'Tu poses les limites'),
+            text: t('Its documentation advises a separate agent to read, fewer tools, and a sandbox, which is off by default.', 'Sa documentation conseille un agent à part pour lire, moins d’outils, et un bac à sable, désactivé par défaut.'),
+          },
+          ava: {
+            key: t('The limit is already there', 'La limite est déjà là'),
+            text: t('Once it has read it, whatever it wants to change waits for your approval. On from the start for Ava and the library.', 'Dès qu’il l’a lu, tout ce qu’il veut modifier attend ton accord. Actif d’origine pour Ava et la bibliothèque.'),
+          },
+        },
+      ],
+      other: t('you want to talk to it from WhatsApp, Signal or Discord, or to run a model on your own machine.', 'tu veux lui parler depuis WhatsApp, Signal ou Discord, ou faire tourner un modèle sur ta machine.'),
+      ava: t('you want agents that work at night and that you check in the morning, without setting up every protection yourself.', 'tu veux des agents qui travaillent la nuit et que tu vérifies le matin, sans régler chaque protection toi-même.'),
+    },
+    {
+      id: 'hermes',
+      name: 'Hermes Agent',
+      cases: [
+        {
+          when: t('At 3 am, it needs your approval', 'À 3 h du matin, il lui faut ton accord'),
+          other: {
+            key: t('Refused straight away', 'Refusé aussitôt'),
+            text: t('By default, a scheduled task may not run a risky command. In a conversation, it waits five minutes for you.', 'Par défaut, une tâche programmée ne peut pas lancer de commande risquée. Dans une conversation, elle t’attend cinq minutes.'),
+          },
+          ava: {
+            key: t('Until you wake up', 'Jusqu’à ton réveil'),
+            text: t('The request does not expire. You accept it in the morning, and Ava runs it exactly as you read it.', 'La demande n’expire pas. Tu l’acceptes le matin, et Ava l’exécute exactement comme tu l’as lue.'),
+          },
+        },
+        {
+          when: t('It wants to change how it works', 'Il veut changer sa façon de travailler'),
+          other: {
+            key: t('It does, then tells you', 'Il le fait, puis te le dit'),
+            text: t('By default, it writes its memory and its skills freely. A setting lets you approve each one.', 'Par défaut, il écrit librement sa mémoire et ses compétences. Un réglage te permet de valider chacune.'),
+          },
+          ava: {
+            key: t('It shows you, then you decide', 'Il te montre, puis tu décides'),
+            text: t('It may add a note, signed with its name. Its instructions never change without you.', 'Il peut ajouter une note, signée de son nom. Ses instructions ne changent jamais sans toi.'),
+          },
+        },
+        {
+          when: t('It must keep a lot in mind', 'Il a beaucoup de choses à retenir'),
+          other: {
+            key: t('3,575 characters', '3 575 caractères'),
+            text: t('Two short files for each agent, read at the start of a session. For the rest, it searches past sessions or uses a plugin.', 'Deux courts fichiers par agent, lus au début d’une session. Pour le reste, il cherche dans les sessions passées ou utilise un module.'),
+          },
+          ava: {
+            key: t('20,000 characters', '20 000 caractères'),
+            text: t('Read in full at each run, then the titles of the other notes. One notebook for all your agents, each with its own notes.', 'Lus en entier à chaque exécution, puis les titres des autres notes. Un carnet pour tous tes agents, et chacun ses notes.'),
+          },
+        },
+      ],
+      other: t('you live in a terminal, and want dozens of model providers or your own.', 'tu vis dans un terminal, et tu veux des dizaines de fournisseurs de modèles, ou le tien.'),
+      ava: t('you want to see and set everything in one app, on your computer and on your phone.', 'tu veux tout voir et tout régler dans une seule application, sur ton ordinateur et ton téléphone.'),
+    },
+    {
+      id: 'n8n',
+      name: 'n8n',
+      cases: [
+        {
+          when: t('You have a job to hand over', 'Tu as un travail à confier'),
+          other: {
+            key: t('You put the steps together', 'Tu assembles les étapes'),
+            text: t('A workflow links blocks, by hand or from a description. The path is the one you drew.', 'Un workflow relie des blocs, à la main ou d’après une description. Le chemin est celui que tu as tracé.'),
+          },
+          ava: {
+            key: t('You say what you expect', 'Tu dis ce que tu attends'),
+            text: t('The agent finds its steps, and adapts to what it reads. You see each one in the log of its run.', 'L’agent trouve ses étapes, et s’adapte à ce qu’il lit. Tu vois chacune dans le journal de son exécution.'),
+          },
+        },
+        {
+          when: t('You want to test a change', 'Tu veux tester un changement'),
+          other: {
+            key: t('You prepare the test', 'Tu prépares le test'),
+            text: t('You gather examples in a table, then you run the evaluation.', 'Tu réunis des exemples dans un tableau, puis tu lances l’évaluation.'),
+          },
+          ava: {
+            key: t('The test already exists', 'Le test existe déjà'),
+            text: t('It is the report you complained about. The change is tried on it, then on another one, to see that nothing breaks.', 'C’est le rapport dont tu t’es plaint. Le changement est essayé dessus, puis sur un autre, pour voir si rien ne casse.'),
+          },
+        },
+        {
+          when: t('An agent spends too much', 'Un agent dépense trop'),
+          other: {
+            key: t('A budget, in preview', 'Un budget, en préversion'),
+            text: t('Its agents have a monthly budget. n8n advises against relying on it in production for now.', 'Ses agents ont un budget mensuel. Pour l’instant, n8n déconseille de compter dessus en production.'),
+          },
+          ava: {
+            key: t('It stops at its cap', 'Il s’arrête à son plafond'),
+            text: t('One cap per agent and per month, checked before each request to the model.', 'Un plafond par agent et par mois, vérifié avant chaque requête au modèle.'),
+          },
+        },
+      ],
+      other: t('you connect many applications with fixed steps, or you work as a team.', 'tu relies beaucoup d’applications avec des étapes fixes, ou tu travailles en équipe.'),
+      ava: t('the work changes every day, and asks to read, compare and sum up.', 'le travail change chaque jour, et demande de lire, de comparer et de résumer.'),
+    },
+  ];
+
   const questions: Array<[string, string]> = [
-    [
-      t('Why Ava rather than another assistant?', 'Pourquoi Ava plutôt qu’un autre assistant ?'),
-      t(
-        'Ava is made for work that comes back every day or every week, and that you want to stop supervising. When an agent gets it wrong, you see its answers before and after your correction, on past reports, and nothing changes without your agreement. Each agent also has its own model and its own monthly cap, on your server. <a href="#improve">See a correction</a>',
-        'Ava est faite pour le travail qui revient chaque jour ou chaque semaine, et que tu veux arrêter de surveiller. Quand un agent se trompe, tu vois ses réponses avant et après ta correction, sur d’anciens rapports, et rien ne change sans ton accord. Chaque agent a aussi son modèle et son plafond par mois, sur ton serveur. <a href="#improve">Voir une correction</a>',
-      ),
-    ],
     [
       t('How much does it cost?', 'Combien ça coûte ?'),
       t(
@@ -638,11 +821,11 @@ export function page(language: SiteLanguage, version: string): string {
   <div class="wrap">
     <a class="brand" href="#top">${LOGO}Ava</a>
     <nav class="sections" aria-label="${t('Main', 'Principale')}">
-      <a href="#day">${t('Your day', 'Ta journée')}</a>
       <a href="#improve">${t('Corrections', 'Corrections')}</a>
+      <a href="#memory">${t('Memory', 'Mémoire')}</a>
       <a href="#phone">${t('Phone', 'Téléphone')}</a>
-      <a href="#control">${t('Permissions', 'Autorisations')}</a>
       <a href="#security">${t('Security', 'Sécurité')}</a>
+      <a href="#why">${t('Compare', 'Comparer')}</a>
       <a href="${REPOSITORY}/blob/main/${readme}#documentation">Documentation</a>
     </nav>
     <nav class="languages" aria-label="${t('Language', 'Langue')}">${languages}</nav>
@@ -769,6 +952,29 @@ export function page(language: SiteLanguage, version: string): string {
     <li><h3>${t('It remembers', 'Il s’en souvient')}</h3><p>${t('Your remark also goes into its notebook. It counts from the next run, whatever you decide on the change.', 'Ta remarque entre aussi dans son carnet. Elle compte dès l’exécution suivante, quoi que tu décides pour le changement.')}</p></li>
     <li><h3>${t('It learns from your refusals', 'Il apprend de tes refus')}</h3><p>${t('Decline an action and say why: the reason goes into its notebook. It also sees your twelve latest decisions.', 'Refuse une action en disant pourquoi : la raison va dans son carnet. Il revoit aussi tes douze dernières décisions.')}</p></li>
   </ul>
+</section>
+
+<section class="memory" id="memory">
+  <canvas id="notes" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <div class="known">
+      <h2>${t('Choose what each agent knows', 'Choisis ce que chaque agent sait')}</h2>
+      <p class="lede">${t(
+        'Their memory is a notebook you can read: your rules, your habits, what they have learned. For each note, you choose who receives it. The others do not even know it exists.',
+        'Leur mémoire est un carnet que tu peux lire : tes règles, tes habitudes, ce qu’ils ont appris. Pour chaque note, tu choisis qui la reçoit. Les autres ne savent même pas qu’elle existe.',
+      )}</p>
+      <p class="asks-who" id="who-reads">${t('Who reads the notebook?', 'Qui lit le carnet ?')}</p>
+      <div class="readers-choice" role="group" aria-labelledby="who-reads">
+        ${readers.map(([id, symbol, name, says], i) => `<button type="button" data-reader="${id}" data-says="${says}"${id === 'mail' ? ' data-first' : ''} aria-pressed="${i === 0}">${icon(symbol)}${name}</button>`).join('\n        ')}
+      </div>
+      <p class="told" aria-live="polite">${readers[0]![3]}</p>
+    </div>
+    <div class="desk">
+      <ul class="notes">
+        ${notes.map(([title, text, who, says]) => `<li data-readers="${who}"><h3>${title}</h3><p>${text}</p><span class="readers">${says}</span></li>`).join('\n        ')}
+      </ul>
+    </div>
+  </div>
 </section>
 
 <section class="pocket" id="phone">
@@ -977,6 +1183,36 @@ export function page(language: SiteLanguage, version: string): string {
       '<strong>What stays in your hands:</strong> HTTPS in front of Ava if you open her to the internet, a copy of the vault key kept somewhere else, and full access to a server only for the agents that read neither the web nor your email.',
       '<strong>Ce qui reste entre tes mains :</strong> le HTTPS devant Ava si tu l’ouvres sur internet, une copie de la clé du coffre gardée ailleurs, et l’accès complet à un serveur seulement pour les agents qui ne lisent ni le web ni tes mails.',
     )} <a href="${DOCS}/how-it-works.md#signing-in-and-the-vault">${t('Each protection, and its limits', 'Chaque protection, et ses limites')}</a></p>
+  </div>
+</section>
+
+<section class="why" id="why">
+  <div class="wrap">
+    <div class="head">
+      <h2>${t('Why Ava rather than another tool?', 'Pourquoi Ava plutôt qu’un autre outil ?')}</h2>
+      <p class="lede">${t(
+        'These tools are good, each in its own way. Ava is made for agents that work while you are not watching: you can check their work, correct it, and understand what they did.',
+        'Ces outils sont bons, chacun à sa façon. Ava est faite pour des agents qui travaillent quand tu ne regardes pas : tu peux vérifier leur travail, le corriger, et comprendre ce qu’ils ont fait.',
+      )}</p>
+    </div>
+    <div class="rivals" role="group" aria-label="${t('The tool you have in mind', 'L’outil auquel tu penses')}">
+      ${rivals.map((r, i) => `<button type="button" aria-pressed="${i === 0}">${r.name}</button>`).join('\n      ')}
+    </div>
+    ${rivals
+      .map(
+        (r) => `<div class="rival" id="ava-and-${r.id}" role="group" aria-label="${t(`${r.name} and Ava`, `${r.name} et Ava`)}">
+      <p class="names" aria-hidden="true"><span>${r.name}</span><span>${LOGO}Ava</span></p>
+      <ol>
+        ${r.cases.map((c) => `<li><h3>${c.when}</h3><div class="theirs"><p class="whose">${r.name}</p><p class="key">${c.other.key}</p><p>${c.other.text}</p></div><div class="ours"><p class="whose">Ava</p><p class="key">${c.ava.key}</p><p>${c.ava.text}</p></div></li>`).join('\n        ')}
+        <li class="choose"><h3>${t('So, which one?', 'Alors, lequel ?')}</h3><div class="theirs"><p><strong>${t(`Choose ${r.name} if`, `Choisis ${r.name} si`)}</strong> ${r.other}</p></div><div class="ours"><p><strong>${t('Choose Ava if', 'Choisis Ava si')}</strong> ${r.ava}</p></div></li>
+      </ol>
+    </div>`,
+      )
+      .join('\n    ')}
+    <p class="checked">${t(
+      `Read in their official documentation on 29 December 2026. These tools change quickly: <a href="${DOCS}/comparison.md">the full comparison and its sources</a>, and <a href="${REPOSITORY}/issues">where to tell us about a mistake</a>.`,
+      `Lu dans leur documentation officielle le 29 décembre 2026. Ces outils changent vite : voici <a href="${DOCS}/comparison.md">la comparaison complète et ses sources</a>, et <a href="${REPOSITORY}/issues">où nous signaler une erreur</a>.`,
+    )}</p>
   </div>
 </section>
 

@@ -424,16 +424,16 @@ void main() {
 
 // ---- The little mathematics of the cameras (column by column, as WebGL reads it)
 
-const multiply = (a, b) => {
+export const multiply = (a, b) => {
   const m = new Float32Array(16);
   for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) m[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
   return m;
 };
-const unit = (a) => a.map((v) => v / Math.hypot(...a));
+export const unit = (a) => a.map((v) => v / Math.hypot(...a));
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** From the world to an eye that looks along -back. */
-function looking(eye, back) {
+export function looking(eye, back) {
   const right = unit(cross([0, 1, 0], back));
   const up = cross(back, right);
   return new Float32Array([right[0], up[0], back[0], 0, right[1], up[1], back[1], 0, right[2], up[2], back[2], 0, -dot(right, eye), -dot(up, eye), -dot(back, eye), 1]);

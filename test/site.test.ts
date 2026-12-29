@@ -123,6 +123,44 @@ test('site: an agent improves after a remark, or by itself, and always waits for
   }
 });
 
+test('site: each note has its sheet of paper, and an agent never receives all of them', () => {
+  const sheets = /const PLACES = \[([\s\S]*?)\n\];/.exec(fs.readFileSync(path.join(root, 'site/notes.js'), 'utf8'))![1]!.match(/\[[^\]]+\]/g)!;
+  for (const { language, html } of pages) {
+    const memory = /<section class="memory"[\s\S]*?<\/section>/.exec(html)![0];
+    const notes = [...memory.matchAll(/<li data-readers="([^"]+)"><h3>[^<]+<\/h3><p>[^<]+<\/p><span class="readers">[^<]+<\/span><\/li>/g)].map(([, readers]) => readers!.split(' '));
+    assert.equal(notes.length, sheets.length, language);
+    const choices = attributes(memory, 'data-reader');
+    assert.deepEqual(choices, ['you', 'ava', 'mail', 'spending'], language);
+    for (const agent of choices.slice(1)) {
+      const received = notes.filter((readers) => readers.includes(agent)).length;
+      assert.ok(received > 0 && received < notes.length, `${language}: ${agent}`);
+    }
+    // The trap of the text: the accounts are for the spending agent alone.
+    assert.deepEqual(notes[1], ['spending'], language);
+    assert.match(memory, /data-reader="mail"[^>]* data-first/);
+  }
+});
+
+test('site: each tool of the comparison has its sources, read on the day the page gives', () => {
+  const sources = fs.readFileSync(path.join(root, 'docs/comparison.md'), 'utf8');
+  for (const { language, html } of pages) {
+    const why = /<section class="why"[\s\S]*?<\/section>/.exec(html)![0];
+    const names = [.../<div class="rivals"[\s\S]*?<\/div>/.exec(why)![0].matchAll(/<button[^>]*>([^<]+)</g)].map(([, name]) => name!);
+    const rivals = why.split('<div class="rival" ').slice(1);
+    assert.equal(rivals.length, names.length, language);
+    rivals.forEach((rival, i) => {
+      const section = sources.split(`\n## ${names[i]}\n`)[1]?.split('\n## ')[0];
+      assert.match(section ?? '', /\*\*Choose it if\*\*[\s\S]*\nSources: \[/, names[i]);
+      // Three situations, then when to choose the other one, and when to choose Ava.
+      assert.equal(rival.match(/<p class="key">/g)!.length, 6, names[i]);
+      assert.match(rival, /<li class="choose">/);
+    });
+    const day = language === 'fr' ? '29 décembre 2026' : '29 December 2026';
+    assert.ok(why.includes(day), language);
+    for (const file of ['docs/comparison.md', language === 'fr' ? 'README.fr.md' : 'README.md']) assert.ok(fs.readFileSync(path.join(root, file), 'utf8').includes(file.startsWith('docs') ? '29 December 2026' : day), file);
+  }
+});
+
 test('site: the notifications have the topics of Ava, and the night keeps what can wait', () => {
   const topics = [...fs.readFileSync(path.join(root, 'src/core/push.ts'), 'utf8').matchAll(/^ {2}\{ id: '(\w+)', label:/gm)].map(([, id]) => id!);
   assert.equal(topics.length, 6);

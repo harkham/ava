@@ -144,8 +144,11 @@ src/
 web/                  the interface (React, Vite); public/: the app's manifest, service worker and icons
 site/                 the website (https://harkham.github.io/ava/): page.ts holds its texts in both languages, and
                       scripts/site.ts builds it. Published by GitHub Actions at each change on main. page.js runs the
-                      window to try, sign.js draws Ava's sign, day.js tells a day of the agents on the hive of hive.js
-                      (WebGL 2, without a library). Without it, or without JavaScript, the page keeps all its texts
+                      window to try, sign.js draws Ava's sign, day.js tells a day of the agents on the hive of hive.js,
+                      improve.js piles up the versions of an agent there, locks.js closes the door of the vault drawn
+                      by vault.js and lights its locks (WebGL 2, without a library). notices.js plays the notifications
+                      on a phone, and models.js the cost of each model, with the prices of src/core/cost.ts. Without
+                      WebGL, or without JavaScript, the page keeps all its texts
 scripts/              what the npm commands above run (preview, screenshots, restore, website…)
 test/                 the tests (fake Claude and fake OpenAI, real local MCP server, simulated Google and registry)
 docker-compose.yml    Ava with Docker, from the published image

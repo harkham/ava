@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { buildSite } from '../scripts/site.ts';
+import { costUsd, MODELS } from '../src/core/cost.ts';
 import { ADDRESS, COMMANDS, LANGUAGES } from '../site/page.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -83,11 +84,86 @@ test('site: the hive has a scene for each stop of the day', () => {
   }
 });
 
-test('site: the door of the vault has a bolt for each lock', () => {
+test('site: the door of the vault has a bolt for each lock, and each lock a risk and what stops it', () => {
+  const bolts = /^export const BOLTS = \[([\d, ]+)\];$/m.exec(fs.readFileSync(path.join(root, 'site/vault.js'), 'utf8'))![1]!.split(', ').map(Number);
+  // One every 60 degrees: the first half on the left, next to the texts on the left, then the others on the right.
+  assert.deepEqual(bolts.toSorted((a, b) => a - b), [0, 60, 120, 180, 240, 300]);
+  assert.ok(bolts.slice(0, 3).every((angle) => angle > 90 && angle < 270));
   for (const { language, html } of pages) {
-    const locks = /<ol class="locks">([\s\S]*?)<\/ol>/.exec(html)![1]!;
-    assert.equal([...locks.matchAll(/<li>/g)].length, 6, language);
-    assert.equal([...html.matchAll(/<g class="bolt">/g)].length, 6, language);
+    const locks = [.../<ol class="locks">([\s\S]*?)<\/ol>/.exec(html)![1]!.matchAll(/<li data-risk="([^"]+)" data-held="([^"]+)"><h3>[^<]+<\/h3><p>[^<]+<\/p><\/li>/g)];
+    assert.equal(locks.length, bolts.length, language);
+    assert.equal(new Set(locks.flatMap(([, risk, held]) => [risk, held])).size, bolts.length * 2, language);
+    // Without WebGL, a picture takes the place of the door.
+    assert.match(html, /<div class="door">\s*<img src="[^"]*images\/vault\.webp"/);
+  }
+});
+
+test('site: an agent improves after a remark, or by itself, and always waits for a decision', () => {
+  const cells = fs.readFileSync(path.join(root, 'site/improve.js'), 'utf8');
+  for (const { language, html } of pages) {
+    const changes = html.split('<div class="change').slice(1).filter((c) => c.startsWith('"') || c.startsWith(' alone"'));
+    const agents = changes.map((c) => /data-agent="(\w+)"/.exec(c)![1]!);
+    assert.deepEqual(agents, ['news', 'documents', 'servers'], language);
+    for (const agent of agents) {
+      const name = agent[0]!.toUpperCase() + agent.slice(1);
+      // Its column, and the two runs that the new instructions are tried on.
+      for (const cell of [agent, `past${name}`, `older${name}`]) assert.match(cells, new RegExp(`\\b${cell}: \\{ row: \\d+, column: \\d+ \\}`), cell);
+    }
+    assert.equal(/<div class="reasons[\s\S]*?<\/div>/.exec(html)![0].match(/<button/g)!.length, changes.length, language);
+    // The one that nobody asked for: everything is its own work, except the decision.
+    assert.deepEqual(changes.map((c) => c.startsWith(' alone"')), [false, false, true], language);
+    const turns = changes.map((c) => [...c.matchAll(/<li class="(its|mine)">/g)].map(([, who]) => who));
+    assert.deepEqual(turns, [['mine', 'its', 'its', 'mine'], ['mine', 'its', 'its', 'mine'], ['its', 'its', 'its', 'mine']], language);
+    for (const change of changes) {
+      assert.match(change, /data-verdict-is="applied"[\s\S]*data-verdict-is="dismissed"/);
+      const versions = [...change.matchAll(/<strong>Version (\d)<\/strong>/g)].map(([, n]) => Number(n));
+      assert.deepEqual(versions, versions.map((_, i) => i + 1));
+      assert.match(change, new RegExp(`<li class="next"><strong>Version ${versions.length}</strong>`));
+    }
+  }
+});
+
+test('site: the notifications have the topics of Ava, and the night keeps what can wait', () => {
+  const topics = [...fs.readFileSync(path.join(root, 'src/core/push.ts'), 'utf8').matchAll(/^ {2}\{ id: '(\w+)', label:/gm)].map(([, id]) => id!);
+  assert.equal(topics.length, 6);
+  for (const { language, html } of pages) {
+    const switches = [...html.matchAll(/role="switch"[^>]* data-topic="(\w+)"[^>]*><\/button><em( class="passes")?>/g)];
+    assert.deepEqual(switches.map(([, topic]) => topic!).toSorted(), topics.toSorted(), language);
+    // src/core/push.ts: a decision always gets through; src/core/reminders.ts sends a reminder as urgent.
+    assert.deepEqual(switches.filter(([, , passes]) => passes).map(([, topic]) => topic!).toSorted(), ['reminder', 'validation'], language);
+    const [day, night] = ['day', 'night'].map((moment) => {
+      const list = new RegExp(`<ol class="notices" data-moment="${moment}"[^>]*>([\\s\\S]*?)</ol>`).exec(html)![1]!;
+      return [...list.matchAll(/<li data-topic="(\w+)" data-at="([\d:]+)"( data-kept)?>/g)].map(([, topic, at, kept]) => ({ topic: topic!, at: at!, kept: !!kept }));
+    });
+    // The latest is at the top.
+    assert.deepEqual(day!.map((n) => n.at), day!.map((n) => n.at).toSorted().toReversed(), language);
+    assert.deepEqual(day!.map((n) => n.topic).toSorted(), topics.toSorted(), language);
+    assert.ok(night!.filter((n) => !n.kept).every((n) => ['validation', 'reminder', 'daily'].includes(n.topic)), language);
+    assert.ok(night!.some((n) => n.kept) && night![0]!.topic === 'daily', language);
+  }
+});
+
+test('site: the cost of each model is worked out with the prices of Ava', () => {
+  for (const { language, html } of pages) {
+    const bench = /<div class="bench">([\s\S]*?)<\/ul>\s*<p class="sum"[^>]*>[\s\S]*?<strong>([^<]+)<\/strong>/.exec(html)!;
+    const amount = (text: string) => Number(text.replace(/[^\d.,]/g, '').replace(',', '.'));
+    const rows = bench[1]!.split('<li>').slice(1);
+    assert.equal(rows.length, 3, language);
+    let sum = 0;
+    for (const row of rows) {
+      const options = [...row.matchAll(/<option value="([^"]+)" data-month="([\d.]+)"( selected)?>/g)];
+      for (const [, id] of options) assert.ok(MODELS.includes(id!), id);
+      // The same work: between two models, only the price changes.
+      const month = (id: string) => Number(options.find(([, other]) => other === id)![2]);
+      const price = (id: string) => costUsd(id, { input_tokens: 10_000, output_tokens: 0 });
+      assert.ok(Math.abs(month('claude-opus-5-6') / month('claude-sonnet-5-6') - price('claude-opus-5-6') / price('claude-sonnet-5-6')) < 0.01);
+      const chosen = options.filter(([, , , selected]) => selected);
+      assert.equal(chosen.length, 1);
+      const shown = amount(/<span class="month">([^<]+)</.exec(row)![1]!);
+      assert.equal(shown, Number(Number(chosen[0]![2]).toFixed(2)), language);
+      sum += shown;
+    }
+    assert.equal(amount(bench[2]!), Number(sum.toFixed(2)), language);
   }
 });
 
@@ -117,6 +193,9 @@ test('site: the window starts with an agent that waits for nobody, then shows re
     assert.match(scenes[2]!, /phone_sms/);
     const phone = /<section class="pocket" id="phone">([\s\S]*?)<\/section>/.exec(html)![1]!;
     assert.match(phone, /ElevenLabs[\s\S]*Twilio/);
+    // Calls need ElevenLabs. Talking to Ava does not: the device's voice, or Google's, will do.
+    assert.match(phone, /Google (or|ou) ElevenLabs/);
+    assert.ok(attributes(html, 'href').some((link) => link.endsWith(language === 'fr' ? '#voix' : '#voice')));
     assert.ok(attributes(phone, 'href').includes('#install'));
     assert.ok(attributes(phone, 'href').some((link) => link.endsWith(language === 'fr' ? '#appels-et-sms' : '#calls-and-sms')));
   }

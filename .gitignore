@@ -1,6 +1,7 @@
 node_modules/
 data/
 web/dist/
+site/dist/
 .env
 .DS_Store
 # What describes your own installation: notes, and the values deploy/deploy.sh reads.

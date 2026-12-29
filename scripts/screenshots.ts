@@ -1,5 +1,6 @@
 // The README screenshots (docs/*.jpg), retaken with one command:
 //   npm run screenshots
+//   npm run screenshots -- --site      only those of the website (site/images/*.webp)
 // On a throwaway Ava: a temporary folder (deleted at the end), the made-up data of screenshots-data.ts and a fake
 // Claude, so nothing is billed or sent. The interface is first rebuilt (web/dist, what the server serves), then
 // headless Chrome, driven through its debugging protocol, photographs each page and assembles the phone sheets. It
@@ -75,6 +76,8 @@ interface Capture {
    * The voice conversation: the setting of the fake microphone (screenshots-fake-mic.js), and the button that opens it.
    */
   voice?: string;
+  /** Only this part of the page. */
+  clip?: { x: number; y: number; width: number; height: number };
   /** The time given to the page before the photo (after the voice conversation opens, if there is one). */
   wait?: number;
 }
@@ -116,6 +119,20 @@ const screens = [
 const sheets = [
   { file: 'voice.jpg', screens: ['listening', 'thinking', 'speaking'] },
   { file: 'phone.jpg', screens: ['today', 'approvals', 'calendar'] },
+];
+
+// The website (site/): light screens for the day, dark ones for the evening, as the page goes from one to the other.
+const forSite = process.argv.includes('--site');
+const sitePages: Capture[] = [
+  { ...page('run', `#/runs/${ids.news}`, 800), theme: 'light' },
+  // The conversation alone, without the menu: the photo of the run already shows it.
+  { ...page('chat', `#/chat/${ids.conversation}`, 1240), theme: 'light', clip: { x: 340, y: 56, width: 840, height: 1070 } },
+];
+const siteScreens: Capture[] = [
+  screen('run-phone', `#/runs/${ids.news}`, { theme: 'light' }),
+  screen('chat-phone', `#/chat/${ids.conversation}`, { theme: 'light' }),
+  screen('daily', '#/daily', { theme: 'light' }),
+  screen('speaking', '#/chat', { voice: sent, wait: 3200 + 3 * FAKE_SERVER_DELAY + 2700 }),
 ];
 
 // ---- Headless Chrome, through its debugging protocol (a WebSocket).
@@ -162,7 +179,7 @@ async function checkOrCapture() {
     return;
   }
 
-  const takeShot = async (c: Capture, scale: number, format: 'jpeg' | 'png') => {
+  const takeShot = async (c: Capture, scale: number, format: 'jpeg' | 'png' | 'webp') => {
     await send('Emulation.setDeviceMetricsOverride', { width: c.width, height: c.height, deviceScaleFactor: scale, mobile: !!c.phone });
     await send('Emulation.setTouchEmulationEnabled', { enabled: !!c.phone });
     await evaluate(`localStorage.setItem('hive-theme', '${c.theme ?? 'dark'}'); localStorage.setItem('hive-palette', '${c.palette ?? 'ava'}')`);
@@ -179,9 +196,20 @@ async function checkOrCapture() {
     if (!(await evaluate('document.querySelector("#root")?.innerText.trim()'))) {
       throw new Error(`Empty screen when taking the screenshot “${c.name}”`);
     }
-    const photo = await send('Page.captureScreenshot', format === 'jpeg' ? { format, quality: 84 } : { format });
+    const clip = c.clip && { clip: { ...c.clip, scale: 1 } };
+    const photo = await send('Page.captureScreenshot', { format, ...(format !== 'png' && { quality: 84 }), ...clip });
     return Buffer.from(photo.data, 'base64');
   };
+
+  if (forSite) {
+    for (const c of [...sitePages, ...siteScreens]) fs.writeFileSync(path.join(images, `${c.name}.webp`), await takeShot(c, c.phone ? 2 : 1.5, 'webp'));
+    browser.close();
+    const folder = path.join(root, 'site/images');
+    fs.mkdirSync(folder, { recursive: true });
+    for (const c of [...sitePages, ...siteScreens]) fs.copyFileSync(path.join(images, `${c.name}.webp`), path.join(folder, `${c.name}.webp`));
+    console.log('Screenshots retaken in site/images/: look at them before committing them.');
+    return;
+  }
 
   for (const c of pages) {
     fs.writeFileSync(path.join(images, `${c.name}.jpg`), await takeShot(c, PAGE_WIDTH / c.width, 'jpeg'));

@@ -8,5 +8,6 @@ deploy/config.env
 node_modules
 web/dist
 docs
+site
 test
 .DS_Store

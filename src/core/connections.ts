@@ -4,11 +4,11 @@ import { UnauthorizedError } from '@modelcontextprotocol/sdk/client/auth.js';
 import { getPack } from '../tools/packs.ts';
 import { googleAccessToken, googleStatus, probeDrive } from '../tools/google-drive.ts';
 import { db, now } from './db.ts';
-import { PROVIDER_NAME, providerOf, type Provider } from './llm.ts';
+import { providerOf, type ModelSource } from './llm.ts';
 import { accountsWith, credentialOf, getMailAccount } from './mail.ts';
 import { getMcpServer, pingServer } from './mcp.ts';
 import { oauthStatus } from './mcp-oauth.ts';
-import { KEYS } from './providers.ts';
+import { sourceName, testSource } from './providers.ts';
 import { declaredTools, type ReadyAgent } from './registry.ts';
 import { getSettings } from './settings.ts';
 import { getAgentToolSettings } from './toolsources.ts';
@@ -24,7 +24,7 @@ export interface Fault {
 }
 
 /**
- * The connections an agent needs: “model:anthropic”, “google-drive”, “mail:<account>”, “mcp:<server>”. In each group, one
+ * The connections an agent needs: “model:anthropic”, “model:server:<id>”, “google-drive”, “mail:<account>”, “mcp:<server>”. In each group, one
  * that works is enough (several mail accounts). Not here: what was never connected (its page already says so), and the
  * SMTP and IMAP accounts (repeated sign-ins with a wrong password could lock them).
  */
@@ -57,7 +57,7 @@ export function neededConnections(agent: ReadyAgent): string[][] {
 const idOf = (connection: string): string => connection.slice(connection.indexOf(':') + 1);
 
 export function connectionName(connection: string): string {
-  if (connection.startsWith('model:')) return PROVIDER_NAME[idOf(connection) as Provider] ?? connection;
+  if (connection.startsWith('model:')) return sourceName(idOf(connection) as ModelSource);
   if (connection.startsWith('mail:')) return getMailAccount(Number(idOf(connection)))?.label ?? connection;
   if (connection.startsWith('mcp:')) return getMcpServer(idOf(connection))?.name ?? connection;
   return 'Google Drive';
@@ -91,7 +91,7 @@ export function checkDrive(): Promise<void> {
 async function probe(connection: string): Promise<Fault | null> {
   if (connection.startsWith('model:')) {
     try {
-      await KEYS[idOf(connection) as Provider].testerActive();
+      await testSource(idOf(connection) as ModelSource);
       return null;
     } catch (error) {
       const lost = !!(error as { refused?: boolean }).refused;

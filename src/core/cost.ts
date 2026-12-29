@@ -1,8 +1,9 @@
 // Prices in dollars per million tokens (public prices of the Claude and OpenAI APIs, December 2026).
 // Only used to show an estimate: the invoice is authoritative (platform.claude.com, platform.openai.com).
-import { providerOf, type Provider } from './llm.ts';
+// The models of your own servers have the price you gave them: costOf, in model-servers.ts.
+import { providerOf } from './llm.ts';
 
-interface Price {
+export interface Price {
   input: number;
   output: number;
   cacheRead: number;
@@ -24,13 +25,13 @@ const PRICES: Record<string, Price> = {
   'gpt-6-luna': { input: 0.1, output: 0.5, cacheRead: 0.01, long: LONG_OPENAI },
 };
 /** The price of an unknown model, for each provider. */
-const UNKNOWN: Record<Provider, string> = { anthropic: 'claude-opus-5-5', openai: 'gpt-6.3-astra' };
+const UNKNOWN = { anthropic: 'claude-opus-5-5', openai: 'gpt-6.3-astra' };
 
 /**
  * The API may answer with the dated name of the model (gpt-6.2-sol-2026-11-05): the price is that of the short name.
  */
 function priceOf(model: string): Price {
-  const name = MODELS.find((m) => model === m || model.startsWith(`${m}-`)) ?? UNKNOWN[providerOf(model)];
+  const name = MODELS.find((m) => model === m || model.startsWith(`${m}-`)) ?? UNKNOWN[providerOf(model) === 'openai' ? 'openai' : 'anthropic'];
   return PRICES[name]!;
 }
 
@@ -48,8 +49,7 @@ export interface Usage {
 /** Web search: $10 per 1,000, with both (reading a page only costs its tokens). */
 const WEB_SEARCH_USD = 0.01;
 
-export function costUsd(model: string, usage: Usage): number {
-  const price = priceOf(model);
+export function costUsd(model: string, usage: Usage, price: Price = priceOf(model)): number {
   const cacheRead = usage.cache_read_input_tokens ?? 0;
   const cacheWrite = usage.cache_creation_input_tokens ?? 0;
   const long = price.long && usage.input_tokens + cacheRead + cacheWrite > price.long.above ? price.long : undefined;

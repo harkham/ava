@@ -8,6 +8,8 @@ import { decideApproval, getApproval, keepWaiting, StillWaiting } from './approv
 import { budgetReached, budgetStatus } from './budget.ts';
 import { saveAttachments } from './attachments.ts';
 import { conversationFor, isExposed, markExposed, touchConversation } from './conversations.ts';
+import { canSearchWeb, splitModel } from './llm.ts';
+import { historyLimit } from './model-servers.ts';
 import { callModel, explainApi, isTemporary } from './providers.ts';
 import { decisions } from './memory.ts';
 import { journalBus, recordEvent } from './journal.ts';
@@ -20,7 +22,7 @@ import { getSettings } from './settings.ts';
 import { stateFor } from './state.ts';
 import { accessChoices, executeToolCalls, stringify, toToolDefinition, type Direct, type Guard } from './tools.ts';
 import { checkFileName, MAX_RUN_FILE_BYTES, purgeIfSettled, saveRunFile } from './run-files.ts';
-import { resolveAgentTools } from './toolsources.ts';
+import { checkWebWith, resolveAgentTools } from './toolsources.ts';
 import type { AgentContext, AnyTool, ModelCall, Attachment, ClaudeParams, Effort, MailLock, ToolAccess, ToolContext, Trigger } from './types.ts';
 import { t, translateAll, type Key } from './language.ts';
 import { chosenLanguage } from './hive-settings.ts';
@@ -134,7 +136,7 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
   const report = options.manualCheck ? undefined : reportDestination(agentId, options.trigger, dryRun);
   const depth = options.depth ?? 0;
   // Read before the insert: an unknown conversation stops right away, without a ghost run.
-  const conversation = options.conversationId !== undefined ? conversationFor(options.conversationId) : null;
+  const conversation = options.conversationId !== undefined ? conversationFor(options.conversationId, historyLimit(settings.model)) : null;
   const instructions = readIfExists(path.join(agent.dir, 'instructions.md'));
   const recent = options.trial ? '' : decisions(agentId, options.conversationId);
   const runId = insertRun({
@@ -211,6 +213,7 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
     ...(options.mailLock ? { mailLock: options.mailLock } : {}),
   };
   let requests = 0;
+  const noWeb = !canSearchWeb(settings.model) && tools.some((tool) => tool.server);
 
   const ctx: AgentContext = {
     ...toolContext,
@@ -219,7 +222,7 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
     task: [task, options.notice, options.extra].filter(Boolean).join('\n\n'),
     settings,
     signal: controller.signal,
-    instructions: () => instructions + languageNote(),
+    instructions: () => instructions + (noWeb ? noWebNote(settings.model) : '') + languageNote(),
     decisions: recent,
     async claude(params) {
       // Spending cap reached: no more requests this month (a run in progress stops too).
@@ -251,7 +254,7 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
       });
       return response;
     },
-    toolDefinitions: (model = settings.model) => tools.map((tool) => toToolDefinition(tool, model)),
+    toolDefinitions: (model = settings.model) => tools.filter((tool) => !tool.server || canSearchWeb(model)).map((tool) => toToolDefinition(tool, model)),
     conversation,
     attachments,
     runTools: (content) =>
@@ -275,6 +278,7 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
         controller.signal.throwIfAborted();
         markTrialStarted(runId);
       }
+      if (!options.trial) checkWebWith(agent, settings.model);
       const result = options.trial ? await simulateAnswer(ctx, options.trial.request) : await agent.def.run(ctx);
       if (failure !== null) {
         const message = t('Task not done: {failure}', { failure });
@@ -309,6 +313,10 @@ export function startRun(agentId: string, options: StartOptions): { runId: numbe
 
   return { runId, done };
 }
+
+/** The role of the chat mentions the web: a model without it would make up what it could not look up. */
+const noWebNote = (model: string): string =>
+  t('\n\n## No web here\nYou run on {model}, which cannot search the web: `web_search` and `web_fetch` do not exist in this conversation, whatever is said above. When an answer needs the web, say so instead of guessing. The user can choose a Claude or OpenAI model in Settings.', { model: splitModel(model)?.name ?? model });
 
 async function simulateAnswer(ctx: AgentContext, request: ClaudeParams) {
   const answer = await ctx.claude(request);

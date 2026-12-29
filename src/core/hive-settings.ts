@@ -49,6 +49,9 @@ export const journalDays = (): number | null => read<{ days: number | null }>('j
 /** The general model chosen in Settings (null: no choice yet, see providers.ts). */
 export const chosenModel = (): string | null => read<string | null>('modele', null);
 export const saveChosenModel = (model: string): void => write('modele', model);
+/** The last general model that could search the web: the agents that need it stay on it (providers.ts). */
+export const chosenWebModel = (): string | null => read<string | null>('web_model', null);
+export const saveChosenWebModel = (model: string): void => write('web_model', model);
 
 /**
  * The chosen language (null: never chosen, and Ava says nothing about it to the agents). To change it: changeLanguage

@@ -17,7 +17,7 @@ const { callModel, isTemporary } = await import('../src/core/providers.ts');
 const { costUsd } = await import('../src/core/cost.ts');
 const { applyLanguage } = await import('../src/core/language.ts');
 const { textOf } = await import('../src/sdk.ts');
-const { CASES, REMARKS } = await import('./judge-cases.ts');
+const { CASES, REMARKS } = await import('../src/core/judge-cases.ts');
 
 const AT_ONCE = 5;
 let cost = 0;

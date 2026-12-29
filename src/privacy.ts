@@ -46,7 +46,7 @@ export function privacyPage(): string {
 <h2>${t('Where the data goes')}</h2>
 <ul>
 <li>${t('Google access tokens are encrypted in this installation’s vault, on its server.')}</li>
-<li>${t('Content that an agent reads (a Drive document, an email, an event) or writes (an email) is sent to the API of the model in use (Claude by Anthropic, or OpenAI), only to carry out the requested task, under the terms of that API.')}</li>
+<li>${t('Content that an agent reads (a Drive document, an email, an event) or writes (an email) is sent to the API of the model in use (Claude by Anthropic, OpenAI, or a server that the person who installed Ava connected to it), only to carry out the requested task, under the terms of that API.')}</li>
 <li>${t('No data is sold, used for advertising, or used by Ava to train an AI model.')}</li>
 <li>${t('Ava’s use and transfer to any other app of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.')}</li>
 </ul>

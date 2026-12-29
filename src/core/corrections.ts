@@ -6,10 +6,10 @@
 // could not be checked (a doubt, an error, the cap) is shown as such, never as a correction that holds.
 import fs from 'node:fs';
 import { budgetReached, budgetStatus } from './budget.ts';
-import { costUsd } from './cost.ts';
 import { db, now, parseJson } from './db.ts';
 import { judgeRequest, MAX_JUDGED, parseJudgment, parseRule, ruleRequest, type Judgment } from './judge.ts';
 import { recordedRun, replayRequest, type Recorded } from './laboratory.ts';
+import { costOf, serverModel } from './model-servers.ts';
 import { notify } from './push.ts';
 import { agentFilePath, getAgent, getReadyAgent, listAgents, type ReadyAgent } from './registry.ts';
 import { startRun, type ClaudeCall } from './runner.ts';
@@ -377,8 +377,8 @@ function estimate(rows: Row[], state: State): number {
   return rows.reduce((sum, row) => {
     const answer = tokens(row.right_answer.length);
     // The model also thinks before it writes: a few hundred tokens each time.
-    const replay = costUsd(state.model, { input_tokens: tokens(row.recorded.length + state.role.length), output_tokens: answer + 600 });
-    return sum + replay + costUsd(state.model, { input_tokens: answer + 700, output_tokens: 400 });
+    const replay = costOf(state.model, { input_tokens: tokens(row.recorded.length + state.role.length), output_tokens: answer + 600 });
+    return sum + replay + costOf(state.model, { input_tokens: answer + 700, output_tokens: 400 });
   }, 0);
 }
 
@@ -408,7 +408,10 @@ export function correctionsView(agentId: string) {
   const checks = new Map((review ? checksOf(review.id) : []).map((check) => [check.correctionId, check]));
   const active = activeOf(agentId);
   const rows = db().prepare('SELECT * FROM corrections WHERE agent_id = ? ORDER BY id DESC').all(agentId) as unknown as Row[];
+  const own = serverModel(state.model);
   return {
+    /** Who checks them, when it is a model of your servers, and how well it does (null: never measured). */
+    judge: own ? { name: own.name, score: own.judge } : null,
     /** Checked by themselves when the agent changes. */
     automatic: getSettings(agent).checkCorrections,
     running: review?.status === 'running',

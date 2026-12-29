@@ -5,7 +5,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { api, backupApi, chatApi, pushApi, settingsApi, activityApi, voiceApi, type ApiKeyStatus, type ElevenSpeech, type Personality, type Provider, type PushTopic } from '../api';
 import { ago, chooseTheme, dateTime, decimal, ErrorBox, Icon, LanguageSelect, PALETTES, PROVIDERS, Setting, SettingsGroups, Toggle, usd, useData, usePalette, useSaver, useTheme, type Palette, type RowState, type SettingsGroup, type Theme } from '../lib';
 import { UncheckedWithModel } from '../corrections';
-import { ModelOptions, modelName } from '../models';
+import { isOwnModel, ModelOptions, modelName } from '../models';
+import { ModelServerRows, WebNotice } from '../model-servers';
 import { currentSubscription, deviceIdOf, deviceLabel, pushSupported, subscribe, useInstall } from '../push';
 import { useDeviceVoices, useServerVoices } from '../speech';
 import { listensOnOpen, setListensOnOpen, useVoicePrefs, VoiceFields, voiceSummary, voiceSupported } from '../voice';
@@ -612,43 +613,52 @@ function QuietRows() {
 
 // ---- Models and data
 
-/** The model the agents follow, then the key of each provider. */
+/** The model the agents follow, then the key of each provider, and your own servers. */
 function ModelsRows({ onChange }: { onChange: () => void }) {
   const { data: keys, reload: reloadKeys } = useData(settingsApi.apiKeys, []);
   const { data: general, reload: reloadModel } = useData(settingsApi.model, []);
-  const { data: overview } = useData(api.overview, []);
+  const { data: overview, reload: reloadModels } = useData(api.overview, []);
   // A key added or removed can change the default model.
   const changed = () => {
+    void reloadModels();
     void reloadKeys();
     void reloadModel();
     onChange();
   };
   const { busy, run, feedback } = useSaver(changed);
+  // A model without the web, chosen but not confirmed yet.
+  const [asked, setAsked] = useState<string>();
   if (!keys || !general || !overview) return null;
-  const { model, exceptions } = general;
-  const used = (id: Provider) => [model, ...exceptions.map((e) => e.model)].some((m) => m.startsWith('gpt-') === (id === 'openai'));
+  const { model, exceptions, web } = general;
+  const save = (next: string) => run(() => settingsApi.saveModel(next).finally(() => setAsked(undefined)), '');
+  const choose = (next: string) => (isOwnModel(next) && !isOwnModel(model) ? setAsked(next) : void (setAsked(undefined), save(next)));
+  const staying = isOwnModel(model) && web.model ? web.agents : [];
+  const used = (id: Provider) =>
+    [model, ...(staying.length ? [web.model!] : []), ...exceptions.map((e) => e.model)].some((m) => !isOwnModel(m) && m.startsWith('gpt-') === (id === 'openai'));
   return (
     <>
       <Setting
         id="setting-model"
         name={t('General model')}
         info={
-          exceptions.length === 0
+          exceptions.length + staying.length === 0
             ? t('All agents follow it')
-            : t('Followed by the agents, except {exceptions}', { exceptions: exceptions.map((e) => `${e.name} (${modelName(e.model)})`).join(', ') })
+            : t('Followed by the agents, except {exceptions}', { exceptions: [...exceptions, ...staying.map((a) => ({ ...a, model: web.model! }))].map((e) => `${e.name} (${modelName(e.model)})`).join(', ') })
         }
         control={
-          <select aria-label={t('General model')} value={model} disabled={busy} onChange={(e) => run(() => settingsApi.saveModel(e.target.value), '')}>
+          <select aria-label={t('General model')} value={asked ?? model} disabled={busy} onChange={(e) => choose(e.target.value)}>
             <ModelOptions models={overview.models} current={model} />
           </select>
         }
       >
+        {asked && <WebNotice name={modelName(asked)} web={web} busy={busy} onConfirm={() => void save(asked)} onCancel={() => setAsked(undefined)} />}
         {feedback}
         <UncheckedWithModel model={model} />
       </Setting>
       {PROVIDERS.map((provider) => (
         <KeyRow key={provider.id} provider={provider} status={keys[provider.id]} needed={used(provider.id)} onChange={changed} />
       ))}
+      <ModelServerRows onChange={changed} />
     </>
   );
 }

@@ -17,6 +17,7 @@ Tools, a few identifiers and stored values have French names.
 - [Signing in and the vault](#signing-in-and-the-vault)
 - [Logs and long conversations](#logs-and-long-conversations)
 - [Claude or OpenAI](#claude-or-openai)
+- [Models from another server](#models-from-another-server)
 - [Writing a harness](#writing-a-harness)
 - [Debugging a harness](#debugging-a-harness)
 
@@ -26,7 +27,7 @@ After the first password, Ava opens on a page of her own (`#/start`, `web/src/pa
 key of a model, the phone, a first agent. Nothing else is asked, because nothing else is needed to see an agent work.
 Google, email and the calendar are connected later, when an agent needs them.
 
-- **The model**: the key is checked before it is saved. An account without credit passes that check, so the page says it
+- **The model**: a Claude or OpenAI key, or [another server](#models-from-another-server). The key is checked before it is saved. An account without credit passes that check, so the page says it
   first, and the error of a run says it in plain words.
 - **The phone**: over HTTPS, a QR code opens the same step on the phone (`web/src/qr.ts`, drawn by Ava, so the address is
   sent to no one). Once subscribed, the phone appears on the computer's page, and “Send a test” proves that it works.
@@ -45,7 +46,7 @@ steps existed never sees them, but “Add a phone” (Settings → Notifications
 ```mermaid
 flowchart LR
     D["<b>Trigger</b><br/>button · schedule · new content<br/>chat · webhook · terminal"] --> H["<b>Harness</b><br/>harnesses/…/harness.ts<br/>prepares the prompt, sends the request,<br/>runs the tools, starts again"]
-    H -- "request" --> C(("Claude or OpenAI"))
+    H -- "request" --> C(("Claude, OpenAI<br/>or your server"))
     C -- "answer, or<br/>tool calls" --> H
     H --> L["<b>read</b><br/>runs right away"]
     H --> E["<b>write</b><br/>runs, except in simulation"]
@@ -725,6 +726,7 @@ answer. Ava (the chat) has the web from the start. For another agent, turn on th
 - **Caution**: with Claude, `web_fetch` only reads addresses already present in the conversation. OpenAI chooses the pages
   it opens itself. A page can contain malicious instructions: for an agent that reads the web, set the tools that change or
   send something to “with your approval”.
+- **Not on [another server](#models-from-another-server)**: only Claude and OpenAI run these tools.
 
 ### Email
 
@@ -1015,7 +1017,7 @@ the code.
 - **Attempts are limited by address**: after 5 errors in 15 minutes, there is a 5 s wait, which then doubles with each
   error (15 minutes at most). No one is ever locked out because of someone else. Ava uses the address added by the reverse
   proxy in front of her (Traefik).
-- **The vault**: secrets (Claude and OpenAI API keys, MCP server tokens, Google credentials, SSH keys, SMTP passwords,
+- **The vault**: secrets (the API keys of the models, MCP server tokens, Google credentials, SSH keys, SMTP passwords,
   ElevenLabs and Twilio keys) are encrypted with AES-256-GCM in the database. The API and the interface only return their names, and Claude never sees them.
   The encryption key comes from `HIVE_VAULT_KEY`, or from `data/vault.key`, created with the first secret.
 
@@ -1048,6 +1050,34 @@ Opus, or GPT-6.2 Sol if the only key is OpenAI's (`src/core/providers.ts`).
   is counted at the price of OpenAI's most expensive one, or of Opus for Claude.
 - **A new model**: one line in `src/core/cost.ts`, and it appears in the lists.
 - **What only exists with Claude**: the fallback model when a request is refused.
+
+## Models from another server
+
+Settings → Models and data → **Another server** connects models that run on your machine (Ollama, LM Studio, llama.cpp,
+vLLM) or at another service (OpenRouter, DeepSeek). The server must speak the format of the Claude API (`/v1/messages`).
+Its models then appear in the same lists as the others: general model, model of an agent, lab
+(`src/core/model-servers.ts`).
+
+- **The address**: `http` is accepted on your machine and your local network only, and `https` is needed elsewhere. The key,
+  if there is one, goes in the vault and is sent to this address only. Your Claude and OpenAI keys never go there.
+- **A price for each model**: Ava reads it in the list of the server (OpenRouter gives it), or asks you, and “Nothing” is an
+  answer. Without a price, a model is not offered: the monthly cap would no longer stop anything.
+- **No web search**: Claude and OpenAI run it themselves, these servers do not. The chat does without, and says so when an
+  answer needs it. An agent that searches the web stays on the last Claude or OpenAI model you had chosen, or cannot start
+  if there is none. Ava names these agents before you change the general model.
+- **Try** gives the model a made-up task with a tool, as long as a real message of the chat, and says whether it managed it
+  and in how many seconds. Nothing of yours is in it.
+- **How much it reads at once**: Ollama starts with little (often 4,096 tokens) and cuts what is too long without a word,
+  the role of the agent first. Ava looks at it after each answer, and refuses an answer given to half a request. Raise the
+  context length in the settings of Ollama, to 32,000 if your machine allows it. Ava also sends a shorter history to a
+  model that reads little.
+- **Files**: text files and images go in the message, if the model sees images. A PDF is refused, with the reason.
+- **Checking corrections**: a small model can say that a rule holds when it does not. “Measure how well it checks
+  corrections” gives it made-up answers whose verdict is known (`src/core/judge-cases.ts`). Until it gets nine out of ten
+  right without missing a mistake, the list of corrections says that its results are not reliable.
+- **With Docker**, `localhost` is the container: your machine is `host.docker.internal`, which the form fills in. The program
+  must accept connections from outside itself (`OLLAMA_HOST=0.0.0.0` for Ollama on Linux). With Kubernetes, the
+  NetworkPolicy blocks the local network: see [deploy/README.md](../deploy/README.md#models-on-your-local-network).
 
 ## Writing a harness
 

@@ -19,7 +19,8 @@
 You need:
 - Node 24 and git;
 - a Claude API key (created in the [Claude console](https://platform.claude.com)) or an OpenAI one (on
-  [platform.openai.com](https://platform.openai.com/api-keys); a ChatGPT subscription is not enough).
+  [platform.openai.com](https://platform.openai.com/api-keys); a ChatGPT subscription is not enough). Without a key, Ava
+  also works with [a model on your machine](#a-model-on-your-machine), but without web search.
 
 ```bash
 git clone https://github.com/harkham/ava.git
@@ -137,6 +138,20 @@ Then, when you want:
 
    Then, on its page, set its tools (Tools tab), its schedule and its model (Settings tab).
 4. **Write in the notebook** what your agents should know: your preferences, your rules, practical information.
+
+### A model on your machine
+
+Your agents can use a model that runs at your place, or one from another service (OpenRouter, DeepSeek…). Connect it in the
+first step, or in Settings → Models and data → Another server.
+
+1. Install a model that can use tools, in Ollama or LM Studio, and set its context length to 32,000 or more: at first, Ollama
+   gives its models too little to read for an agent.
+2. In Ava, choose the program and check the address. With Docker, your machine is `host.docker.internal`, not `localhost`. If
+   Ollama runs on Linux, set `OLLAMA_HOST=0.0.0.0` so that the container can reach it, and block its port from outside.
+3. Add the model, say what it costs you, then **Try** it: Ava says whether it can work for an agent.
+
+These models have no web search. The agents that need it, like the news watch, want a Claude or OpenAI key.
+[What changes with these models](how-it-works.md#models-from-another-server).
 
 ## Connect your services
 

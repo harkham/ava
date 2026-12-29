@@ -7,7 +7,7 @@ import { db } from './db.ts';
 import { saveSetupState, setupState } from './hive-settings.ts';
 import { providerOf } from './llm.ts';
 import { createNote, listNotes, updateNote } from './notes.ts';
-import { generalModel, KEYS } from './providers.ts';
+import { generalModel, sourceReady, webModel } from './providers.ts';
 import { listDevices } from './push.ts';
 import { getAgent, includedAgents, listAgents } from './registry.ts';
 import { startRun, type ClaudeCall } from './runner.ts';
@@ -35,7 +35,7 @@ function ownAgents() {
 }
 
 const isDone: Record<SetupStep, () => boolean> = {
-  key: () => !!KEYS[providerOf(generalModel())].active(),
+  key: () => sourceReady(providerOf(generalModel())),
   phone: () => listDevices().length > 0,
   agent: () => ownAgents().length > 0,
   backup: () => !!backupState().folder,
@@ -65,6 +65,8 @@ export function setupView() {
     /** Schedules follow this time zone, which may not be the one of the person installing Ava. */
     timezone: config.timezone,
     devices: listDevices().map(({ id, label }) => ({ id, label })),
+    /** The first agent searches the web: a model of your own servers cannot. */
+    web: webModel() !== null,
     agent: agent ? { id: agent.id, name: agent.def!.name, runId: lastRun(agent.id)?.id ?? null } : null,
   };
 }
@@ -85,6 +87,7 @@ export function hideStep(step: SetupStep): void {
  */
 export async function startWatch(input: { topics: string; time: string }, claudeCall?: ClaudeCall): Promise<{ agentId: string; runId: number }> {
   if (getAgent(WATCH)) throw Object.assign(new Error(t('This agent already exists: change its topics in the notebook.')), { statusCode: 409 });
+  if (webModel() === null) throw Object.assign(new Error(t('This agent searches the web, which only Claude and OpenAI models can do: add one of their keys in Settings.')), { statusCode: 400 });
   const [hour, minute] = input.time.split(':').map(Number);
   // The note first: without it, the agent would stop and ask for the topics.
   const title = t(WATCH_NOTE);

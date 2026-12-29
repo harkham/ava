@@ -1,6 +1,6 @@
-// Made-up answers whose verdict leaves no doubt, for scripts/check-judge.ts. Half of them break their rule, often in a
-// single item out of many: that is what a quick reading misses.
-import type { Verdict } from '../src/core/judge.ts';
+// Made-up answers whose verdict leaves no doubt, for judge-score.ts and scripts/check-judge.ts. Half of them break their
+// rule, often in a single item out of many: that is what a quick reading misses.
+import type { Verdict } from './judge.ts';
 
 interface Case {
   name: string;

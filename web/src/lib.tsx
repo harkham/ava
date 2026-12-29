@@ -75,7 +75,7 @@ export function duration(start: string, end: string | null): string {
   const ms = (end ? new Date(end).getTime() : Date.now()) - new Date(start).getTime();
   return ms < 1000 ? `${ms} ms` : ms < 60000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.floor(ms / 60000)} min ${Math.round((ms % 60000) / 1000)} s`;
 }
-const dollars = (amount: string) => t('${amount}', { amount });
+export const dollars = (amount: string) => t('${amount}', { amount });
 export const usd = (n: number) => (n === 0 ? dollars('0') : n < 0.01 ? `${(n * 100).toFixed(2)} ¢` : dollars(n.toFixed(2)));
 /** With one decimal, and the language's comma or point. */
 export const decimal = (n: number) => n.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });

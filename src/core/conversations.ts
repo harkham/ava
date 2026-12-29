@@ -100,13 +100,16 @@ export function aboutOf(id: number): ConversationAbout | null {
   return { runId: null, agentId: '', agentName: 'Ava', task: '', report: row.about_day, startedAt: row.created_at };
 }
 
-/** What the harness sees of the conversation: the history, and a way to replace it at the end of a reply. */
-export function conversationFor(id: number): ConversationApi {
+/**
+ * What the harness sees of the conversation: the history, and a way to replace it at the end of a reply. maxHistory: in
+ * characters, for a model that reads little.
+ */
+export function conversationFor(id: number, maxHistory?: number): ConversationApi {
   const row = db().prepare('SELECT history FROM conversations WHERE id = ?').get(id) as { history: string } | undefined;
   if (!row) throw new Error(t('Conversation #{id} not found', { id }));
   return {
     id,
-    history: compactHistory(parseJson<BetaMessageParam[]>(row.history) ?? []),
+    history: compactHistory(parseJson<BetaMessageParam[]>(row.history) ?? [], maxHistory),
     about: aboutOf(id),
     save(messages) {
       db().prepare('UPDATE conversations SET history = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(messages), now(), id);

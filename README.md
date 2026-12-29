@@ -5,7 +5,7 @@
 <h1 align="center">Ava</h1>
 
 <p align="center">
-  <strong>AI agents that work for you, on your own server, with Claude or OpenAI models.</strong>
+  <strong>AI agents that work for you, on your own server, with Claude, OpenAI or your own models.</strong>
 </p>
 
 <p align="center">
@@ -65,6 +65,13 @@ first:
 After three failures in a row, the agent looks for the cause by itself. These trials and checks are billed like the rest
 of its work, within its monthly cap: [how it works](docs/how-it-works.md#when-an-agent-improves).
 
+**Give an agent a model that runs on your machine.** Connect [Ollama](https://ollama.com) or
+[LM Studio](https://lmstudio.ai), and what that agent reads no longer goes to an AI provider. You choose agent by agent:
+your own model checks your servers for free, Claude or OpenAI does the hard work. And you know whether the model is good
+enough: Ava tries it on a small task, the lab compares it with the others on your past runs, and your corrections are
+checked again when an agent changes model. Models from OpenRouter or DeepSeek work too. Only Claude and OpenAI search the
+web. [Connect a model](docs/installation.md#a-model-on-your-machine)
+
 **Choose what each agent knows.** The memory of your agents is a notebook that you read and correct. For each note, you
 choose who receives it. The others do not even know it exists: an email with a trap in it cannot make the Mail agent
 reveal a note about your accounts that it never received. [The notebook](docs/how-it-works.md#the-notebook)
@@ -78,8 +85,8 @@ They are good, each in its own way:
 
 - **ChatGPT Dots**, if you want nothing to install, a fixed price, and an agent with its own browser. You cannot view or
   correct one of its memories.
-- **OpenClaw**, if you want to talk to it from WhatsApp, Signal or Discord, or to run a model on your own machine. By
-  default, an approval expires after 30 minutes.
+- **OpenClaw**, if you want to talk to it from WhatsApp, Signal or Discord. By default, an approval expires after 30
+  minutes.
 - **Hermes Agent**, if you live in a terminal, or want dozens of model providers. By default, it writes its memory and its
   skills freely.
 - **n8n**, if you connect many applications with fixed steps, or work as a team. To test a change, you prepare the
@@ -160,6 +167,7 @@ previous one, say what the agent should do better, or try other models on the sa
 - **A notebook**: the shared memory of your agents. You choose who reads each note.
 - **Tools**: web, email (sending and reading), Google Calendar (reading, and adding or moving events with your
   approval), Google Drive, files and PDFs, SSH servers, and any MCP server, including the whole official registry.
+- **Models**: Claude, OpenAI, a model on your machine, or another service, for each agent.
 - **Your phone**: Ava installs as an app (PWA), with notifications by topic and quiet hours.
 - **A calendar and a spending page**: what ran, what comes next, and what each agent costs.
 
@@ -172,7 +180,8 @@ previous one, say what the agent should do better, or try other models on the sa
 ## Quick start
 
 You need Docker, and an API key from [Claude](https://platform.claude.com) or
-[OpenAI](https://platform.openai.com/api-keys) (a ChatGPT subscription is not enough). In an empty folder:
+[OpenAI](https://platform.openai.com/api-keys) (a ChatGPT subscription is not enough), or
+[a model on your machine](docs/installation.md#a-model-on-your-machine), without web search. In an empty folder:
 
 ```bash
 curl -O https://raw.githubusercontent.com/harkham/ava/main/docker-compose.yml
@@ -195,7 +204,7 @@ Drive, email, calendar, calls and SMS, voice, backups, updates and environment v
 ## Security and data
 
 - **Your data stays in your installation**, apart from what your agents send to the model provider and to the services
-  you connect.
+  you connect. With a model on your machine, there is no provider.
 - **Keys and tokens are encrypted** in the database. They are never sent back to the interface or shown to the model.
 - **Protection against prompt injection**, agent by agent: once an agent has read an email, a web page or a document, it
   can no longer change anything without your approval.

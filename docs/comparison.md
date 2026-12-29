@@ -19,7 +19,7 @@ out of date, [open an issue](https://github.com/harkham/ava/issues).
 | | Ava | ChatGPT Dots | OpenClaw | Hermes Agent | n8n |
 |---|---|---|---|---|---|
 | **Runs** | on your machine | at OpenAI | on your machine | on your machine | on your machine or in its cloud |
-| **Models** | Claude and OpenAI, one per agent | OpenAI | many providers, local models | many providers, local models | many providers, local models |
+| **Models** | Claude, OpenAI, local models and other providers, one per agent | OpenAI | many providers, local models | many providers, local models | many providers, local models |
 | **Trying a correction on past work** | yes, before and after, then you accept | not found | not found: changes apply, you can undo them | not found: changes apply, or wait for your approval | yes, on a set of examples you prepare |
 | **Checking it again later** | when the instructions or the model change | not found | not found | not found | when you run the evaluation |
 | **Reading and correcting its memory** | a notebook, note by note | you ask the dot; no single memory can be viewed, changed or deleted | text files | text files | depends on the workflow |
@@ -47,8 +47,7 @@ Sources: [Dots in ChatGPT](https://help.openai.com/en/articles/20001530),
 
 ## OpenClaw
 
-**Choose it if** you want to talk to your agent from WhatsApp, Signal, Discord and many others, or to run a model on your
-own machine.
+**Choose it if** you want to talk to your agent from WhatsApp, Signal, Discord and many others.
 
 - **Approvals**: “Approvals expire after 30 minutes by default.” When nobody answers, `askFallback` decides, and it is
   `deny` by default. Both can be changed. In Ava, a request stays until you decide, and what runs is exactly what you read.
@@ -104,7 +103,7 @@ Sources: [guardrails and approvals](https://docs.n8n.io/build/build-and-manage-a
 
 ## What Ava does not do
 
-- Run a model on your own machine, or use a provider other than Claude and OpenAI.
+- Search the web with a model on your own machine or from a provider other than Claude and OpenAI.
 - Answer on WhatsApp, Signal, Discord or another messaging service. You talk to her in her app.
 - Browse a website as you would, with clicks and forms. She searches the web and reads pages.
 - Serve several people: there is one password, and no accounts.

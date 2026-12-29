@@ -5768,6 +5768,30 @@ button.setting-line:focus-visible { outline-offset: -2px; }
 .setting-facts dd { margin: 0; overflow-wrap: anywhere; }
 .setting-help summary { color: var(--muted); font-size: 13px; cursor: pointer; }
 .setting-help p { margin-top: 8px; }
+/* A server of models: its form, the models you chose, and those you can add. */
+.server-form, .model-add, .model-price, .web-notice { display: grid; gap: 12px; }
+.server-form .field > select { width: 100%; }
+.model-add { padding-top: 14px; border-top: 1px solid var(--line); }
+.model-add:first-child { padding-top: 0; border-top: 0; }
+.model-add h3 { margin: 0; font-size: 14.5px; }
+.model-list { margin: 0; padding: 0; list-style: none; }
+.model-list > li { display: grid; gap: 6px; padding: 10px 0; }
+.model-list > li + li { border-top: 1px solid var(--line); }
+.model-line { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.model-line > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.model-line strong { font-weight: 600; }
+.model-line .badge { margin-left: 4px; }
+.model-line small { display: block; color: var(--muted); font-size: 13px; }
+.model-line small.honey, .model-judge .honey { color: var(--honey); }
+.model-line > .row { flex: none; flex-wrap: nowrap; }
+.model-price { padding: 14px; border-radius: 10px; background: var(--sunken); }
+.model-price form { display: grid; gap: 12px; justify-items: start; }
+.model-price .field-pair { width: 100%; }
+.model-server-actions { padding-top: 14px; border-top: 1px solid var(--line); }
+button.link { display: inline; height: auto; min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline; white-space: normal; }
+@media (max-width: 480px) {
+  .model-line:has(> .row) { flex-wrap: wrap; }
+}
 @media (max-width: 1050px) {
   .settings { grid-template-columns: minmax(0, 1fr); }
   .settings-contents { display: none; }
@@ -5902,6 +5926,7 @@ button.setting-line:focus-visible { outline-offset: -2px; }
 .start-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .start-choice label { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 10px; cursor: pointer; }
 .start-choice label.chosen { border-color: var(--honey); background: color-mix(in srgb, var(--honey) 8%, transparent); }
+.start-choice label.wide { grid-column: 1 / -1; }
 .start-choice input { min-height: 0; margin-top: 3px; }
 .start-choice small, .start-next small, .to-finish small { display: block; color: var(--muted); font-size: 13.5px; font-weight: 400; }
 

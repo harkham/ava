@@ -1,9 +1,10 @@
 // The corrections you accepted (src/core/corrections.ts): the list in an agent's Instructions, what a proposal does to
 // them, the cards that announce an old mistake, and the check to start after changing the general model.
 import { useEffect, useState } from 'react';
-import { api, type AgentDetail, type Correction, type CorrectionCheck, type Diagnostic, type ProposalReview } from './api';
+import { api, type AgentCorrections, type AgentDetail, type Correction, type CorrectionCheck, type Diagnostic, type ProposalReview } from './api';
 import { ago, ErrorBox, Fold, Icon, Toggle, usd, useData, useSaver } from './lib';
 import { Markdown } from './markdown';
+import { isReliable } from './model-servers';
 import { Card } from './pauses';
 import { t, tn, tr } from './language';
 
@@ -64,6 +65,7 @@ export function Corrections({ agent, version }: { agent: AgentDetail; version: n
           ? t('Ava asks the original run again, without tools, and reads the answer. She tells you when an old mistake comes back; nothing is changed without you.')
           : t('None yet. Correct a run with “To improve” and apply the change: your remark is kept here, and Ava checks that the mistake does not come back.')}
       </p>
+      {data.judge && active.length > 0 && <JudgeNotice judge={data.judge} />}
       {data.problem && !data.running && active.length > 0 && <p className="notice">{t('Not all were checked. {problem}', { problem: data.problem })}</p>}
       {data.corrections.length > 0 && (
         <ul className="correction-list">
@@ -90,6 +92,18 @@ export function Corrections({ agent, version }: { agent: AgentDetail; version: n
       {feedback}
       {data.corrections.length > 0 && <p className="muted small">{t('Each one keeps its own copy of what the run had read, even once the logs are erased. Removing it erases that copy.')}</p>}
     </section>
+  );
+}
+
+/** Whoever checks the corrections must be trusted: Claude was measured, a model of your servers has to be. */
+function JudgeNotice({ judge: { name, score } }: { judge: NonNullable<AgentCorrections['judge']> }) {
+  if (score && isReliable(score)) return null;
+  return (
+    <p className="notice">
+      {score
+        ? t('{name} is not reliable to check them: it was right {right} times out of {total}. Read its answers yourself.', { name, right: score.right, total: score.total })
+        : tr('{name} also checks them, and how well it does was never measured: <a>do it in Settings</a>.', { name, a: (x) => <a href="#/settings/data">{x}</a> })}
+    </p>
   );
 }
 

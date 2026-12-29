@@ -120,10 +120,11 @@ const AS_IS: Record<string, (x: Text) => boolean> = {
   'src/core/runs.ts': (x) => x.text === 'id < ?',
   'web/src/voice-text.ts': (x) => x.text === ' : ', // where to split a sentence spoken in French
   'src/core/phone-numbers.ts': (x) => x.text.startsWith('@£$'), // the characters an SMS can hold
+  'src/core/judge-cases.ts': () => true, // made-up answers to judge, in both languages
   'src/core/pdf.ts': () => true, // character tables, and the typography of a document in French
   'web/src/lib.tsx': (x) => x.text === 'Rosé Pine',
 };
-const NAMES = new Set(['Ava', 'Chat', 'Google', 'ava', 'id', 'home-server', 'XXXX-XXXX-XXXX', 'AIza…', 'AC…', 'SK…', 'Camille', 'https://exemple.fr/mcp', 'https://drive.google.com/drive/folders/…']);
+const NAMES = new Set(['Ollama', 'LM Studio', 'OpenRouter', 'DeepSeek', 'http://localhost:8080', 'Ava', 'Chat', 'Google', 'ava', 'id', 'home-server', 'XXXX-XXXX-XXXX', 'AIza…', 'AC…', 'SK…', 'Camille', 'https://exemple.fr/mcp', 'https://drive.google.com/drive/folders/…']);
 
 const cite = (texts: string[]) => texts.map((x) => JSON.stringify(x)).join('\n');
 /** The {parameters} and <tags> of a text. */

@@ -27,6 +27,8 @@ services:
       - "${AVA_LISTEN:-127.0.0.1:3000}:8080"
     volumes:
       - data:/data
+    # Reaches the machine itself, for the models that run on it (Ollama, LM Studio). Docker Desktop has it already.
+    extra_hosts: ["host.docker.internal:host-gateway"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     healthcheck:

@@ -19,7 +19,8 @@
 Il te faut :
 - Node 24 et git ;
 - une clé API Claude (créée dans la [console Claude](https://platform.claude.com)) ou OpenAI (sur
-  [platform.openai.com](https://platform.openai.com/api-keys) ; un abonnement ChatGPT ne suffit pas).
+  [platform.openai.com](https://platform.openai.com/api-keys) ; un abonnement ChatGPT ne suffit pas). Sans clé, Ava
+  fonctionne aussi avec [un modèle sur ta machine](#un-modèle-sur-ta-machine), mais sans recherche web.
 
 ```bash
 git clone https://github.com/harkham/ava.git
@@ -143,6 +144,21 @@ Ensuite, quand tu veux :
 
    Puis, sur sa page, règle ses outils (onglet Outils), son horaire et son modèle (onglet Réglages).
 4. **Écris dans le carnet** ce que tes agents doivent savoir : tes préférences, tes règles, des informations pratiques.
+
+### Un modèle sur ta machine
+
+Tes agents peuvent utiliser un modèle qui tourne chez toi, ou celui d'un autre service (OpenRouter, DeepSeek…). Relie-le à
+la première étape, ou dans Réglages → Modèles et données → Un autre serveur.
+
+1. Installe un modèle qui sait se servir d'outils, dans Ollama ou LM Studio, et règle sa longueur de contexte à 32 000 ou
+   plus : au départ, Ollama donne à ses modèles trop peu à lire pour un agent.
+2. Dans Ava, choisis le programme et vérifie l'adresse. Avec Docker, ta machine s'appelle `host.docker.internal`, et pas
+   `localhost`. Si Ollama tourne sous Linux, mets `OLLAMA_HOST=0.0.0.0` pour que le conteneur puisse le joindre, et ferme
+   son port à l'extérieur.
+3. Ajoute le modèle, dis ce qu'il te coûte, puis **essaie**-le : Ava dit s'il peut travailler pour un agent.
+
+Ces modèles n'ont pas la recherche web. Les agents qui en ont besoin, comme la veille, demandent une clé Claude ou OpenAI.
+[Ce qui change avec ces modèles](how-it-works.md#models-from-another-server) (en anglais).
 
 ## Connecter tes services
 

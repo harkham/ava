@@ -51,7 +51,7 @@ export function CostsPage() {
             </ul>
           )}
           <p className="muted small">
-            {t('Estimated from the tokens and web searches of each run, at Claude’s and OpenAI’s public prices. An agent’s cap is set in its Settings tab: beyond it, it stops working until the 1st of the month, and you are told.')}
+            {t('Estimated from the tokens and web searches of each run, at Claude’s and OpenAI’s public prices, or at the price you gave for your own models. An agent’s cap is set in its Settings tab: beyond it, it stops working until the 1st of the month, and you are told.')}
           </p>
         </section>
       )}

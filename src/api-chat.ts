@@ -10,6 +10,7 @@ import {
   deleteFiles,
   MAX_FILES,
   MAX_TOTAL_BYTES,
+  checkFilesFor,
   uploadFiles,
 } from './core/attachments.ts';
 import { approvalsOfRuns } from './core/approvals.ts';
@@ -17,7 +18,7 @@ import { aboutOf, createConversation, deleteConversation, editConversation, getC
 import { dailyText } from './core/daily.ts';
 import { journalBus, listEvents, type RunEvent } from './core/journal.ts';
 import { markConversationViewed } from './core/notifications.ts';
-import { providerOf } from './core/llm.ts';
+import { canSearchWeb, providerOf } from './core/llm.ts';
 import { callsOfApprovals } from './core/phone.ts';
 import { getAgent, getReadyAgent } from './core/registry.ts';
 import { leavesIn, startRun, textInProgress } from './core/runner.ts';
@@ -29,6 +30,12 @@ import { t, translateAll } from './core/language.ts';
 
 /** The agent that answers in the chat. */
 export const CHAT_AGENT = 'hive';
+
+/** false on a model server you connected: the first screen of the chat must not promise a search. */
+export function chatSearchesWeb(): boolean {
+  const agent = getAgent(CHAT_AGENT);
+  return !agent?.def || canSearchWeb(getSettings(getReadyAgent(CHAT_AGENT)).model);
+}
 
 const Id = z.object({ id: z.coerce.number().int() });
 const Message = z.object({
@@ -84,7 +91,9 @@ const httpError = (statusCode: number, message: string) => Object.assign(new Err
 async function withFiles<T>(agentId: string, files: z.infer<typeof Message>['files'], start: (attachments: Attachment[]) => T): Promise<T> {
   const incoming = files.map((f) => ({ name: f.name, type: f.type, data: Buffer.from(f.data, 'base64') }));
   checkFiles(incoming);
-  const attachments = await uploadFiles(incoming, providerOf(getSettings(getReadyAgent(agentId)).model));
+  const { model } = getSettings(getReadyAgent(agentId));
+  checkFilesFor(model, incoming);
+  const attachments = await uploadFiles(incoming, providerOf(model));
   try {
     return start(attachments);
   } catch (error) {

@@ -239,8 +239,8 @@ export interface AgentContext extends ToolContext {
   instructions(): string;
   decisions?: string;
   /**
-   * Call to the model in params.model, in the Claude API format (client.beta.messages.create): for an OpenAI model, Ava
-   * translates the request and the response. Both are recorded in the log.
+   * Call to the model in params.model, in the Claude API format (client.beta.messages.create): for the model of
+   * another provider, Ava translates the request and the response. Both are recorded in the log.
    */
   claude(params: ClaudeParams): Promise<BetaMessage>;
   /** The agent's tools in the format the API expects (for the model in the settings, or the one given). */

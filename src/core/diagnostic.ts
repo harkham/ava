@@ -6,8 +6,9 @@ import { listImprovements } from './improvements.ts';
 import { overdueBackup } from './backup.ts';
 import { lastDriveCheck } from './connections.ts';
 import { db, now } from './db.ts';
-import { KEYS, generalModel } from './providers.ts';
-import { PROVIDERS, providerOf, PROVIDER_NAME, type Provider } from './llm.ts';
+import { generalModel, sourceName, sourceReady } from './providers.ts';
+import { isServer, PROVIDERS, providerOf, type ModelSource } from './llm.ts';
+import { listModelServers } from './model-servers.ts';
 import { countPendingQuestions } from './questions.ts';
 import { includedAgents, declaredTools, listAgents, type ReadyAgent } from './registry.ts';
 import { outagesView, pauseOf } from './pauses.ts';
@@ -56,7 +57,7 @@ export function diagnostic() {
   const connections: Connection[] = [];
   // A provider is shown if it has a key, or if it would need one: the general model or an agent's model is from that
   // provider.
-  const needed = new Set<Provider>([providerOf(generalModel())]);
+  const needed = new Set<ModelSource>([providerOf(generalModel())]);
   const available = new Map<string, Connection>();
   const related = new Map<string, Connection>();
   for (const source of sources) {
@@ -124,10 +125,11 @@ export function diagnostic() {
     } catch { issues.add(t('Check this agent’s tools and settings.')); }
     return { id, name: agent.def?.name ?? id, issues: [...issues], reportProblem, spent, last, next: nextRunOf(id), pause: pauseOf(id) };
   });
-  const providers = PROVIDERS.flatMap((id): Connection[] => {
-    const key = !!KEYS[id].active();
-    if (!key && !needed.has(id)) return [];
-    return [{ name: PROVIDER_NAME[id], state: key ? t('Key configured') : t('Missing key'), problem: !key, href: '#/settings/data', checkedAt: null }];
+  const providers = [...new Set<ModelSource>([...PROVIDERS, ...listModelServers().map((server) => `server:${server.id}` as const), ...needed])].flatMap((source): Connection[] => {
+    const ready = sourceReady(source);
+    if (!ready && !needed.has(source)) return [];
+    const state = isServer(source) ? (ready ? t('Configured') : t('Not configured')) : ready ? t('Key configured') : t('Missing key');
+    return [{ name: sourceName(source), state, problem: !ready, href: '#/settings/data', checkedAt: null }];
   });
   return {
     at: now(), ...stats(), approvals: countPendingApprovals(), questions: countPendingQuestions(), improvements: listImprovements(), comebacks: comebacks(), backupOverdue: overdueBackup(), update: updateInfo(), outages: outagesView(), agents,

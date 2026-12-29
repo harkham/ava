@@ -147,7 +147,7 @@ test('routes: one key per provider, never sent back, the general model and its e
     assert.ok(!res.body.includes('sk-proj'));
 
     res = await app.inject({ method: 'PUT', url: '/api/settings/model', payload: { model: 'gpt-6.1-terra' } });
-    assert.deepEqual(res.json(), { model: 'gpt-6.1-terra', exceptions: [] });
+    assert.deepEqual(res.json(), { model: 'gpt-6.1-terra', exceptions: [], web: { model: 'gpt-6.1-terra', agents: [] } });
     res = await app.inject({ method: 'PUT', url: '/api/agents/carnet/settings', payload: { ownModel: 'claude-haiku-5-5' } });
     assert.equal(res.json().model, 'claude-haiku-5-5');
     res = await app.inject({ method: 'GET', url: '/api/settings/model' });
@@ -159,7 +159,7 @@ test('routes: one key per provider, never sent back, the general model and its e
     res = await app.inject({ method: 'PUT', url: '/api/agents/carnet/settings', payload: { ownModel: 'gpt-6-luna' } });
     assert.equal(res.statusCode, 400);
     res = await app.inject({ method: 'GET', url: '/api/overview' });
-    assert.deepEqual([res.json().apiKey, res.json().provider, res.json().generalModel], ['aucune', 'OpenAI', 'gpt-6.1-terra']);
+    assert.deepEqual([res.json().modelReady, res.json().provider, res.json().generalModel], [false, 'OpenAI', 'gpt-6.1-terra']);
   } finally {
     await app.close();
   }
@@ -380,7 +380,7 @@ test('migration: models set by hand go back to the general model, the other sett
     ALTER TABLE mail_accounts DROP COLUMN can_send; ALTER TABLE mail_accounts DROP COLUMN can_read; ALTER TABLE mail_accounts DROP COLUMN can_calendar; ALTER TABLE mail_accounts DROP COLUMN can_events;
     ALTER TABLE mail_accounts DROP COLUMN imap_host; ALTER TABLE mail_accounts DROP COLUMN imap_port;
     ALTER TABLE conversations DROP COLUMN about_day; DROP TABLE reminders; DROP TABLE phone_calls; DROP TABLE sms_sent; DROP TABLE correction_checks; DROP TABLE correction_reviews; DROP TABLE corrections; ALTER TABLE agent_settings DROP COLUMN check_corrections; DROP TABLE improvements; ALTER TABLE runs DROP COLUMN opinion; DROP TABLE outages; DROP TABLE agent_pauses; DROP TABLE trials; DROP TABLE role_versions; DROP INDEX runs_ended; DROP INDEX approvals_agent_decided;`);
-  old.exec("DROP TABLE file_twins; DROP TABLE file_copies; PRAGMA user_version = 29; INSERT INTO agent_settings (agent_id, enabled, model, effort, updated_at) VALUES ('carnet', 1, 'claude-haiku-5-5', 'high', '2026-12-01')");
+  old.exec("DROP TABLE file_twins; DROP TABLE file_copies; DROP TABLE server_models; DROP TABLE model_servers; PRAGMA user_version = 29; INSERT INTO agent_settings (agent_id, enabled, model, effort, updated_at) VALUES ('carnet', 1, 'claude-haiku-5-5', 'high', '2026-12-01')");
   old.close();
   const d = openDatabase(file);
   assert.deepEqual({ ...d.prepare('SELECT enabled, model, effort FROM agent_settings').get() }, { enabled: 1, model: null, effort: 'high' });

@@ -9,6 +9,7 @@ import {
   type Settings,
   type SourceTool,
   type ToolSource,
+  type ModelGroup,
 } from '../api';
 import {
   AccessBadge,
@@ -33,7 +34,7 @@ import {
 } from '../lib';
 import { describeCron } from '../cron-text';
 import { Corrections } from '../corrections';
-import { ModelOptions, modelName } from '../models';
+import { isOwnModel, ModelOptions, modelName } from '../models';
 import { ScheduleField } from '../schedule';
 import { HookSetting, WatchSettings } from '../triggers';
 import { ReportsRow, ReportsSummary } from './Dots';
@@ -295,7 +296,7 @@ function SettingsTab({
   reportsOpen,
 }: {
   agent: AgentDetail;
-  models: string[];
+  models: ModelGroup[];
   generalModel?: string;
   onSaved: () => void;
   section?: string;
@@ -432,16 +433,23 @@ function TaskRow({ agent, onSaved }: { agent: AgentDetail; onSaved: () => void }
 }
 
 /** The model and the depth of thinking: changed in one go, without a Save button. */
-function ModelRows({ agent, models, generalModel, onSaved }: { agent: AgentDetail; models: string[]; generalModel?: string; onSaved: () => void }) {
+function ModelRows({ agent, models, generalModel, onSaved }: { agent: AgentDetail; models: ModelGroup[]; generalModel?: string; onSaved: () => void }) {
   const settings = agent.settings!;
   const model = useSaver(onSaved);
   const effort = useSaver(onSaved);
+  // It follows the general model, except when that one cannot search the web and this agent has to.
+  const followed = settings.ownModel ? generalModel : settings.model;
+  const stays = !settings.ownModel && !!generalModel && settings.model !== generalModel;
   return (
     <>
       <Setting
         id="agent-model"
         name={t('Model')}
-        info={settings.ownModel ? t('Its own: it does not follow the general model') : t('It follows the general model, chosen in Settings')}
+        info={
+          stays
+            ? t('It searches the web, which {general} cannot do: it stays on {model}', { general: modelName(generalModel), model: modelName(settings.model) })
+            : settings.ownModel ? t('Its own: it does not follow the general model') : t('It follows the general model, chosen in Settings')
+        }
         control={
           <select
             aria-label={t('Model')}
@@ -450,11 +458,15 @@ function ModelRows({ agent, models, generalModel, onSaved }: { agent: AgentDetai
             disabled={model.busy}
             onChange={(e) => model.run(() => api.saveSettings(agent.id, { ownModel: e.target.value || null }), '')}
           >
-            <option value="">{t('General model{extra}', { extra: generalModel ? ` (${modelName(generalModel)})` : '' })}</option>
-            <ModelOptions models={models} current={settings.ownModel} />
+            <option value="">{t('General model{extra}', { extra: followed ? ` (${modelName(followed)})` : '' })}</option>
+            <ModelOptions models={agent.searchesWeb ? models.filter((group) => !group.models.some(isOwnModel)) : models} current={settings.ownModel} />
           </select>
         }
       >
+        {agent.harness === 'chat' && isOwnModel(settings.model) && <p className="muted small">{t('{model} cannot search the web: it says so when an answer needs it.', { model: modelName(settings.model) })}</p>}
+        {agent.searchesWeb && !stays && models.some((group) => group.models.some(isOwnModel)) && (
+          <p className="muted small">{t('This agent searches the web: the models of your own servers cannot, so they are not in this list.')}</p>
+        )}
         {model.feedback}
       </Setting>
       <Setting

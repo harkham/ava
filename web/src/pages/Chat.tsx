@@ -225,13 +225,13 @@ export function ChatPage({ id, aboutRunId, listen = false, shared = false, overv
           aboutRunId !== undefined ? (
             <ReportIntro runId={aboutRunId} />
           ) : (
-            <Welcome />
+            <Welcome web={overview?.chatWeb ?? true} />
           )
         ) : detail ? (
           <Thread detail={detail} onChange={() => refresh.current?.()} />
         ) : null}
         <ErrorBox message={error} />
-        {overview?.apiKey === 'aucune' && (
+        {overview && !overview.modelReady && (
           <a className="attention" href="#/settings/data">
             <Icon name="key" />
             <span>{t('Add your {provider} API key so Ava can answer', { provider: overview.provider })}</span>
@@ -278,12 +278,12 @@ function DeleteButton({ onDelete }: { onDelete: () => void }) {
  * A new conversation, and the opening screen of the app on a phone: a short prompt, centered with the input area. Past
  * conversations are behind the button in the bar.
  */
-function Welcome() {
+function Welcome({ web }: { web: boolean }) {
   return (
     <div className="chat-welcome">
       <div className="chat-symbol"><Logo size={58} /></div>
       <h2>{t('What do you want to do today?')}</h2>
-      <p>{t('I can look in your notebook, search the web or hand a task to your agents.')}</p>
+      <p>{web ? t('I can look in your notebook, search the web or hand a task to your agents.') : t('I can look in your notebook or hand a task to your agents.')}</p>
     </div>
   );
 }

@@ -133,7 +133,7 @@ function Shell() {
     { href: '#/calendar', label: t('Calendar'), icon: 'calendar', active: section === 'calendar' || section === 'reminders' },
     { href: '#/notifications', label: t('Notifications'), icon: 'bell', active: section === 'notifications', count: overview?.unreadNotifications ?? 0, countLabel: t('unread') },
     { href: '#/history', label: t('History'), icon: 'history', active: section === 'history' || section === 'runs' || section === 'laboratory' },
-    { href: '#/settings', label: t('Settings'), icon: 'settings', active: section === 'settings', alert: overview?.apiKey === 'aucune' },
+    { href: '#/settings', label: t('Settings'), icon: 'settings', active: section === 'settings', alert: !!overview && !overview.modelReady },
   ] as const;
   const groups = [nav.slice(0, 4), nav.slice(4, 7), nav.slice(7)];
   // Phone: four shortcuts at the bottom of the screen, the rest behind “More”.

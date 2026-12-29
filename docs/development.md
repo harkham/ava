@@ -127,10 +127,12 @@ src/
     servers.ts        SSH servers: keys, remembered host key, running a command
     push.ts, notifications.ts  sending notifications, and when to send them
     vault.ts          the vault
-    llm.ts, providers.ts  Claude or OpenAI: who owns a model, the general model, routing calls
+    llm.ts, providers.ts  who owns a model (Claude, OpenAI, a server of yours), the general model, routing calls
     api-keys.ts       a provider's API key: from the vault or from the environment
     anthropic.ts      the Claude connector
     openai.ts, openai-translation.ts  the OpenAI connector, and translation to and from Claude's format
+    model-servers.ts, server-format.ts  the servers you connect (Ollama, OpenRouter…), and what is taken out for them
+    judge-score.ts, judge-cases.ts  how well a model checks corrections, on made-up answers
     auth.ts           signing in: password, sessions, limited attempts
     hooks.ts          the webhook key of an agent (routes in src/api-hooks.ts)
     backup.ts         the encrypted backup to Google Drive, its restore and its test

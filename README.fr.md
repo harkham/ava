@@ -5,7 +5,7 @@
 <h1 align="center">Ava</h1>
 
 <p align="center">
-  <strong>Des agents IA qui travaillent pour toi, sur ton serveur, avec les modèles de Claude ou d'OpenAI.</strong>
+  <strong>Des agents IA qui travaillent pour toi, sur ton serveur, avec les modèles de Claude, d'OpenAI ou les tiens.</strong>
 </p>
 
 <p align="center">
@@ -63,6 +63,13 @@ Après trois échecs de suite, l'agent cherche la cause tout seul. Ces essais et
 reste de son travail, dans la limite de son plafond par mois :
 [comment ça marche](docs/how-it-works.md#when-an-agent-improves) (en anglais).
 
+**Donne à un agent un modèle qui tourne sur ta machine.** Relie [Ollama](https://ollama.com) ou
+[LM Studio](https://lmstudio.ai), et ce que lit cet agent ne part plus chez un fournisseur d'IA. Tu choisis agent par
+agent : ton modèle vérifie tes serveurs gratuitement, Claude ou OpenAI fait le travail difficile. Et tu sais si le modèle
+est à la hauteur : Ava l'essaie sur une petite tâche, le laboratoire le compare aux autres sur tes exécutions passées, et
+tes corrections sont revérifiées quand un agent change de modèle. Les modèles d'OpenRouter ou de DeepSeek marchent aussi.
+Seuls Claude et OpenAI cherchent sur le web. [Relier un modèle](docs/installation.fr.md#un-modèle-sur-ta-machine)
+
 **Choisis ce que chaque agent sait.** La mémoire de tes agents est un carnet que tu lis et que tu corriges. Pour chaque
 note, tu choisis qui la reçoit. Les autres ne savent même pas qu'elle existe : un mail piégé ne peut pas faire dire à
 l'agent Mail une note sur tes comptes qu'il n'a jamais reçue. [Le carnet](docs/how-it-works.md#the-notebook) (en anglais)
@@ -76,8 +83,8 @@ Ils sont bons, chacun à sa façon :
 
 - **ChatGPT Dots**, si tu veux ne rien installer, payer un prix fixe, et donner un navigateur à ton agent. Tu ne peux pas
   voir ou corriger un souvenir précis.
-- **OpenClaw**, si tu veux lui parler depuis WhatsApp, Signal ou Discord, ou faire tourner un modèle sur ta machine. Par
-  défaut, une demande d'accord expire au bout de 30 minutes.
+- **OpenClaw**, si tu veux lui parler depuis WhatsApp, Signal ou Discord. Par défaut, une demande d'accord expire au bout
+  de 30 minutes.
 - **Hermes Agent**, si tu vis dans un terminal, ou si tu veux des dizaines de fournisseurs de modèles. Par défaut, il écrit
   librement sa mémoire et ses compétences.
 - **n8n**, si tu relies beaucoup d'applications avec des étapes fixes, ou si tu travailles en équipe. Pour tester un
@@ -160,6 +167,7 @@ le laboratoire.
 - **Des outils** : le web, le mail (envoi et lecture), Google Agenda (lire, et ajouter ou déplacer un événement avec ton
   accord), Google Drive, les fichiers et les PDF, les serveurs SSH, et n'importe quel serveur MCP, dont tout le registre
   officiel.
+- **Des modèles** : Claude, OpenAI, un modèle sur ta machine ou un autre service, pour chaque agent.
 - **Ton téléphone** : Ava s'installe comme une app (PWA), avec des notifications par sujet et des heures de silence.
 - **Un calendrier et une page de dépenses** : ce qui a tourné, ce qui est prévu, et ce que coûte chaque agent.
 
@@ -170,7 +178,8 @@ le laboratoire.
 ## Démarrer
 
 Il te faut Docker et une clé API [Claude](https://platform.claude.com) ou
-[OpenAI](https://platform.openai.com/api-keys) (un abonnement ChatGPT ne suffit pas). Dans un dossier vide :
+[OpenAI](https://platform.openai.com/api-keys) (un abonnement ChatGPT ne suffit pas), ou
+[un modèle sur ta machine](docs/installation.fr.md#un-modèle-sur-ta-machine), sans recherche web. Dans un dossier vide :
 
 ```bash
 curl -O https://raw.githubusercontent.com/harkham/ava/main/docker-compose.yml
@@ -194,7 +203,7 @@ variables d'environnement.
 ## Sécurité et données
 
 - **Tes données restent dans ton installation**, sauf ce que tes agents envoient au fournisseur du modèle et aux services
-  que tu connectes.
+  que tu connectes. Avec un modèle sur ta machine, il n'y a pas de fournisseur.
 - **Les clés et les jetons sont chiffrés** dans la base. Ils ne sont jamais renvoyés à l'interface ni montrés au modèle.
 - **Une protection contre les consignes piégées**, agent par agent : après avoir lu un mail, une page web ou un document,
   il ne modifie plus rien sans ton accord.

@@ -1,10 +1,11 @@
 // The first steps of a new Ava (#/start): the key of a model, the phone, a first agent that does something useful at once.
 // Opens by itself after the first sign-in (App.tsx). A step also opens alone, from Today or Settings (#/start/phone).
 import { useEffect, useState, type ReactNode } from 'react';
-import { activityApi, api, pushApi, settingsApi, setupApi, type Provider, type SetupView } from '../api';
+import { activityApi, api, modelServersApi, pushApi, settingsApi, setupApi, type Provider, type SetupView } from '../api';
 import { Honeycomb } from '../Honeycomb';
 import { duration, ErrorBox, go, Icon, LineToCopy, Logo, PROVIDERS, StatusBadge, usd, useData, useSaver } from '../lib';
 import { Markdown } from '../markdown';
+import { ServerForm, ServerModels } from '../model-servers';
 import { currentSubscription, deviceIdOf, deviceLabel, onPhone, pushSupported, subscribe, useInstall } from '../push';
 import { qrCode } from '../qr';
 import { t, tr } from '../language';
@@ -78,22 +79,22 @@ function Foot({ children }: { children: ReactNode }) {
 // ---- 1. The key
 
 function KeyStep({ view, onSaved, onNext }: { view: SetupView; onSaved: () => void; onNext: () => void }) {
-  const [id, setId] = useState<Provider>('anthropic');
+  const [id, setId] = useState<Provider | 'own'>('anthropic');
   const [key, setKey] = useState('');
-  const provider = PROVIDERS.find((p) => p.id === id)!;
+  const provider = PROVIDERS.find((p) => p.id === id) ?? PROVIDERS[0]!;
   const { busy, run, feedback } = useSaver(() => {
     onSaved();
     onNext();
   });
-  const save = () => run(() => settingsApi.saveApiKey(id, key.trim()), '');
+  const save = () => run(() => settingsApi.saveApiKey(provider.id, key.trim()), '');
   const link = (x: ReactNode) => <a href={provider.url} target="_blank" rel="noreferrer">{x}</a>;
 
   return (
     <>
       <h1>{t('Connect a model')}</h1>
-      <p>{t('Your agents think with Claude or with OpenAI’s models, through your own key. You pay the provider for what they use, and nothing to Ava.')}</p>
+      <p>{t('Your agents think with Claude or OpenAI, through your own key, or with a model on your machine. You pay the provider for what they use, and nothing to Ava.')}</p>
       {view.done.key && (
-        <p className="start-ok"><Icon name="check" /> {t('Your key is in place. You can change it in Settings.')}</p>
+        <p className="start-ok"><Icon name="check" /> {t('Your model is in place. You can change it in Settings.')}</p>
       )}
       {!view.done.key && (
         <>
@@ -107,7 +108,19 @@ function KeyStep({ view, onSaved, onNext }: { view: SetupView; onSaved: () => vo
                 </span>
               </label>
             ))}
+            <label className={`wide${id === 'own' ? ' chosen' : ''}`}>
+              <input type="radio" name="provider" checked={id === 'own'} onChange={() => setId('own')} />
+              <span>
+                <strong>{t('Another server')}</strong>
+                <small>{t('Ollama or LM Studio on your machine, OpenRouter… Without web search.')}</small>
+              </span>
+            </label>
           </div>
+        </>
+      )}
+      {!view.done.key && id === 'own' && <OwnServer onSaved={onSaved} />}
+      {!view.done.key && id !== 'own' && (
+        <>
           <ol className="steps">
             <li>{tr('Sign in to <a>{site}</a>, or create an account there.', { site: provider.site, a: link })}</li>
             <li>
@@ -134,12 +147,26 @@ function KeyStep({ view, onSaved, onNext }: { view: SetupView; onSaved: () => vo
       <Foot>
         {view.done.key ? (
           <button className="primary" onClick={onNext}>{t('Continue')}</button>
-        ) : (
+        ) : id !== 'own' && (
           <button className="primary" disabled={!key.trim() || busy} onClick={() => void save()}>
             {busy ? t('Checking…') : t('Check and continue')}
           </button>
         )}
       </Foot>
+    </>
+  );
+}
+
+/** A server of yours instead of a key: its first model becomes the one all agents follow. */
+function OwnServer({ onSaved }: { onSaved: () => void }) {
+  const { data, error, reload } = useData(modelServersApi.list, []);
+  if (!data) return <ErrorBox message={error} />;
+  const server = data.servers[0];
+  if (!server) return <ServerForm container={data.container} onSaved={() => void reload()} />;
+  return (
+    <>
+      <p className="start-ok"><Icon name="check" /> {t('{name} is connected.', { name: server.name })}</p>
+      <ServerModels server={server} onChange={() => { void reload(); onSaved(); }} />
     </>
   );
 }
@@ -355,6 +382,17 @@ function AgentStep({ view, onChange, onKey, onLeave }: { view: SetupView; onChan
         </p>
       )}
       <p className="muted small">{t('It does its first watch right away. It stops by itself at $10 per month, and everything can be changed on its page.')}</p>
+      {view.done.key && !view.web && (
+        <p className="start-note">
+          <Icon name="info" />
+          <span>
+            {tr('Your model cannot search the web. Add a Claude or OpenAI key for this agent in <a>Settings</a>, or start with another one from the <b>library</b>.', {
+              a: (x) => <button onClick={() => void onLeave('/settings/data')}>{x}</button>,
+              b: (x) => <button onClick={() => void onLeave('/library')}>{x}</button>,
+            })}
+          </span>
+        </p>
+      )}
       {!view.done.key && (
         <p className="start-note">
           <Icon name="key" />
@@ -363,7 +401,7 @@ function AgentStep({ view, onChange, onKey, onLeave }: { view: SetupView; onChan
       )}
       {feedback}
       <Foot>
-        <button className="primary" disabled={busy || !view.done.key || topics.trim().length < 2 || !time} onClick={() => void create()}>
+        <button className="primary" disabled={busy || !view.done.key || !view.web || topics.trim().length < 2 || !time} onClick={() => void create()}>
           {busy ? t('One moment…') : t('Create it and start')}
         </button>
       </Foot>

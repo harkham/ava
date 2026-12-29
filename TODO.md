@@ -31,6 +31,9 @@ Covered by the automated tests, but not yet, or only partly, tried with the real
       before and after, and the cost shown.
 - [ ] **Corrections**: the judge was measured with Claude on made-up answers (`npm run check-judge`). Still to do: with
       OpenAI, and on real remarks, whose verdicts you compare with your own.
+- [ ] **Another server**: with a real Ollama whose context length is 32,000, and a model that uses tools: Try, a message in
+      the chat, a run of the notebook agent, then the measure on corrections. Then OpenRouter, whose cost shown is compared
+      with the one on its site. So far, only the format of the answers was tried, with one small model.
 - [ ] **Prices** in `src/core/cost.ts`: compare the estimate with the bill.
 
 ### Services

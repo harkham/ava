@@ -102,6 +102,8 @@ export interface AgentDetail extends AgentSummary {
   files: string[];
   tools: ToolInfo[];
   state: Array<{ key: string; value: unknown; updated_at: string }>;
+  /** It needs a model that searches the web by itself. */
+  searchesWeb: boolean;
 }
 
 export interface RunEvent {
@@ -191,13 +193,15 @@ export interface Overview {
   pendingQuestions: number;
   pendingImprovements: number;
   unreadNotifications: number;
-  models: string[];
+  models: ModelGroup[];
   sourceEditing: boolean;
   timezone: string;
-  /** The key the general model depends on, and the name of its provider. */
-  apiKey: 'interface' | 'environnement' | 'aucune';
+  /** Whether the general model has what it needs (its key), and the name of its provider. */
+  modelReady: boolean;
   provider: string;
   generalModel: string;
+  /** Whether the model of the chat can search the web. */
+  chatWeb: boolean;
   /** A version newer than this one. */
   update: UpdateInfo['available'];
   /** The first steps; null: this Ava was in use before they existed. */
@@ -292,6 +296,8 @@ export interface Correction {
   check: CorrectionCheck | null;
 }
 export interface AgentCorrections {
+  /** Who checks them, when it is a model of your servers, and how well (null: never measured). */
+  judge: { name: string; score: JudgeScore | null } | null;
   automatic: boolean;
   running: boolean;
   problem: string | null;
@@ -642,7 +648,79 @@ export interface GeneralModel {
   model: string;
   /** The agents that have their own model. */
   exceptions: Array<{ id: string; name: string; model: string }>;
+  /** The agents that follow it and search the web, and the model they stay on when it cannot (null: they stop working). */
+  web: { model: string | null; agents: Array<{ id: string; name: string }> };
 }
+
+/** The models of one provider, or of one of your servers. */
+export interface ModelGroup {
+  name: string;
+  models: string[];
+}
+/** In dollars per million tokens. */
+export interface ModelPrice {
+  input: number;
+  output: number;
+  cacheRead: number;
+}
+export interface JudgeScore {
+  right: number;
+  total: number;
+  missed: number;
+}
+/** A model of one of your servers (src/core/model-servers.ts). Null: the server does not say, or it was never tried. */
+export interface ServerModel extends ModelPrice {
+  id: string;
+  name: string;
+  listed: boolean;
+  context: number | null;
+  images: boolean | null;
+  tools: boolean | null;
+  judge: JudgeScore | null;
+  judging: { done: number; total: number; error: string | null } | null;
+}
+export interface ModelServer {
+  id: string;
+  name: string;
+  url: string;
+  ollama: boolean;
+  key: boolean;
+  models: ServerModel[];
+}
+export interface ModelOffer {
+  name: string;
+  title: string | null;
+  price: ModelPrice | null;
+  context: number | null;
+  images: boolean | null;
+  tools: boolean | null;
+  runsAt: string | null;
+}
+export interface ModelTrial {
+  tools: boolean;
+  seconds: number;
+  cost: number;
+  context: number | null;
+  answer: string;
+}
+export interface ModelServerInput {
+  name: string;
+  url: string;
+  key?: string;
+}
+const ofServer = (id: string) => `/api/settings/model-servers/${encodeURIComponent(id)}`;
+export const modelServersApi = {
+  list: () => request<{ servers: ModelServer[]; container: boolean }>('GET', '/api/settings/model-servers'),
+  add: (server: ModelServerInput) => request<ModelServer>('POST', '/api/settings/model-servers', server),
+  update: (id: string, server: ModelServerInput) => request<ModelServer>('PUT', ofServer(id), server),
+  remove: (id: string) => request<{ ok: boolean }>('DELETE', ofServer(id)),
+  test: (id: string) => request<{ ok: boolean }>('POST', `${ofServer(id)}/test`),
+  offers: (id: string) => request<{ offers: ModelOffer[] | null }>('GET', `${ofServer(id)}/offers`),
+  choose: (id: string, name: string, price: 'listed' | { input: number; output: number }) => request<ServerModel>('PUT', `${ofServer(id)}/models`, { name, price }),
+  removeModel: (id: string, name: string) => request<ModelServer>('POST', `${ofServer(id)}/models/remove`, { name }),
+  tryModel: (id: string, name: string) => request<ModelTrial>('POST', `${ofServer(id)}/models/try`, { name }),
+  judge: (id: string, name: string) => request<{ ok: boolean }>('POST', `${ofServer(id)}/models/judge`, { name }),
+};
 export const settingsApi = {
   apiKeys: () => request<Record<Provider, ApiKeyStatus>>('GET', '/api/settings/keys'),
   saveApiKey: (provider: Provider, apiKey: string) => request<ApiKeyStatus>('PUT', `/api/settings/keys/${provider}`, { apiKey }),
@@ -867,6 +945,8 @@ export interface SetupView {
   reach: 'https' | 'computer' | 'network';
   timezone: string;
   devices: Array<{ id: string; label: string }>;
+  /** The first agent searches the web: false when no model you connected can. */
+  web: boolean;
   /** The first agent you added, and its last run. */
   agent: { id: string; name: string; runId: number | null } | null;
 }

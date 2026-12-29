@@ -1,12 +1,14 @@
-// Which model, from whom: the key of each provider, the general model the agents follow, and the routing of calls.
+// Which model, from whom: the key of each provider, the general model the agents follow, and the routing of calls. The
+// servers you connect yourself are in model-servers.ts.
 import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
 import { callAnthropic, anthropicKey } from './anthropic.ts';
 import { filesFor } from './attachments.ts';
 import type { KeyApi } from './api-keys.ts';
 import { MODELS } from './cost.ts';
-import { chosenModel, saveChosenModel } from './hive-settings.ts';
-import { providerOf, PROVIDER_NAME, type Provider } from './llm.ts';
+import { chosenModel, chosenWebModel, saveChosenModel, saveChosenWebModel } from './hive-settings.ts';
+import { canSearchWeb, isServer, providerOf, PROVIDERS, PROVIDER_NAME, type ModelSource, type Provider } from './llm.ts';
+import { callServer, getModelServer, listModelServers, ServerFault, serverModel, testServer } from './model-servers.ts';
 import { callOpenAI, openaiKey } from './openai.ts';
 import type { ModelCall } from './types.ts';
 import { t } from './language.ts';
@@ -14,33 +16,67 @@ import { t } from './language.ts';
 export const KEYS: Record<Provider, KeyApi> = { anthropic: anthropicKey, openai: openaiKey };
 const CALLS: Record<Provider, ModelCall> = { anthropic: callAnthropic, openai: callOpenAI };
 
-/** As long as you have not chosen anything: Claude, or OpenAI if it is the only key. */
 const DEFAULT_MODEL: Record<Provider, string> = { anthropic: 'claude-opus-5-5', openai: 'gpt-6.2-sol' };
+/** The default model of the first provider that has a key. */
+const defaultModel = (): string | null => {
+  const provider = PROVIDERS.find((id) => KEYS[id].active());
+  return provider ? DEFAULT_MODEL[provider] : null;
+};
 
-/** The model all the agents follow, except those that have their own. */
-export function generalModel(): string {
-  return chosenModel() ?? DEFAULT_MODEL[!anthropicKey.active() && openaiKey.active() ? 'openai' : 'anthropic'];
+/**
+ * The model all the agents follow, except those that have their own. As long as you have not chosen anything: Claude,
+ * OpenAI if it is the only key, or without any key the first model of your servers.
+ */
+export const generalModel = (): string =>
+  chosenModel() ?? defaultModel() ?? listModelServers().flatMap((server) => server.models)[0]?.id ?? DEFAULT_MODEL.anthropic;
+
+/**
+ * The model of an agent that searches the web and follows a general model that cannot: the last general model that could,
+ * as long as its key is there. Null: there is no key, and such an agent cannot work.
+ */
+export function webModel(): string | null {
+  const general = generalModel();
+  if (canSearchWeb(general)) return general;
+  const before = chosenWebModel();
+  return before && sourceReady(providerOf(before)) ? before : defaultModel();
 }
+
+// ---- Where the models run: a provider with its key, or one of your servers
+const serverId = (source: `server:${string}`) => source.slice('server:'.length);
+export const sourceName = (source: ModelSource): string => (isServer(source) ? (getModelServer(serverId(source))?.name ?? serverId(source)) : (PROVIDER_NAME[source] ?? source));
+/** Does it have what it takes to be called? Not whether it answers: see testSource. */
+export const sourceReady = (source: ModelSource): boolean => (isServer(source) ? !!getModelServer(serverId(source)) : !!KEYS[source].active());
+/** A free call. The error says with “refused” that trying again will not help. */
+export const testSource = (source: ModelSource): Promise<void> => (isServer(source) ? testServer(serverId(source)) : KEYS[source].testerActive());
+
+/** The models you can choose, grouped by where they run. */
+export const modelGroups = (): Array<{ name: string; models: string[] }> => [
+  ...PROVIDERS.map((id) => ({ name: PROVIDER_NAME[id], models: MODELS.filter((model) => providerOf(model) === id) })),
+  ...listModelServers().filter((server) => server.models.length > 0).map((server) => ({ name: server.name, models: server.models.map((model) => model.id) })),
+];
 
 /** Refuses an unknown model, or one from a provider without a key: the scheduled agents would all fail. */
 export function checkModel(model: string): void {
   const refusal = (message: string) => Object.assign(new Error(message), { statusCode: 400 });
-  if (!MODELS.includes(model)) throw refusal(t('Unknown model: {model}', { model }));
-  const provider = providerOf(model);
-  if (!KEYS[provider].active()) throw refusal(t('First add an API key for {provider_name} in Settings.', { provider_name: PROVIDER_NAME[provider] }));
+  const source = providerOf(model);
+  if (isServer(source) ? !serverModel(model) : !MODELS.includes(model)) throw refusal(t('Unknown model: {model}', { model }));
+  if (!sourceReady(source)) throw refusal(t('First add an API key for {provider_name} in Settings.', { provider_name: sourceName(source) }));
 }
 
 export function setGeneralModel(model: string): void {
   checkModel(model);
+  const before = generalModel();
+  if (canSearchWeb(model)) saveChosenWebModel(model);
+  else if (canSearchWeb(before)) saveChosenWebModel(before);
   saveChosenModel(model);
 }
 
-/** The real call, to the provider of the requested model. Attached files are sent there if they are not there yet. */
+/** The real call, to where the requested model runs. Attached files are sent there if they are not there yet. */
 export const callModel: ModelCall = async (params, signal, onText) => {
-  const provider = providerOf(params.model);
-  const messages = await filesFor(provider, params.messages);
+  const source = providerOf(params.model);
+  const messages = await filesFor(source, params.messages);
   signal.throwIfAborted();
-  return CALLS[provider]({ ...params, messages }, signal, onText);
+  return (isServer(source) ? callServer : CALLS[source])({ ...params, messages }, signal, onText);
 };
 
 /** The account has no credit left: each provider says it in its own way, OpenAI as if too many requests had been sent. */
@@ -50,6 +86,7 @@ const outOfCredit = (error: unknown): boolean =>
 
 /** The provider is overloaded, limits the requests or cannot be reached: the same request may succeed a little later. */
 export function isTemporary(error: unknown): boolean {
+  if (error instanceof ServerFault) return error.temporary;
   if (outOfCredit(error)) return false;
   return [Anthropic, OpenAI].some(
     (api) => error instanceof api.APIConnectionError || (error instanceof api.APIError && typeof error.status === 'number' && (error.status === 429 || error.status >= 500)),

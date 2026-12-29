@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, type Laboratory, type Overview, type Variant } from '../api';
+import { api, type Laboratory, type ModelGroup, type Overview, type Variant } from '../api';
 import { ago, duration, ErrorBox, Fold, StatusBadge, usd, useData, useSaver } from '../lib';
 import { Markdown } from '../markdown';
 import { modelName, ModelOptions } from '../models';
@@ -28,7 +28,7 @@ export function LaboratoryPage({ id, overview }: { id: number; overview?: Overvi
   );
 }
 
-function Experiment({ data, models, reload }: { data: Laboratory; models: string[]; reload: () => void }) {
+function Experiment({ data, models, reload }: { data: Laboratory; models: ModelGroup[]; reload: () => void }) {
   const { run: source, trials, role, model } = data;
   const [variants, setVariants] = useState<Variant[]>([{ model, role }]);
   const [batch, setBatch] = useState<number>();

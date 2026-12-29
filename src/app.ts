@@ -10,6 +10,7 @@ import { registerAuth } from './api-auth.ts';
 import { registerChatApi } from './api-chat.ts';
 import { registerHooksApi } from './api-hooks.ts';
 import { registerMailApi } from './api-mail.ts';
+import { registerModelServersApi } from './api-model-servers.ts';
 import { registerFilesApi } from './api-files.ts';
 import { registerPhoneApi } from './api-phone.ts';
 import { registerPushApi } from './api-push.ts';
@@ -27,7 +28,7 @@ import { language, messageZod, t, translateAll } from './core/language.ts';
  * What can repair a connection, or change what an agent needs: an account, a key, a server, an agent's tools. The agents
  * waiting for it start again right away instead of at the next check.
  */
-const CONNECTIONS = /^\/api\/(mcp-servers|google|mail\/accounts|vault|settings\/(keys|model)|agents\/[^/]+\/(tools|settings))(\/|$)/;
+const CONNECTIONS = /^\/api\/(mcp-servers|google|mail\/accounts|vault|settings\/(keys|model|model-servers)|agents\/[^/]+\/(tools|settings))(\/|$)/;
 const RETURN = /^\/api\/oauth\/(google|mcp)\/callback\?/;
 
 export async function buildApp(options: { webDist?: string } = {}): Promise<FastifyInstance> {
@@ -49,6 +50,7 @@ export async function buildApp(options: { webDist?: string } = {}): Promise<Fast
   // First: the sign-in protects all the routes declared after it, except those it lets through.
   await registerAuth(app);
   await registerApi(app);
+  await registerModelServersApi(app);
   await registerToolsApi(app);
   await registerChatApi(app);
   await registerPushApi(app);

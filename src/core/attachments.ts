@@ -1,12 +1,14 @@
 // The files attached to a chat message. They are sent once to the Files API of the current provider, then the harness
 // puts them in the message by their file_id: the conversation keeps only this reference, not megabytes of base64 sent
 // again with every message. Ava keeps a copy: if the conversation continues with another provider, the file is sent
-// there in turn (filesFor). Everything is deleted, here and on their side, with the conversation.
+// there in turn (filesFor). A server of yours has no Files API: it receives the content itself, each time. Everything is
+// deleted, here and on their side, with the conversation.
 import crypto from 'node:crypto';
 import { toFile } from '@anthropic-ai/sdk';
 import { anthropicClient } from './anthropic.ts';
 import { db, now } from './db.ts';
-import { PROVIDER_NAME, type Provider } from './llm.ts';
+import { isServer, PROVIDER_NAME, providerOf, splitModel, type ModelSource, type Provider } from './llm.ts';
+import { serverModel } from './model-servers.ts';
 import { openaiClient } from './openai.ts';
 import type { Attachment, BetaContentBlockParam, BetaMessageParam } from './types.ts';
 import { t } from './language.ts';
@@ -65,6 +67,17 @@ export function checkFiles(files: IncomingFile[]): void {
   if (total > MAX_TOTAL_BYTES) throw badRequest(t('Files too large: {max_total_bytes} MB at most per message.', { max_total_bytes: MAX_TOTAL_BYTES / 1024 / 1024 }));
 }
 
+/** Rejects what this model cannot read, before the message leaves: the models of your servers only know text and images. */
+export function checkFilesFor(model: string, files: IncomingFile[]): void {
+  if (!isServer(providerOf(model))) return;
+  const { name } = splitModel(model)!;
+  for (const file of files) {
+    const { kind, mediaType } = kindOf(file.name, file.type)!;
+    if (kind === 'image' && serverModel(model)?.images === false) throw badRequest(t('{name}: {model} cannot see images. Choose another model to send it.', { name: file.name, model: name }));
+    if (mediaType === 'application/pdf') throw badRequest(t('{name}: {model} cannot read PDFs. Choose a Claude or OpenAI model to send it, or paste its text.', { name: file.name, model: name }));
+  }
+}
+
 const TEXT = 'text/plain';
 
 /** Sends a file to a provider and returns its identifier there. */
@@ -75,19 +88,19 @@ async function send(provider: Provider, name: string, mediaType: string, data: U
 }
 
 /** Sends the files to the provider and keeps a copy of them. If one fails, those already sent are deleted. */
-export async function uploadFiles(files: IncomingFile[], provider: Provider = 'anthropic'): Promise<Attachment[]> {
+export async function uploadFiles(files: IncomingFile[], source: ModelSource = 'anthropic'): Promise<Attachment[]> {
   const uploaded: Attachment[] = [];
   try {
     for (const file of files) {
       const { kind, mediaType } = kindOf(file.name, file.type)!;
       // OpenAI chooses how to read a file from its extension, and does not know them all: a text file goes there
       // directly in the message (filesFor), without an upload.
-      const local = provider === 'openai' && mediaType === TEXT;
-      const fileId = local ? `hive_${crypto.randomUUID()}` : await send(provider, file.name, mediaType, file.data);
+      const provider = isServer(source) || (source === 'openai' && mediaType === TEXT) ? null : source;
+      const fileId = provider ? await send(provider, file.name, mediaType, file.data) : `hive_${crypto.randomUUID()}`;
       uploaded.push({ fileId, name: file.name, mediaType, kind, size: file.data.length });
       db()
         .prepare('INSERT OR REPLACE INTO file_copies (file_id, provider, name, media_type, data) VALUES (?, ?, ?, ?, ?)')
-        .run(fileId, local ? 'hive' : provider, file.name, mediaType, file.data);
+        .run(fileId, provider ?? 'hive', file.name, mediaType, file.data);
     }
     return uploaded;
   } catch (error) {
@@ -97,10 +110,10 @@ export async function uploadFiles(files: IncomingFile[], provider: Provider = 'a
 }
 
 /**
- * The messages, with files this provider can read: its own identifier (the file is sent to it if it does not have it),
- * or the text itself for OpenAI. The stored history does not change.
+ * The messages, with files the model can read: the identifier of its provider (the file is sent to it if it does not have
+ * it), or the content itself (a text for OpenAI, everything for your servers). The stored history does not change.
  */
-export async function filesFor(provider: Provider, messages: BetaMessageParam[]): Promise<BetaMessageParam[]> {
+export async function filesFor(source: ModelSource, messages: BetaMessageParam[]): Promise<BetaMessageParam[]> {
   const result: BetaMessageParam[] = [];
   for (const message of messages) {
     if (message.role !== 'user' || !Array.isArray(message.content)) {
@@ -109,26 +122,28 @@ export async function filesFor(provider: Provider, messages: BetaMessageParam[])
     }
     const content: BetaContentBlockParam[] = [];
     for (const block of message.content) {
-      content.push((block.type === 'image' || block.type === 'document') && block.source.type === 'file' ? await blockFor(provider, block, block.source.file_id) : block);
+      content.push((block.type === 'image' || block.type === 'document') && block.source.type === 'file' ? await blockFor(source, block, block.source.file_id) : block);
     }
     result.push({ ...message, content });
   }
   return result;
 }
 
-async function blockFor(provider: Provider, block: Extract<BetaContentBlockParam, { type: 'image' | 'document' }>, fileId: string): Promise<BetaContentBlockParam> {
+async function blockFor(source: ModelSource, block: Extract<BetaContentBlockParam, { type: 'image' | 'document' }>, fileId: string): Promise<BetaContentBlockParam> {
   const copy = db().prepare('SELECT provider, name, media_type, data FROM file_copies WHERE file_id = ?').get(fileId) as
     | { provider: string; name: string; media_type: string; data: Uint8Array }
     | undefined;
   if (!copy) {
     // Attached before Ava kept copies: it exists only at Anthropic.
-    if (provider === 'anthropic') return block;
+    if (source === 'anthropic') return block;
     const name = (block.type === 'document' && block.title) || t('an image');
     return { type: 'text', text: t('[Attached file: {name}. It was sent to another provider and can no longer be read here: ask the user to attach it again if you need it.]', { name }) };
   }
-  if (provider === 'openai' && copy.media_type === TEXT) {
+  if (source !== 'anthropic' && copy.media_type === TEXT) {
     return { type: 'document', source: { type: 'text', media_type: TEXT, data: Buffer.from(copy.data).toString('utf8') }, title: copy.name };
   }
+  if (isServer(source)) return { ...block, source: { type: 'base64', media_type: copy.media_type, data: Buffer.from(copy.data).toString('base64') } } as BetaContentBlockParam;
+  const provider = source;
   if (copy.provider === provider) return block;
   const twin = db().prepare('SELECT remote_id FROM file_twins WHERE file_id = ? AND provider = ?').get(fileId, provider) as { remote_id: string } | undefined;
   let remoteId = twin?.remote_id;

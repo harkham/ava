@@ -3,6 +3,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { keyApi, keyRefused } from './api-keys.ts';
 import { withoutOpenAITraces } from './openai-translation.ts';
+import { withoutServerTraces } from './server-format.ts';
 import { textOf } from '../sdk.ts';
 import type { ModelCall } from './types.ts';
 import { t } from './language.ts';
@@ -41,7 +42,7 @@ export function anthropicClient(): Anthropic {
 }
 
 export const callAnthropic: ModelCall = async (request, signal, onText) => {
-  const params = { ...request, messages: withoutOpenAITraces(request.messages) };
+  const params = { ...request, messages: withoutServerTraces(withoutOpenAITraces(request.messages)) };
   const client = anthropicClient();
   if (!onText) return client.beta.messages.create(params, { signal });
   const stream = client.beta.messages.stream(params, { signal });

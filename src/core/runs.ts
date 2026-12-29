@@ -1,5 +1,6 @@
 // Access to the runs (runs table).
-import { costUsd, type Usage } from './cost.ts';
+import type { Usage } from './cost.ts';
+import { costOf } from './model-servers.ts';
 import { db, now } from './db.ts';
 import type { Trigger } from './types.ts';
 
@@ -88,7 +89,7 @@ export function addUsage(id: number, model: string, usage: Usage): void {
       usage.output_tokens,
       usage.cache_read_input_tokens ?? 0,
       usage.cache_creation_input_tokens ?? 0,
-      costUsd(model, usage),
+      costOf(model, usage),
       id,
     );
 }

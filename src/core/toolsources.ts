@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { getPack, packs } from '../tools/packs.ts';
 import { db } from './db.ts';
 import { callMcpTool, getMcpServer, listMcpServers, type McpServer, type McpTool } from './mcp.ts';
+import { canSearchWeb, splitModel } from './llm.ts';
 import { oauthStatus } from './mcp-oauth.ts';
 import { declaredTools, getReadyAgent, type ReadyAgent } from './registry.ts';
 import { accessChoices, toToolDefinition } from './tools.ts';
@@ -123,6 +124,10 @@ export function setAgentToolSettings(agentId: string, tools: Array<{ key: string
     if (!choices.includes(access)) throw badRequest(t('{name} cannot wait for your approval: it needs the current run.', { name: tool.name }));
   }
   const d = db();
+  const own = d.prepare('SELECT model FROM agent_settings WHERE agent_id = ?').get(agentId) as { model: string | null } | undefined;
+  if (own?.model && !canSearchWeb(own.model) && tools.some(({ key, access }) => buildTool(key, access)?.server)) {
+    throw badRequest(t('This agent runs on {model}, which cannot search the web: choose a Claude or OpenAI model for it first.', { model: splitModel(own.model)!.name }));
+  }
   d.exec('BEGIN');
   try {
     d.prepare('DELETE FROM agent_tools WHERE agent_id = ?').run(agentId);
@@ -132,6 +137,19 @@ export function setAgentToolSettings(agentId: string, tools: Array<{ key: string
   } catch (error) {
     d.exec('ROLLBACK');
     throw error;
+  }
+}
+
+/**
+ * Whether the agent needs a model that searches the web by itself, which those of your own servers cannot do. Not a chat:
+ * it does the rest without the web, and says so.
+ */
+export const searchesWeb = (agent: ReadyAgent): boolean => agent.harness !== 'chat' && resolveAgentTools(agent).some((tool) => tool.server);
+
+/** Refuses a model that cannot search the web for an agent that does. */
+export function checkWebWith(agent: ReadyAgent, model: string): void {
+  if (!canSearchWeb(model) && searchesWeb(agent)) {
+    throw badRequest(t('{agent} searches the web, which only Claude and OpenAI models can do. Choose one of them, or remove its web tools first.', { agent: agent.def.name }));
   }
 }
 

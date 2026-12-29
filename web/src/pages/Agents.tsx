@@ -11,7 +11,7 @@ function Spotlight({ agents, overview }: { agents: AgentSummary[]; overview: Ove
   const { pendingApprovals: actions, pendingQuestions: questions, pendingImprovements: changes } = overview;
   const pending = actions + questions + changes;
   const next = agents.filter(a => a.nextRun).sort((a, b) => a.nextRun!.localeCompare(b.nextRun!))[0];
-  const missingKey = overview.apiKey === 'aucune';
+  const missingKey = !overview.modelReady;
   let title = t('Chat with Ava');
   let detail = t('Hand a task to your agents from the chat.');
   let href = '#/chat';

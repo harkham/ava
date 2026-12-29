@@ -8,9 +8,9 @@ import { config } from './config.ts';
 import { countPendingApprovals, listApprovals, originsOf, type Approval } from './core/approvals.ts';
 import { answerQuestion, countPendingQuestions, listQuestions, type Question } from './core/questions.ts';
 import { countUnreadNotifications } from './core/push.ts';
-import { MODELS } from './core/cost.ts';
-import { setGeneralModel, KEYS, generalModel, checkModel } from './core/providers.ts';
-import { PROVIDERS, providerOf, PROVIDER_NAME } from './core/llm.ts';
+import { setGeneralModel, KEYS, generalModel, checkModel, modelGroups, sourceName, sourceReady, webModel } from './core/providers.ts';
+import { PROVIDERS, providerOf } from './core/llm.ts';
+import { checkWebWith, searchesWeb } from './core/toolsources.ts';
 import { db } from './core/db.ts';
 import { setupSummary } from './core/setup.ts';
 import { agentChanged, checkAgain, checkMissing, correctionsView, deleteCorrection, editRule, uncheckedWithGeneralModel } from './core/corrections.ts';
@@ -19,7 +19,7 @@ import { laboratory, startTrials } from './core/laboratory.ts';
 import { recentDecisions, saveRole, versions } from './core/memory.ts';
 import { listEvents } from './core/journal.ts';
 import { adoptNote, addFeedback, createNote, deleteNote, getNote, listNotes, updateNote } from './core/notes.ts';
-import { CHAT_AGENT } from './api-chat.ts';
+import { CHAT_AGENT, chatSearchesWeb } from './api-chat.ts';
 import {
   agentFilePath,
   agentFiles,
@@ -120,13 +120,14 @@ export async function registerApi(app: FastifyInstance): Promise<void> {
     pendingQuestions: countPendingQuestions(),
     pendingImprovements: countPendingImprovements(),
     unreadNotifications: countUnreadNotifications(),
-    models: MODELS,
+    models: modelGroups(),
     sourceEditing: config.sourceEditing,
     timezone: config.timezone,
-    // The key the general model depends on: without it, most agents cannot work.
-    apiKey: KEYS[providerOf(generalModel())].status().source,
-    provider: PROVIDER_NAME[providerOf(generalModel())],
+    // What the general model depends on, its key most often: without it, most agents cannot work.
+    modelReady: sourceReady(providerOf(generalModel())),
+    provider: sourceName(providerOf(generalModel())),
     generalModel: generalModel(),
+    chatWeb: chatSearchesWeb(),
     update: updateInfo().available,
     setup: setupSummary(),
   }));
@@ -150,6 +151,12 @@ export async function registerApi(app: FastifyInstance): Promise<void> {
       const own = agent.def && getSettings(agent as ReadyAgent).ownModel;
       return own ? [{ id: agent.id, name: agent.def!.name, model: own }] : [];
     }),
+    // Those that follow it and search the web: with a model that cannot, they stay on this one (null: there is no key).
+    web: {
+      model: webModel(),
+      agents: listAgents().flatMap((agent) =>
+        agent.def && !getSettings(agent as ReadyAgent).ownModel && searchesWeb(agent as ReadyAgent) ? [{ id: agent.id, name: agent.def.name }] : []),
+    },
   });
   // Ava's language: that of the interface, the notifications and what the agents write.
   app.put('/api/settings/language', async (req) => {
@@ -206,6 +213,7 @@ export async function registerApi(app: FastifyInstance): Promise<void> {
       files: agentFiles(agent),
       tools: agent.def ? declaredTools(agent.def).map((tool) => ({ ...toToolDefinition(tool), access: tool.access })) : [],
       state: listState(id),
+      searchesWeb: !!agent.def && searchesWeb(agent as ReadyAgent),
     };
   });
 
@@ -254,7 +262,10 @@ export async function registerApi(app: FastifyInstance): Promise<void> {
     }
     const agent = getReadyAgent(id);
     // The model already chosen can be saved again (to change the effort), even if its key has been removed since.
-    if (patch.ownModel && patch.ownModel !== getSettings(agent).ownModel) checkModel(patch.ownModel);
+    if (patch.ownModel && patch.ownModel !== getSettings(agent).ownModel) {
+      checkModel(patch.ownModel);
+      checkWebWith(agent, patch.ownModel);
+    }
     if (patch.watch) validateWatch(agent, patch.watch);
     const { model: before } = getSettings(agent);
     const settings = saveSettings(agent, patch);

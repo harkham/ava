@@ -695,6 +695,33 @@ const migrations: string[] = [
   );
   ALTER TABLE agent_settings ADD COLUMN check_corrections INTEGER NOT NULL DEFAULT 1;
   `,
+  // 41: the model servers you connect (Ollama, OpenRouter…) and the models you chose there (model-servers.ts). Their key is
+  // in the vault (secret “model.<id>.key”). Prices in dollars per million tokens; without one, a model is not offered.
+  `
+  CREATE TABLE model_servers (
+    id         TEXT PRIMARY KEY,                 -- what comes before the colon in the name of its models
+    name       TEXT NOT NULL,
+    url        TEXT NOT NULL,                    -- without /v1
+    ollama     INTEGER NOT NULL DEFAULT 0,       -- 1: it says what its models can do, and how much they can read
+    prices_at  TEXT,                             -- when the prices of its list were last read
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE server_models (
+    server_id  TEXT NOT NULL REFERENCES model_servers(id) ON DELETE CASCADE,
+    name       TEXT NOT NULL,
+    input      REAL NOT NULL,
+    output     REAL NOT NULL,
+    cache_read REAL NOT NULL,
+    listed     INTEGER NOT NULL DEFAULT 0,       -- 1: the price comes from the list of the server, and follows it
+    context    INTEGER,                          -- tokens it can read at once; null: unknown
+    max_output INTEGER,
+    images     INTEGER,                          -- 1 | 0; null: unknown
+    tools      INTEGER,                          -- the last try: 1 it used the tool, 0 it did not; null: never tried
+    judge      TEXT,                             -- JSON: how well it checks corrections (judge-score.ts)
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (server_id, name)
+  );
+  `,
 ];
 
 let database: DatabaseSync | undefined;

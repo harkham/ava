@@ -42,6 +42,29 @@ The NetworkPolicy of the base lets port 22 out to the Internet. A server on the 
 runs on) is blocked, because the policy excludes private addresses from Internet traffic: it needs a rule in your
 configuration, as does a server on another port.
 
+### Models on your local network
+
+The same policy blocks a model server (Ollama, LM Studio…) at a private address, or on a port other than 443. Allow it in
+your configuration, with its address and its port:
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hive-models
+spec:
+  podSelector:
+    matchLabels:
+      app: hive
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.168.1.20/32
+      ports:
+        - { port: 11434, protocol: TCP }
+```
+
 ## The server
 
 This is what `deploy.sh` and the base expect to find (tested with Ubuntu 26.04 and k3s v1.37.2). On your machine, you

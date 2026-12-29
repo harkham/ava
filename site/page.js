@@ -27,7 +27,7 @@ if (sign) {
   if (calm) sign.settle();
   else {
     addEventListener('pointermove', (e) => sign.look((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), { passive: true });
-    new IntersectionObserver(([entry]) => (entry.isIntersecting ? sign.start() : sign.stop())).observe(canvas);
+    new IntersectionObserver((entries) => (entries.at(-1).isIntersecting ? sign.start() : sign.stop())).observe(canvas);
   }
 }
 
@@ -150,7 +150,7 @@ const reached = new IntersectionObserver(
   },
   { threshold: 0.35 },
 );
-for (const part of $$('.letter, .rights, .terminal, .plan')) reached.observe(part);
+for (const part of $$('.letter, .rights, .exchange, .terminal, .plan, .vault')) reached.observe(part);
 
 for (const button of $$('[data-copy]')) {
   const label = button.textContent;

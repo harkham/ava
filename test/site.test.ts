@@ -67,7 +67,20 @@ test('site: every script that another one imports was built', () => {
 
 test('site: the hive has a scene for each stop of the day', () => {
   const scenes = [...fs.readFileSync(path.join(root, 'site/day.js'), 'utf8').matchAll(/^ {4}\['(\w+)', async/gm)];
-  for (const { language, html } of pages) assert.equal([...html.matchAll(/<li data-who="[^"]+"><time /g)].length, scenes.length, language);
+  for (const { language, html } of pages) {
+    const stops = [...html.matchAll(/<li data-who="[^"]+"><time datetime="([^"]+)"/g)].map(([, hour]) => hour);
+    assert.equal(stops.length, scenes.length, language);
+    // The bar that goes from one hour to another has the same ones, in the same order.
+    assert.deepEqual([...html.matchAll(/<button class="hour"[^>]*><i><\/i><strong>([^<]+)</g)].map(([, hour]) => hour), stops, language);
+  }
+});
+
+test('site: the door of the vault has a bolt for each lock', () => {
+  for (const { language, html } of pages) {
+    const locks = /<ol class="locks">([\s\S]*?)<\/ol>/.exec(html)![1]!;
+    assert.equal([...locks.matchAll(/<li>/g)].length, 6, language);
+    assert.equal([...html.matchAll(/<g class="bolt">/g)].length, 6, language);
+  }
 });
 
 test('site: the agents to start with are those of the library, with their cap', () => {

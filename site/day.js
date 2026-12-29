@@ -1,6 +1,8 @@
-// A day of the agents. The section stays in place while the page scrolls: the hour goes by, the sun crosses the sky and
-// its shadows turn, and each agent lights up at its hour on the hive (hive.js). The stops are those of page.ts, in the
-// same order. Without WebGL, or for those who prefer less movement, the stops stay a plain list.
+// A day of the agents. The hour goes by, the sun crosses the sky and its shadows turn, and each agent lights up at its
+// hour on the hive (hive.js). The day goes on by itself, at the pace of reading, until someone chooses an hour: then it
+// stays there. The scroll of the page has no part in it: tied to it, a single gesture skipped one hour or two.
+// The stops are those of page.ts, in the same order. Without WebGL, or for those who prefer less movement, they stay a
+// plain list.
 import { BLUE, RED, VIOLET, clamp, createHive, mix } from './hive.js';
 
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -41,17 +43,19 @@ export function runDay(section) {
   if (!hive) return;
   section.classList.add('live');
 
-  const track = section.querySelector('.day-track');
   const stage = section.querySelector('.day-stage');
   const clock = section.querySelector('.clock');
   const tag = section.querySelector('.tag');
   const sun = section.querySelector('.sun');
-  const ruler = section.querySelector('.ruler i');
+  const play = section.querySelector('.play');
+  const choices = [...section.querySelectorAll('.hour')];
   const stops = [...section.querySelectorAll('.stops li')];
   const hours = stops.map((s) => {
     const [h, m] = s.querySelector('time').dateTime.split(':').map(Number);
     return h + m / 60;
   });
+  // How long each stop stays, in seconds: the time to read it, and to look at the hive.
+  const stays = stops.map((s) => 3 + s.textContent.trim().split(/\s+/).length / 4);
 
   let day = 0;
   let current = -1;
@@ -131,25 +135,72 @@ export function runDay(section) {
     scenes[index][1](go, here).catch(() => {});
   };
 
+  // The time runs from one hour to another, forwards or backwards. Past 24, it is the next day.
+  let hour = hours[0];
+  let run = { from: hour, to: hour, spent: 1, lasts: 1 };
+  let playing = true;
+  let stayed = 0;
+  const travel = (index, tomorrow = false) => {
+    hour %= 24;
+    const to = hours[index] + (tomorrow ? 24 : 0);
+    run = { from: hour, to, spent: 0, lasts: Math.min(2.4, 1 + Math.abs(to - hour) * 0.14) };
+    stayed = 0;
+    enter(index);
+    choices.forEach((c, i) => {
+      c.classList.toggle('past', i < index);
+      if (i === index) c.setAttribute('aria-current', 'step');
+      else c.removeAttribute('aria-current');
+    });
+  };
+  const next = () => travel((current + 1) % stops.length, current === stops.length - 1);
+  const keepPlaying = (yes) => {
+    playing = yes;
+    stayed = 0;
+    play.setAttribute('aria-pressed', String(yes));
+    // What someone chose is read out; what goes by itself is not.
+    stops[0].parentElement.setAttribute('aria-live', yes ? 'off' : 'polite');
+  };
+  const choose = (index) => {
+    keepPlaying(false);
+    if (index !== current) travel(index);
+  };
+  play.addEventListener('click', () => keepPlaying(!playing));
+  choices.forEach((c, i) => c.addEventListener('click', () => choose(i)));
+  choices[0].parentElement.addEventListener('keydown', (event) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    const index = clamp(current + step, 0, stops.length - 1);
+    if (!step) return;
+    event.preventDefault();
+    choose(index);
+    choices[index].focus();
+  });
+  // On a touch screen, a swipe to the side changes the hour too. Up and down, it still scrolls the page (touch-action).
+  let touch = null;
+  stage.addEventListener('pointerdown', (event) => (touch = event.pointerType === 'mouse' ? null : [event.clientX, event.clientY]));
+  stage.addEventListener('pointerup', (event) => {
+    if (!touch) return;
+    const [x, y] = [event.clientX - touch[0], event.clientY - touch[1]];
+    touch = null;
+    if (Math.abs(x) > 40 && Math.abs(x) > Math.abs(y) * 1.4) choose(clamp(current - Math.sign(x), 0, stops.length - 1));
+  });
+  travel(0);
+
   // Under a day sky, the bar of the page is light too.
   const bar = document.querySelector('.top');
 
   const wide = () => canvas.clientWidth > 900;
-  let position = -1;
+  let yaw = -0.32;
   const aim = [hive.agent('ava').x, hive.agent('ava').z];
   hive.onframe = (time, dt) => {
-    const box = track.getBoundingClientRect();
-    const wanted = clamp(-box.top / (box.height - stage.clientHeight)) * stops.length;
-    // The day follows the scroll with a little inertia, but arrives at once from far away.
-    position = position < 0 || Math.abs(wanted - position) > 2 ? wanted : position + (wanted - position) * (1 - Math.exp(-dt * 7));
-    const index = Math.min(stops.length - 1, Math.floor(position));
-    const inside = position - index;
-    // Most of a stop, the hour holds still, the time to read; then it runs to the next one.
-    const moving = smooth(clamp((inside - 0.62) / 0.38));
-    const next = Math.min(stops.length - 1, index + 1);
-    const hour = mix(hours[index], hours[next], moving);
-    const shown = moving > 0.55 ? next : index;
-    if (shown !== current) enter(shown);
+    const box = stage.getBoundingClientRect();
+    run.spent += dt;
+    const travelled = mix(run.from, run.to, smooth(clamp(run.spent / run.lasts)));
+    // The day waits for someone to look at it: most of it has to be on the screen.
+    const seen = Math.min(box.bottom, innerHeight) - Math.max(box.top, 0);
+    if (playing && run.spent > run.lasts && seen > Math.min(box.height, innerHeight) * 0.6) stayed += dt;
+    choices[current].firstElementChild.style.setProperty('--gone', String(playing ? clamp(stayed / stays[current]) : 1));
+    if (stayed > stays[current]) next();
+    hour = travelled % 24;
 
     const after = SKY.findIndex((k) => k.hour > hour);
     const [a, b] = [SKY[after - 1], SKY[after]];
@@ -184,15 +235,16 @@ export function runDay(section) {
     sun.style.transform = `translate(${mix(left, 92, clamp(across, -0.1, 1.1))}cqw, ${mix(foot, high, Math.sin(clamp(across) * Math.PI))}cqh)`;
     sun.style.opacity = String(clamp(Math.min(hour - 5.8, 20.4 - hour) * 1.4));
 
-    const place = hive.agent(scenes[shown][0]);
+    const place = hive.agent(scenes[current][0]);
     const center = hive.agent('ava');
     const soft = 1 - Math.exp(-dt * 1.7);
     const near = large ? 0.6 : 0.85;
+    yaw += (mix(-0.32, 0.3, current / (stops.length - 1)) - yaw) * soft;
     aim[0] += (mix(center.x, place.x, near) - aim[0]) * soft;
     aim[1] += (mix(center.z, place.z, near) - aim[1]) * soft;
     hive.camera = {
       target: [aim[0], 0, aim[1]],
-      yaw: mix(-0.32, 0.3, clamp(position / stops.length)) + Math.sin(time * 0.16) * 0.02,
+      yaw: yaw + Math.sin(time * 0.16) * 0.02,
       pitch: large ? 0.47 : 0.62,
       distance: large ? 22 : 27,
       view: 0.5,
@@ -200,10 +252,9 @@ export function runDay(section) {
     };
     hive.look.fade = [aim[0], aim[1], large ? 7 : 5, large ? 17 : 12];
 
-    const minutes = Math.round(hour * 60);
+    const minutes = Math.round(hour * 60) % 1440;
     clock.textContent = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-    ruler.style.transform = `scaleX(${hour / 24})`;
-    const [x, y] = hive.place(scenes[shown][0], 0.2);
+    const [x, y] = hive.place(scenes[current][0], 0.2);
     // The name stays on the screen, its line stays on the cell.
     const pole = clamp(x - (stage.clientWidth - 14 - tagWidth), 18, tagWidth - 18);
     tag.style.setProperty('--pole', `${Math.round(pole)}px`);
@@ -212,8 +263,9 @@ export function runDay(section) {
 
   // The hive draws only while it is on screen.
   new IntersectionObserver(
-    ([entry]) => {
-      if (entry.isIntersecting) return hive.start();
+    (entries) => {
+      // The last one: while the page loads, several can arrive at once.
+      if (entries.at(-1).isIntersecting) return hive.start();
       hive.stop();
       bar.classList.remove('daylight');
     },

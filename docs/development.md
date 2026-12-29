@@ -94,6 +94,8 @@ src/
     conversations.ts  chat conversations
     memory.ts         decisions, suggestions and versions of the instructions
     connections.ts, pauses.ts  checking connections without a model; pausing agents and catching up
+    diagnostic.ts     what is wrong right now, for Today and for the hive_diagnostic tool of the chat
+    types.ts          the contracts between the platform, the harnesses and the agents
     laboratory.ts     comparing answers from a log
     improvements.ts   the changes an agent proposes to its instructions, tried in the lab before you decide
     daily.ts          the message of the day: what it says, and when it is sent
@@ -142,8 +144,9 @@ src/
 web/                  the interface (React, Vite); public/: the app's manifest, service worker and icons
 site/                 the website (https://harkham.github.io/ava/): page.ts holds its texts in both languages, and
                       scripts/site.ts builds it. Published by GitHub Actions at each change on main
+scripts/              what the npm commands above run (preview, screenshots, restore, website…)
 test/                 the tests (fake Claude and fake OpenAI, real local MCP server, simulated Google and registry)
 docker-compose.yml    Ava with Docker, from the published image
 deploy/               the image (Dockerfile), and deployment on Kubernetes (k3s)
-docs/                 this documentation, the README screenshots (npm run screenshots) and its animation (npm run demo)
+docs/                 this documentation (the installation guide in French too), the README screenshots (npm run screenshots) and its animation (npm run demo)
 ```

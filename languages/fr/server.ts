@@ -242,7 +242,7 @@ export const fr = {
   'send emails': 'envoyer des mails',
   'read emails': 'lire les mails',
   'read the calendar': 'lire l’agenda',
-  'Google access for “{label}” was removed or has expired: reconnect this account (Tools → Mail, “Access”). If this happens every week, move the Google app to production (docs/installation.md, “Google Drive”).': 'L’accès Google de « {label} » a été retiré ou a expiré : reconnecte ce compte (Outils → Mail, « Accès »). Si cela revient chaque semaine, passe l’application Google en production (docs/installation.md, « Google Drive »).',
+  'Google access for “{label}” was removed or has expired: reconnect this account (Tools → Mail, “Access”). If this happens every week, move the Google app to production (docs/installation.md, “Google Drive”).': 'L’accès Google de « {label} » a été retiré ou a expiré : reconnecte ce compte (Outils → Mail, « Accès »). Si cela revient chaque semaine, passe l’application Google en production (docs/installation.fr.md, « Google Drive »).',
   'The {api} API is not enabled in your Google Cloud project (the one used for Google Drive): enable it, wait a minute, then try again.': 'L’API {api} n’est pas activée dans ton projet Google Cloud (celui de Google Drive) : active-la, attends une minute, puis réessaie.',
   'Google does not allow this for “{label}” ({right}): reconnect this account (Tools → Mail) and accept it.': 'Google ne l’autorise pas pour « {label} » ({right}) : reconnecte ce compte (Outils → Mail) en l’acceptant.',
   '{api} is limiting the requests of “{label}” for now: try again later. ({message})': '{api} limite les demandes de « {label} » pour l’instant : réessaie plus tard. ({message})',

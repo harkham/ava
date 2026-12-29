@@ -317,7 +317,7 @@ export function page(language: SiteLanguage): string {
       <li>${t('Paste your API key.', 'Colle ta clé API.')}</li>
       <li>${t('Give your first agent a few topics. You read its first report on the same page.', 'Donne quelques sujets à ton premier agent. Tu lis son premier rapport sur la même page.')}</li>
     </ol>
-    <p><a href="${DOCS}/installation.md">${t('The installation guide', 'Le guide d’installation')}</a> ${t('covers your phone, a server, backups and updates.', '(en anglais) couvre le téléphone, un serveur, les sauvegardes et les mises à jour.')}</p>
+    <p><a href="${DOCS}/${t('installation.md', 'installation.fr.md')}">${t('The installation guide', 'Le guide d’installation')}</a> ${t('covers your phone, a server, backups and updates.', 'couvre le téléphone, un serveur, les sauvegardes et les mises à jour.')}</p>
   </div>
   <aside>
     <h3>${t('Good to know first', 'À savoir avant')}</h3>

@@ -1,11 +1,13 @@
 # Installing Ava
 
+🇬🇧 English · 🇫🇷 [Français](installation.fr.md)
+
 - [Run Ava on your machine](#run-ava-on-your-machine)
+- [With Docker](#with-docker)
+- [An HTTPS address](#an-https-address)
 - [Signing in](#signing-in)
 - [First settings](#first-settings)
 - [Connect your services](#connect-your-services)
-- [With Docker](#with-docker)
-- [An HTTPS address](#an-https-address)
 - [On a server](#on-a-server)
 - [Backups](#backups)
 - [Updating](#updating)
@@ -31,7 +33,7 @@ The interface opens on http://localhost:5173 and the API runs on port 3000. Data
 ## With Docker
 
 The image is published with each version, for Intel, AMD and ARM machines (a Raspberry Pi with a 64-bit system, for
-example). You need Docker with Compose 2.24 or later, and nothing else. In an empty folder:
+example). You need Docker 25 or later, with Compose 2.24 or later, and nothing else. In an empty folder:
 
 ```bash
 curl -O https://raw.githubusercontent.com/harkham/ava/main/docker-compose.yml
@@ -52,7 +54,8 @@ Settings go in a `.env` file in the same folder: the variables of [Configuration
 
 Useful commands:
 - keep a copy of the vault key, created with your first API key: `docker compose exec ava cat /data/vault.key`;
-- forgotten password: `docker compose exec ava node src/forgot-password.ts`, then `docker compose logs ava`;
+- forgotten password: `docker compose exec ava node src/forgot-password.ts`, open Ava, then `docker compose logs ava` gives
+  the new code;
 - start again from nothing: `docker compose down -v` **deletes all of Ava's data**.
 
 ## An HTTPS address
@@ -107,12 +110,12 @@ access to the server can therefore choose the password.
 - A session lasts 30 days.
 - Settings → Security lets you change the password or sign out your other devices.
 - **Forgotten password**: run `npm run forgot-password` where the data is. On Kubernetes, that is
-  `kubectl -n <namespace> exec deploy/hive -- node src/forgot-password.ts`. A new code then appears in the logs.
+  `kubectl -n <namespace> exec deploy/hive -- node src/forgot-password.ts`. Then open Ava: a new code appears in the logs.
 
 ## First settings
 
 After your first sign-in, Ava opens on three steps. You can skip each one, or leave with “Finish later”: Today keeps the
-list of what is left.
+list of what is left, along with the [nightly backup](#backups).
 
 1. **The API key**: paste it, and Ava checks it with a free call, then encrypts it in the vault. The check passes even
    without credit on your account, which your agents need to work.
@@ -127,9 +130,9 @@ Then, when you want:
    you choose the general model in the same place.
 2. **Talk to Ava** in the Chat page.
 3. **Create an agent** from the Library, by describing it to Ava, or from Agents → New agent, with:
-   - a name;
+   - a name, and an identifier that does not change afterwards;
    - a description, which tells Ava when to hand it a task;
-   - a harness (the standard one, to begin with);
+   - a harness (“Model”, the standard one, to begin with);
    - a role.
 
    Then, on its page, set its tools (Tools tab), its schedule and its model (Settings tab).
@@ -145,7 +148,7 @@ Ava talks directly to the Google API with your own OAuth client: your files do n
 
 1. In the Google Cloud console, enable the Google Drive API for a project. Also enable the Google Sheets API for
    spreadsheets, the Gmail API to send or read email with a Google account, and the Google Calendar API for the calendar.
-2. Configure the OAuth consent screen (type “External”) and add your address as a test user.
+2. In Google Auth Platform, configure the OAuth consent screen (type “External”) and add your address as a test user.
 3. Create an OAuth client ID of type “Web application”, with the redirect URI shown in Ava (`HIVE_URL` +
    `/api/oauth/google/callback`).
 4. Paste the ID and the secret in Tools → Google Drive, then click “Connect Google Drive”.
@@ -156,7 +159,8 @@ Ava talks directly to the Google API with your own OAuth client: your files do n
    - authorized domain: the one in `HIVE_URL`.
 
    Then go to Audience → “Publish app”. For personal use, the “Google hasn't verified this app” screen is expected:
-   click “Advanced”, then continue.
+   click “Advanced”, then continue. Once the app is published, connect again what you had already connected: an access
+   given in testing still ends after 7 days.
 
 To restrict agents to one folder, paste the link to that folder in Tools → Google Drive.
 
@@ -164,8 +168,8 @@ To restrict agents to one folder, paste the link to that folder in Tools → Goo
 
 Accounts are set up in Tools → Mail.
 - **A Google account** takes one click, with the OAuth client created above and the Gmail API enabled. There is no
-  password. You tick what Ava may do (send, read), then accept the same thing at Google. Ava can never change or delete
-  your email.
+  password. You tick what Ava may do (send emails, read them, and use [the calendar](#google-calendar)), then accept the
+  same thing at Google. Ava can never change or delete your email.
 - **An SMTP account** needs its server (port 465 or 587), its username and its password, which is stored in the vault. To
   let Ava read its emails too, add its IMAP server (port 993). Gmail over SMTP requires an app password.
 
@@ -324,7 +328,7 @@ Drive). Every night at 3:00, and when you click “Back up now”, Ava sends a f
 
 ### Restoring
 
-1. Download the backup from Drive, then run
+1. Download the backup from Drive, then, in a clone of the repository (with Node 24, after `npm ci`), run
    `HIVE_VAULT_KEY=… npm run restore -- hive-sauvegarde-….enc ./data-restored`. Replace the dots with the key, or write
    `HIVE_VAULT_KEY=$(cat data/vault.key)`. The command checks the database and the vault, and leaves you a folder with
    `hive.db`, `agents/` and `fichiers/`. To look at it first, start Ava on it: `DATA_DIR=./data-restored`, with the same
@@ -338,6 +342,22 @@ Drive). Every night at 3:00, and when you click “Back up now”, Ava sends a f
    - run `kubectl -n <namespace> scale deploy/hive --replicas=0`;
    - replace the files in the `hive-data` volume, for example with a temporary pod that mounts it and `kubectl cp`;
    - start again with `--replicas=1`. The `hive-env` Secret must keep the same `HIVE_VAULT_KEY`.
+
+   With Docker, copy `data-restored` next to `docker-compose.yml`, then run this in that folder. It **replaces** the data of
+   the `ava-data` volume:
+
+   ```bash
+   docker compose stop ava
+   docker run --rm -v ava-data:/data -v "$PWD/data-restored:/restored:ro" alpine \
+     sh -c 'cd /data && rm -rf hive.db* agents fichiers && cp -r /restored/. . && chown -R 1000:1000 .'
+   docker compose up -d
+   ```
+
+The Docker image does not contain the command of step 1, hence the clone, which can be on another machine. The key is the one
+given by `docker compose exec ava cat /data/vault.key`.
+
+**On a new machine**, install Ava first and give her the old vault key: `HIVE_VAULT_KEY=…` in `.env`. After the restore,
+choose the backup folder again in Settings: a backup does not contain that choice.
 
 ## Updating
 
@@ -373,7 +393,9 @@ the environment of the process:
 What `data/` contains:
 - `hive.db`, `agents/` and `fichiers/`: your data, your agents and the shared folder, included in backups;
 - `vault.key`: keep a copy elsewhere if the key is not in `HIVE_VAULT_KEY` (backups do not include it);
-- `registre-mcp.db`: the cache of the MCP registry, rebuilt every night.
+- `sauvegarde.json`: the backup folder you chose and the result of the last backups (not included either);
+- `registre-mcp.db`: the cache of the MCP registry, rebuilt every night;
+- `home/`, with Docker and Kubernetes: the npm cache of the MCP servers.
 
 ## Coming from Hive
 

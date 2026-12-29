@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/harkham/ava/compare/v0.16.0...v0.17.0) (2026-12-29)
+
+
+### Features
+
+* **agents:** check the corrections you accepted when an agent changes ([#44](https://github.com/harkham/ava/issues/44)) ([d992893](https://github.com/harkham/ava/commit/d9928936ffb051641e8457ff6585e0893c03059c))
+
 ## [0.16.0](https://github.com/harkham/ava/compare/v0.15.0...v0.16.0) (2026-12-29)
 
 

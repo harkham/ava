@@ -1,7 +1,11 @@
 // What moves on the website: the window at the top, where an agent works by itself and Ava waits for your answer, the
-// sign that follows it (sign.js), the day of the agents (day.js), the parts that come to life when they are reached, and
-// the Copy button.
+// sign that follows it (sign.js), the day of the agents (day.js), the door of the vault (locks.js), the parts that come to
+// life when they are reached, and the Copy button.
 import { runDay } from './day.js';
+import { runImprove } from './improve.js';
+import { runLocks } from './locks.js';
+import { runModels } from './models.js';
+import { runNotices } from './notices.js';
 import { createSign } from './sign.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -145,6 +149,23 @@ ask('news');
 
 if (!calm) attempt(() => runDay($('#day')));
 
+// ---- The agents that improve
+
+attempt(() => runImprove($('.improve'), calm));
+
+// ---- The notifications
+
+runNotices($('.alerting'), calm);
+
+// ---- The model of each agent
+
+runModels($('.bench'));
+
+// ---- The door of the vault, and its locks
+
+// It is far down the page: its metal is cut when the browser has nothing better to do.
+(window.requestIdleCallback ?? ((action) => setTimeout(action, 800)))(() => attempt(() => runLocks($('.vault'), calm)), { timeout: 2500 });
+
 // ---- The parts that come to life once, when they are reached
 
 const reached = new IntersectionObserver(
@@ -157,7 +178,7 @@ const reached = new IntersectionObserver(
   },
   { threshold: 0.35 },
 );
-for (const part of $$('.letter, .rights, .exchange, .terminal, .plan, .vault')) reached.observe(part);
+for (const part of $$('.mailbox, .rights, .exchange, .terminal, .plan')) reached.observe(part);
 
 for (const button of $$('[data-copy]')) {
   const label = button.textContent;

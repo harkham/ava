@@ -8,6 +8,8 @@ on:
       - 'site/**'
       - 'scripts/site.ts'
       - 'docs/social-preview.jpg'
+      # The prices of the models, for the cost of each agent.
+      - 'src/core/cost.ts'
       # The version shown at the foot of the page.
       - 'package.json'
       - '.github/workflows/site.yml'

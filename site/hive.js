@@ -20,7 +20,7 @@ const ICONS = {
   mail: 'M3 6q0-1 1-1h16q1 0 1 1v12q0 1-1 1H4q-1 0-1-1Z M3 6l9 7 9-7',
   calendar: 'M4 5.5h16v15H4z M4 10h16 M8 3v4 M16 3v4 M8 14h2 M14 14h2 M8 17h2',
   phone: 'M8.5 2.8h7A1.7 1.7 0 0 1 17.2 4.5v15a1.7 1.7 0 0 1-1.7 1.7h-7a1.7 1.7 0 0 1-1.7-1.7v-15a1.7 1.7 0 0 1 1.7-1.7z M10.8 18.2h2.4',
-  servers: 'M9 3.5v4 M15 3.5v4 M7 7.5h10v3.5a5 5 0 0 1-10 0z M12 16v4.5',
+  servers: 'M4 4.5h16v6H4z M4 13.5h16v6H4z M7.5 7.5h.2 M7.5 16.5h.2 M11 7.5h5 M11 16.5h5',
   notebook: 'M5 5a2 2 0 0 1 2-2h12v18H7a2 2 0 0 1-2-2z M5 19a2 2 0 0 1 2-2h12 M9 3v7l2-1.6 2 1.6V3',
   documents: 'M6 3h8l5 5v13H5V3z M14 3v5h5 M9 12h6 M9 16h4',
   backup: 'M7 10.5V8a5 5 0 0 1 10 0v2.5 M5.5 10.5h13v10h-13z M12 14.5v2.5',
@@ -47,7 +47,8 @@ layout(location=2) in float aAlong;
 layout(location=3) in vec4 aCell;
 layout(location=4) in vec4 aGlow;
 uniform mat4 uCamera;
-out vec3 vWorld; out vec3 vLocal; out vec3 vNormal; out float vAlong;
+// Never read outside the shape: at its edges, the values would go too far and draw a dotted line.
+centroid out vec3 vWorld; centroid out vec3 vLocal; out vec3 vNormal; centroid out float vAlong;
 flat out vec4 vCell; flat out vec4 vGlow;
 void main() {
   float y = mix(${FOOT.toFixed(1)}, aCell.z, aPos.y);
@@ -60,7 +61,7 @@ void main() {
 const CELLS_FRAGMENT = `#version 300 es
 precision highp float;
 precision highp sampler2D;
-in vec3 vWorld; in vec3 vLocal; in vec3 vNormal; in float vAlong;
+centroid in vec3 vWorld; centroid in vec3 vLocal; in vec3 vNormal; centroid in float vAlong;
 flat in vec4 vCell; flat in vec4 vGlow;
 uniform sampler2D uHeights; uniform sampler2D uIcons;
 uniform vec2 uGrid;           // rows, columns
@@ -70,6 +71,8 @@ uniform float uShadow;        // 0: no shadow to compute
 uniform vec3 uFog; uniform vec4 uFade; // the center of what is seen (x, z), where it starts to fade, where it is gone
 uniform vec3 uLightPos[${LIGHTS}]; uniform vec3 uLightColor[${LIGHTS}]; uniform int uLights;
 uniform vec3 uInk;
+uniform float uLayer;         // how thick one version of an agent is (improve.js), or 0
+uniform vec3 uSettled;        // the color of the versions under the last one
 out vec4 color;
 
 float heightAt(vec2 w) {
@@ -144,8 +147,21 @@ void main() {
       shining += (1.0 - smoothstep(0.0, 0.05, edge)) * 0.25;
       c = mix(c, shining, power);
     } else {
-      c = mix(c, vGlow.rgb * mix(1.0, 0.72, step(0.0, n.x)), power * 0.92 * exp(-below * 1.15));
-      c += vGlow.rgb * power * 0.55 * (1.0 - smoothstep(0.0, 0.05, below));
+      vec3 glow = vGlow.rgb;
+      float shining = exp(-below * 1.15), lip = below;
+      if (uLayer > 0.0 && vCell.w >= 0.0) {
+        // An agent made of its versions, one on top of the other: each is a slab of light, the last one the brightest.
+        float level = vWorld.y / uLayer, last = ceil(vCell.z / uLayer - 0.04) - 1.0;
+        float under = max(last - floor(level), 0.0);
+        glow = mix(vGlow.rgb, uSettled, min(under, 1.0));
+        lip = min(below, (1.0 - fract(level)) * uLayer);
+        shining = pow(0.62, under) * (0.34 + 0.66 * exp(-lip * 1.5)) * smoothstep(-0.5, 0.4, vWorld.y);
+        // The joint between two of them.
+        c *= 1.0 - 0.7 * power * smoothstep(0.05, 0.02, fract(level) * uLayer) * step(0.5, level);
+        shining *= 1.0 - smoothstep(0.05, 0.02, fract(level) * uLayer) * step(0.5, level);
+      }
+      c = mix(c, glow * mix(1.0, 0.72, step(0.0, n.x)), power * 0.92 * shining);
+      c += glow * power * 0.55 * shining * (1.0 - smoothstep(0.0, 0.05, lip));
     }
   }
 
@@ -279,8 +295,9 @@ function iconSheet() {
  * @param options.rows, options.columns the size of the field
  * @param options.agents { name: { row, column, icon } }: the cells that have a name
  * @param options.relief how uneven the field is at rest
+ * @param options.layer how thick a version is, for agents that show theirs
  */
-export function createHive(canvas, { rows, columns, agents, relief = 0.5, maxDensity = 2 }) {
+export function createHive(canvas, { rows, columns, agents, relief = 0.5, layer = 0, maxDensity = 2 }) {
   const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
   if (!gl) return null;
 
@@ -319,6 +336,8 @@ export function createHive(canvas, { rows, columns, agents, relief = 0.5, maxDen
     const cell = cells[row * columns + column];
     cell.icon = NAMES.indexOf(icon ?? name);
     named[name] = cell;
+    // Its versions are counted from the ground.
+    if (layer && cell.icon >= 0) cell.stacked = true;
   }
   const cellData = new Float32Array(count * 8);
   cells.forEach((c, i) => cellData.set([c.x, c.z, 0, c.icon], i * 8));
@@ -381,7 +400,7 @@ export function createHive(canvas, { rows, columns, agents, relief = 0.5, maxDen
     // The light and the colors: replaced by the page (the night of the top, the hours of the day).
     look: {
       face: [0.105, 0.122, 0.24], side: [0.075, 0.088, 0.19], line: [0.3, 0.27, 0.5], ink: [0.04, 0.05, 0.125], fog: [0.039, 0.051, 0.125],
-      ambient: [0.62, 0.62, 0.72], sun: [0.5, 0.5, 0.68], sunDirection: [-0.5, 0.62, 0.35], shadow: 0.7, fade: [0, 0, 6, 12], halo: 1,
+      ambient: [0.62, 0.62, 0.72], sun: [0.5, 0.5, 0.68], sunDirection: [-0.5, 0.62, 0.35], shadow: 0.7, fade: [0, 0, 6, 12], halo: 1, settled: BLUE,
     },
     /** Between 0 (flat) and 1: the field rises when the page opens. */
     grown: 1,
@@ -455,6 +474,12 @@ export function createHive(canvas, { rows, columns, agents, relief = 0.5, maxDen
       if (c.color !== c.wantedColor) c.color = c.power < 0.02 ? c.wantedColor : mix(c.color, c.wantedColor, near);
       const push = pointer ? 0.5 * Math.exp(-((c.x - pointer[0]) ** 2 + (c.z - pointer[1]) ** 2) / 3.2) : 0;
       c.pushed += (push - c.pushed) * quick;
+      if (c.stacked) {
+        c.y = c.rise * hive.grown;
+        c.wave = 0;
+        c.waveColor = null;
+        continue;
+      }
       const breath = still ? 0 : Math.sin(time * 0.7 + c.x * 0.5 + c.z * 0.33) * 0.07 * relief;
       c.wave = 0;
       c.waveColor = null;
@@ -496,6 +521,8 @@ export function createHive(canvas, { rows, columns, agents, relief = 0.5, maxDen
       cellData[o + 7] = c.power > 0.01 ? c.power : wave ? Math.min(0.55, wave[3] * 0.6) : 0;
       heights[i] = c.y;
       if (c.power > 0.02) lights.push({ at: [c.x, c.y + 0.55, c.z], color: c.color, power: c.power * 1.25 });
+      // Its foot lights the field around it.
+      if (c.stacked && c.power > 0.02) lights.push({ at: [c.x, 1, c.z], color: look.settled, power: c.power * 0.9 });
     });
 
     let sprites = 0;
@@ -541,6 +568,8 @@ export function createHive(canvas, { rows, columns, agents, relief = 0.5, maxDen
     for (const [name, value] of [['uFace', look.face], ['uSide', look.side], ['uLine', look.line], ['uInk', look.ink], ['uFog', look.fog], ['uAmbient', look.ambient], ['uSun', look.sun], ['uSunDir', unit(look.sunDirection)]]) gl.uniform3fv(at(name), value);
     gl.uniform1f(at('uShadow'), look.shadow);
     gl.uniform4fv(at('uFade'), look.fade);
+    gl.uniform1f(at('uLayer'), layer);
+    gl.uniform3fv(at('uSettled'), look.settled);
     gl.uniform1i(at('uLights'), lights.length);
     if (lights.length) {
       gl.uniform3fv(at('uLightPos'), lights.flatMap((l) => l.at));

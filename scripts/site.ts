@@ -16,7 +16,7 @@ export function buildSite(folder = path.join(root, 'site/dist')): string {
     fs.copyFileSync(path.join(root, from), path.join(folder, to));
   };
   copy('site/style.css', 'style.css');
-  for (const script of ['ready.js', 'page.js', 'frames.js', 'sign.js', 'day.js', 'hive.js']) copy(`site/${script}`, script);
+  for (const script of ['ready.js', 'page.js', 'frames.js', 'sign.js', 'day.js', 'hive.js', 'improve.js', 'models.js', 'notices.js', 'locks.js', 'vault.js']) copy(`site/${script}`, script);
   copy('web/public/favicon.svg', 'favicon.svg');
   copy('docs/social-preview.jpg', 'images/social-preview.jpg');
   copy('node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2', 'fonts/archivo.woff2');

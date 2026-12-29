@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.16.0](https://github.com/harkham/ava/compare/v0.15.0...v0.16.0) (2026-12-29)
+
+
+### Features
+
+* **docs:** add the installation guide in French ([#37](https://github.com/harkham/ava/issues/37)) ([2dbc273](https://github.com/harkham/ava/commit/2dbc27328e96d5bd290940fefe28fc1390a8ef91))
+* **web:** animate the logo when the installed app opens ([#42](https://github.com/harkham/ava/issues/42)) ([9e90865](https://github.com/harkham/ava/commit/9e90865b977706a87237b9dc4a789638b4bf09c0))
+
 ## [0.15.0](https://github.com/harkham/ava/compare/v0.14.0...v0.15.0) (2026-12-28)
 
 

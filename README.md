@@ -65,6 +65,29 @@ first:
 After three failures in a row, the agent looks for the cause by itself. These trials and checks are billed like the rest
 of its work, within its monthly cap: [how it works](docs/how-it-works.md#when-an-agent-improves).
 
+**Choose what each agent knows.** The memory of your agents is a notebook that you read and correct. For each note, you
+choose who receives it. The others do not even know it exists: an email with a trap in it cannot make the Mail agent
+reveal a note about your accounts that it never received. [The notebook](docs/how-it-works.md#the-notebook)
+
+**Wake up to requests, not to refusals.** An agent that needs your approval at 3 am leaves a request that does not expire.
+You accept it in the morning, and Ava runs exactly what you read.
+
+### And the other tools?
+
+They are good, each in its own way:
+
+- **ChatGPT Dots**, if you want nothing to install, a fixed price, and an agent with its own browser. You cannot view or
+  correct one of its memories.
+- **OpenClaw**, if you want to talk to it from WhatsApp, Signal or Discord, or to run a model on your own machine. By
+  default, an approval expires after 30 minutes.
+- **Hermes Agent**, if you live in a terminal, or want dozens of model providers. By default, it writes its memory and its
+  skills freely.
+- **n8n**, if you connect many applications with fixed steps, or work as a team. To test a change, you prepare the
+  examples yourself.
+- **Ava**, if your agents work while you are not watching, and you want to check their work, correct it and understand it.
+
+Read in their documentation on 29 December 2026: [the full comparison and its sources](docs/comparison.md).
+
 ## What it does
 
 ### Chat with Ava
@@ -186,6 +209,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 |---|---|
 | [Installation](docs/installation.md) | install, connect your services, back up, update, configure |
 | [How it works](docs/how-it-works.md) | each feature, its rules, its limits and where its code lives |
+| [Comparison](docs/comparison.md) | Ava next to ChatGPT Dots, OpenClaw, Hermes Agent and n8n, with the sources |
 | [Development](docs/development.md) | commands, harnesses, code layout |
 | [Languages](docs/languages.md) | how translations work, and how to add a language |
 | [Deployment](deploy/README.md) | Kubernetes (k3s) |

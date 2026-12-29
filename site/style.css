@@ -375,6 +375,32 @@ html:not(.js) :is(.reasons, .verdict) { display: none; }
 .learned li { padding-top: 22px; border-top: 1px solid var(--line-strong); }
 .learned p { margin-top: 0.7em; color: var(--muted); }
 
+/* ---- What each agent knows (memory.js) */
+
+.memory { position: relative; overflow: clip; padding-block: clamp(40px, 5vw, 72px) var(--space); }
+.memory > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.memory > .wrap { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(36px, 5vw, 80px); align-items: center; }
+.known > .lede { margin-top: 1.1em; }
+.asks-who { margin-top: 2.2em; font-weight: 600; }
+.readers-choice { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.readers-choice button { --tone: var(--blue); display: inline-flex; align-items: center; gap: 0.6em; min-height: 48px; padding: 0 1.05em 0 0.85em; border: 1.5px solid var(--line-strong); border-radius: 12px; background: #0d1026e6; color: var(--ink); font: inherit; font-weight: 580; cursor: pointer; transition: border-color 0.2s, background-color 0.2s; }
+.readers-choice [data-reader='you'] { --tone: var(--violet); }
+.readers-choice .icon { color: var(--tone); }
+.readers-choice button:hover { border-color: var(--tone); }
+.readers-choice [aria-pressed='true'] { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 17%, var(--night)); }
+/* The longest of the sentences fits: the page does not move when they change. */
+.told { min-height: 4.9em; max-width: 30em; margin-top: 1.3em; font-size: 1.15rem; line-height: 1.45; }
+.desk { min-height: clamp(520px, 50vw, 700px); display: grid; align-items: center; }
+.notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.notes li { position: relative; display: grid; gap: 8px; align-content: start; padding: 22px 24px; border-radius: 4px; overflow: clip; background: #e9eafa; color: #23264a; }
+.notes h3 { color: #0c0f2b; }
+.notes .readers { padding-top: 10px; border-top: 1px solid #c9cbe6; color: #5b41c9; font-size: 0.95rem; font-weight: 560; }
+.notes .hidden-from > * { visibility: hidden; }
+.notes .hidden-from { background: repeating-linear-gradient(45deg, #34325f 0 3px, #24244a 3px 8px); }
+/* The sheets of paper take the place of the list, which stays there for screen readers. */
+.drawn .notes { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+html:not(.js) :is(.asks-who, .readers-choice, .told) { display: none; }
+
 /* ---- What they may do */
 
 .control { padding-top: var(--space); }
@@ -626,6 +652,39 @@ html:not(.js) :is(.moments, .topics button) { display: none; }
   @keyframes along { to { stroke-dashoffset: -22; } }
 }
 
+/* ---- The other tools (versus.js) */
+
+.why { padding-block: 0 var(--space); }
+.why .head { max-width: 60rem; }
+.rivals { display: flex; flex-wrap: wrap; gap: 10px; margin-top: clamp(32px, 4vw, 56px); }
+.rivals button { min-height: 52px; padding: 0 1.2em; border: 1.5px solid var(--line-strong); border-radius: 12px; background: none; color: var(--ink); font: inherit; font-size: 1.1rem; font-weight: 600; cursor: pointer; transition: border-color 0.2s, background-color 0.2s; }
+.rivals button:hover { border-color: var(--blue); }
+.rivals [aria-pressed='true'] { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 17%, var(--night)); }
+/* Three columns: the situation, the other tool, and Ava, lit from top to bottom. */
+.rival { position: relative; margin-top: clamp(28px, 3vw, 44px); --columns: minmax(0, 7fr) minmax(0, 10fr) minmax(0, 11fr); --between: clamp(20px, 3vw, 48px); }
+.rival + .rival { margin-top: 64px; }
+.names, .rival li { display: grid; grid-template-columns: var(--columns); column-gap: var(--between); }
+.names > :first-child { grid-column: 2; }
+.names span { display: flex; align-items: center; gap: 0.42em; color: var(--muted); font-size: 1.15rem; font-weight: 640; }
+.names > :last-child { padding: 26px clamp(20px, 2.4vw, 36px) 4px; border-radius: 20px 20px 0 0; background: #12234a; color: var(--ink); }
+.rival li > * { padding-block: 26px; border-top: 1px solid var(--line); }
+.rival li:first-child > :not(.ours) { border-top-color: var(--line-strong); }
+.rival .ours { padding-inline: clamp(20px, 2.4vw, 36px); border-color: #2c4a80; background: #12234a; }
+.rival li:first-child .ours { border-top-color: transparent; }
+.rival li:last-child .ours { padding-bottom: 34px; border-radius: 0 0 20px 20px; }
+.rival h3 { padding-right: 8px; font-size: 1.2rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.02em; }
+.key { font-size: clamp(1.3rem, 1rem + 1.05vw, 1.85rem); font-stretch: 118%; font-weight: 640; line-height: 1.12; letter-spacing: -0.035em; text-wrap: balance; }
+.theirs .key { color: #c5c9e4; }
+.ours .key { color: var(--blue); }
+.key + p { margin-top: 0.65em; color: var(--muted); }
+.ours .key + p { color: #cdd6f3; }
+.choose strong { display: block; margin-bottom: 0.3em; font-weight: 640; }
+.choose .theirs { color: var(--muted); }
+.choose .theirs strong { color: var(--ink); }
+.whose { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.checked { max-width: 46em; margin-top: 28px; color: var(--muted); }
+html:not(.js) .rivals { display: none; }
+
 /* ---- The installation: a field of violet */
 
 .install { padding-block: clamp(80px, 10vw, 144px); background: var(--violet); color: var(--night); }
@@ -689,6 +748,16 @@ footer a:hover { color: var(--ink); text-decoration-color: var(--violet); }
   .drawn .versions li { max-width: 12em; padding-left: 40px; }
   .drawn .versions li::before { width: 26px; }
   .learned { gap: 32px 28px; }
+  /* Each situation above the two answers, which then say whose they are. */
+  .names { display: none; }
+  .rival { --columns: minmax(0, 1fr) minmax(0, 1fr); --between: clamp(20px, 3vw, 32px); border-bottom: 1px solid var(--line-strong); }
+  .rival li { row-gap: 16px; padding-block: 26px 28px; border-top: 1px solid var(--line-strong); }
+  .rival li > :nth-child(n) { padding-block: 0; border: 0; }
+  .rival h3 { grid-column: 1 / -1; font-size: 1.35rem; }
+  .rival .theirs { padding-top: 20px; }
+  .rival li > .ours:nth-child(n) { padding-block: 20px 22px; border-radius: 14px; }
+  .whose { position: static; width: auto; height: auto; clip-path: none; margin-bottom: 0.35em; color: var(--muted); font-weight: 600; }
+  .ours .whose { color: var(--ink); }
   .vault > .wrap { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 40px; }
   .door { grid-area: 1 / 1 / 2 / -1; width: min(100%, 460px); margin: 0 auto; }
   /* The door is above the texts: no need to draw as far as the last of them. */
@@ -733,6 +802,11 @@ footer a:hover { color: var(--ink); text-decoration-color: var(--violet); }
   .tower { grid-row: 2; width: min(56%, 300px); min-height: 400px; }
   .improving canvas { inset: auto 0 0; height: 600px; mask-image: linear-gradient(transparent, black 200px, black calc(100% - 100px), transparent); mask-composite: add; }
   .learned { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .memory > .wrap { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  /* The desk is under the words: no need to draw as high as the title. */
+  .memory > canvas { inset: auto 0 0; height: calc(min(100vw, 560px) + 330px); }
+  .desk { width: min(100%, 560px); min-height: min(100vw, 560px); margin-inline: auto; }
+  .drawn .desk { margin-bottom: 40px; }
   .plan { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .wires { width: 100px; height: 72px; margin-left: 24px; }
   .wires path:nth-child(1), .wires path:nth-child(3) { display: none; }
@@ -784,6 +858,16 @@ footer a:hover { color: var(--ink); text-decoration-color: var(--violet); }
   .reasons button { flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; font-size: 0.88rem; }
   .reasons strong { font-size: 0.97rem; line-height: 1.2; }
   .reasons button > span { display: grid; grid-template-rows: 1fr auto; flex: 1; gap: 3px; }
+  .readers-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .readers-choice button { justify-content: center; }
+  .drawn .desk { width: auto; margin-inline: -8px; }
+  .notes { gap: 10px; }
+  .notes li { padding: 14px 15px; font-size: 0.95rem; }
+  .notes h3 { font-size: 1.12rem; }
+  .rivals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .rivals button { padding-inline: 0.5em; font-size: 1.02rem; }
+  .rival { --columns: minmax(0, 1fr); }
+  .rival .theirs { padding-top: 0; }
   .turns > li { padding-left: 32px; }
   .turns .you { max-width: 100% !important; }
   .edit p { padding: 10px 14px 10px 34px; }

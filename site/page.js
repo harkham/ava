@@ -1,12 +1,14 @@
 // What moves on the website: the window at the top, where an agent works by itself and Ava waits for your answer, the
-// sign that follows it (sign.js), the day of the agents (day.js), the door of the vault (locks.js), the parts that come to
-// life when they are reached, and the Copy button.
+// sign that follows it (sign.js), the day of the agents (day.js), what each one knows (memory.js), the door of the vault
+// (locks.js), the other tools (versus.js), the parts that come to life when they are reached, and the Copy button.
 import { runDay } from './day.js';
 import { runImprove } from './improve.js';
 import { runLocks } from './locks.js';
+import { runMemory } from './memory.js';
 import { runModels } from './models.js';
 import { runNotices } from './notices.js';
 import { createSign } from './sign.js';
+import { runVersus } from './versus.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (selector, from = document) => from.querySelector(selector);
@@ -153,6 +155,10 @@ if (!calm) attempt(() => runDay($('#day')));
 
 attempt(() => runImprove($('.improve'), calm));
 
+// ---- What each agent knows
+
+attempt(() => runMemory($('.memory'), calm));
+
 // ---- The notifications
 
 runNotices($('.alerting'), calm);
@@ -165,6 +171,10 @@ runModels($('.bench'));
 
 // It is far down the page: its metal is cut when the browser has nothing better to do.
 (window.requestIdleCallback ?? ((action) => setTimeout(action, 800)))(() => attempt(() => runLocks($('.vault'), calm)), { timeout: 2500 });
+
+// ---- The other tools
+
+runVersus($('.why'));
 
 // ---- The parts that come to life once, when they are reached
 

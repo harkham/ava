@@ -63,6 +63,30 @@ Après trois échecs de suite, l'agent cherche la cause tout seul. Ces essais et
 reste de son travail, dans la limite de son plafond par mois :
 [comment ça marche](docs/how-it-works.md#when-an-agent-improves) (en anglais).
 
+**Choisis ce que chaque agent sait.** La mémoire de tes agents est un carnet que tu lis et que tu corriges. Pour chaque
+note, tu choisis qui la reçoit. Les autres ne savent même pas qu'elle existe : un mail piégé ne peut pas faire dire à
+l'agent Mail une note sur tes comptes qu'il n'a jamais reçue. [Le carnet](docs/how-it-works.md#the-notebook) (en anglais)
+
+**Au réveil, des demandes plutôt que des refus.** Un agent qui a besoin de ton accord à 3 h du matin laisse une demande qui
+n'expire pas. Tu l'acceptes le matin, et Ava exécute exactement ce que tu as lu.
+
+### Et les autres outils ?
+
+Ils sont bons, chacun à sa façon :
+
+- **ChatGPT Dots**, si tu veux ne rien installer, payer un prix fixe, et donner un navigateur à ton agent. Tu ne peux pas
+  voir ou corriger un souvenir précis.
+- **OpenClaw**, si tu veux lui parler depuis WhatsApp, Signal ou Discord, ou faire tourner un modèle sur ta machine. Par
+  défaut, une demande d'accord expire au bout de 30 minutes.
+- **Hermes Agent**, si tu vis dans un terminal, ou si tu veux des dizaines de fournisseurs de modèles. Par défaut, il écrit
+  librement sa mémoire et ses compétences.
+- **n8n**, si tu relies beaucoup d'applications avec des étapes fixes, ou si tu travailles en équipe. Pour tester un
+  changement, tu prépares toi-même les exemples.
+- **Ava**, si tes agents travaillent quand tu ne regardes pas, et que tu veux vérifier leur travail, le corriger et le
+  comprendre.
+
+Lu dans leur documentation le 29 décembre 2026 : [la comparaison complète et ses sources](docs/comparison.md) (en anglais).
+
 ## Ce que fait Ava
 
 ### Discuter avec Ava
@@ -185,6 +209,7 @@ Le guide d'installation est en français. Les captures et le reste de la documen
 
 - [Installation](docs/installation.fr.md) : installer, connecter tes services, sauvegarder, mettre à jour, configurer
 - [Fonctionnement](docs/how-it-works.md) : chaque fonction, ses règles et ses limites
+- [Comparaison](docs/comparison.md) : Ava à côté de ChatGPT Dots, OpenClaw, Hermes Agent et n8n, avec les sources
 - [Développement](docs/development.md) : les commandes, les harnais, l'organisation du code
 - [Langues](docs/languages.md) : les traductions, et comment ajouter une langue
 - [Déploiement](deploy/README.md) : Kubernetes (k3s)

@@ -105,7 +105,7 @@ code, pre { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; }
 .top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--night) 93%, transparent); backdrop-filter: blur(16px); color: var(--ink); transition: background-color 0.35s, color 0.35s; }
 .js .top:not(.away) { background: transparent; backdrop-filter: none; }
 /* Over the sky of the day (day.js). */
-.top.daylight { --ink: #10132a; --muted: #3a4067; --line-strong: #10132a59; --raised: #10132a; --violet: #6f4ee0; --blue: #1f78e0; background: transparent; backdrop-filter: none; }
+.top.daylight { --ink: #10132a; --muted: #3a4067; --line-strong: #10132a59; --raised: #10132a; --violet: #6f4ee0; --blue: #1f78e0; background: #ffffffb8; }
 .top.daylight .languages [aria-current], .top.daylight .github { background: #10132a; color: #ffffff; }
 .top .wrap { display: flex; align-items: center; gap: 28px; height: var(--bar); }
 .top nav a { text-decoration: none; }
@@ -244,25 +244,23 @@ html:not(.js) .window { height: auto; }
 .day-intro h2 { max-width: 15em; }
 .day-intro .lede { margin-top: 1.1em; }
 .live h3 { font-size: clamp(1.6rem, 1.1rem + 1.7vw, 2.6rem); font-weight: 680; line-height: 1.06; letter-spacing: -0.04em; }
-.day .hive, .day .clock, .day .tag, .day .sun, .day .ruler { display: none; }
+.day .hive, .day .clock, .day .tag, .day .sun, .day .hours { display: none; }
 /* As a list: without WebGL, or with less movement. */
 .stops { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 48px clamp(32px, 5vw, 80px); }
 .stops time { display: block; margin-bottom: 0.4em; color: var(--violet); font-stretch: 125%; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
 .stops p { margin-top: 0.8em; color: var(--muted); }
 
-.live :is(.hive, .clock, .tag, .ruler) { display: block !important; }
-.live .day-track { height: 760vh; height: 760lvh; }
-.live .day-stage { position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: clip; container-type: size; background: linear-gradient(var(--sky, #070a1a), var(--horizon, #10143a) 78%); }
-/* The night of the page goes into that of the sky, and comes back at the end. */
-.live .day-track::before { content: ''; position: absolute; z-index: 1; left: 0; right: 0; height: 180px; background: linear-gradient(var(--night), transparent); pointer-events: none; }
-.live .day-track { position: relative; }
+.live :is(.hive, .clock, .tag, .hours) { display: block !important; }
+/* One screen, under the bar of the page. Chrome keeps the page still around what it sees: taking the sun for content,
+   it scrolled the page to follow it (overflow-anchor). */
+.live .day-stage { overflow-anchor: none; position: relative; height: calc(100vh - var(--bar)); height: calc(100svh - var(--bar)); min-height: 620px; max-height: 1100px; overflow: clip; touch-action: pan-y; container-type: size; background: linear-gradient(var(--sky, #070a1a), var(--horizon, #10143a) 78%); }
 .live .hive { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* The field leaves room for the words. */
 @media (min-width: 901px) {
   .live .hive { mask-image: radial-gradient(48% 58% at 20% 47%, #0000 30%, #000 100%); }
 }
 .live .sun { display: block !important; position: absolute; left: 0; top: 0; width: clamp(70px, 9cqw, 150px); aspect-ratio: 0.866; margin-left: -4cqw; background: linear-gradient(#ffffff, #ffffff99); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
-.live .day-stage > .wrap { position: relative; height: 100%; padding-top: clamp(110px, 21vh, 220px); transition: color 0.5s; pointer-events: none; }
+.live .day-stage > .wrap { position: relative; height: 100%; padding-top: clamp(56px, 13cqh, 150px); transition: color 0.5s; pointer-events: none; }
 .live .bright > .wrap { color: #10132a; }
 .clock { margin-left: -0.04em; font-size: clamp(4.6rem, 1rem + 11.5vw, 11.5rem); font-weight: 250; line-height: 0.82; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
 .live .stops { position: relative; display: block; max-width: 33rem; margin-top: clamp(24px, 4.5vh, 48px); }
@@ -275,9 +273,24 @@ html:not(.js) .window { height: auto; }
 .live .tag { width: max-content; margin: -104px 0 0; padding: 0.42em 0.8em; border-radius: 9px; background: #10132a; box-shadow: 0 0 0 1px #ffffff33; color: #ffffff; font-weight: 600; font-size: 0.98rem; line-height: 1.3; }
 .live .tag::before { content: ''; position: absolute; left: calc(var(--pole, 18px) - 1px); top: 100%; height: 58px; border-left: 2px solid #ffffff80; }
 .live .bright .tag::before { border-color: #10132a; }
-.ruler { position: absolute; inset: auto 0 0; height: 5px; background: #ffffff26; }
-.live .bright .ruler { background: #10132a1f; }
-.ruler i { display: block; height: 100%; transform-origin: left; background: linear-gradient(90deg, var(--violet-fill), #4ba3f5); }
+/* The hours of the day, to go from one to another. The line of the current one fills up until the next. */
+.hours { --on: #ffffff; --off: #ffffff3d; position: absolute; z-index: 1; inset: auto 0 0; background: #070a1ac7; backdrop-filter: blur(16px); color: #b9bfdf; transition: background-color 0.5s, color 0.5s; }
+.bright .hours { --on: #10132a; --off: #10132a33; background: #ffffffc7; color: #3a4067; }
+.hours .wrap { display: grid; grid-template-columns: 48px repeat(8, minmax(0, 1fr)); gap: 14px; align-items: start; padding-block: 20px 18px; }
+.hours button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.hour { position: relative; display: grid; gap: 1px; min-height: 58px; align-content: start; padding-top: 13px !important; font-size: 0.93rem !important; line-height: 1.3 !important; }
+.hour i { position: absolute; inset: 0 0 auto; height: 4px; border-radius: 4px; overflow: clip; background: var(--off); }
+.hour i::before { content: ''; position: absolute; inset: 0; background: var(--on); transform: scaleX(0); transform-origin: left; }
+.hour.past i::before { transform: none; opacity: 0.5; }
+.hour[aria-current] i::before { transform: scaleX(var(--gone, 0)); }
+.hour strong { font-stretch: 118%; font-size: 1.08rem; font-weight: 620; font-variant-numeric: tabular-nums; }
+.hour span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hour:hover, .hour[aria-current] { color: var(--on); }
+.hour:hover i { background: color-mix(in srgb, var(--on) 45%, transparent); }
+.play { display: grid; place-items: center; width: 48px; height: 48px; border: 1.5px solid var(--off) !important; border-radius: 50%; color: var(--on) !important; }
+.play:hover { border-color: var(--on) !important; }
+.play .icon { grid-area: 1 / 1; font-size: 1.25rem; }
+.play[aria-pressed='true'] .icon:first-child, .play[aria-pressed='false'] .icon:last-child { visibility: hidden; }
 
 /* ---- What they may do */
 
@@ -297,7 +310,7 @@ html:not(.js) .window { height: auto; }
 .trap p, .trace p { max-width: 34em; }
 .trap h3 + p { margin-top: 1em; }
 .trap h3 + p, .trace p { color: var(--muted); }
-.control h3 { font-size: clamp(1.6rem, 1.1rem + 1.8vw, 2.5rem); font-weight: 660; line-height: 1.06; letter-spacing: -0.04em; }
+:is(.control, .safe) h3 { font-size: clamp(1.6rem, 1.1rem + 1.8vw, 2.5rem); font-weight: 660; line-height: 1.06; letter-spacing: -0.04em; }
 .letter p { max-width: none; }
 .letter { position: relative; display: grid; gap: 14px; padding: clamp(20px, 2.6vw, 34px); border-radius: 6px; overflow: clip; background: #f3f4fc; color: #10132a; font-size: 1.08rem; }
 .letter-from { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid #cdd1e6; }
@@ -325,6 +338,16 @@ html:not(.js) .window { height: auto; }
 
 .pocket { margin-top: var(--space); padding-top: clamp(72px, 9vw, 128px); overflow: clip; background: var(--blue); color: var(--night); }
 .pocket .lede { color: #17264d; }
+.pocket-top { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: 48px clamp(36px, 6vw, 96px); align-items: start; }
+.pocket-top h3 + p { max-width: 34em; margin-top: 0.7em; color: #17264d; }
+/* The first two ring at night; the last one, in the morning, holds all the others. */
+.alerts { display: grid; gap: 8px; margin-top: 26px; }
+.alerts li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 13px 18px; border-radius: 16px; background: var(--night); color: var(--muted); font-size: 0.98rem; line-height: 1.4; }
+.alerts strong { display: block; color: var(--ink); font-weight: 620; }
+.alerts .icon { font-size: 1.15rem; color: var(--violet); }
+.alerts time { align-self: start; font-size: 0.88rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.alerts li:last-child { margin-top: 18px; box-shadow: 0 7px #0a0d2099, 0 14px #0a0d2055; }
+.alerts li:last-child .icon { color: var(--blue); }
 .phones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 4vw, 64px); margin-top: clamp(48px, 6vw, 88px); }
 .phones li { display: grid; align-content: start; gap: 24px; height: clamp(440px, 45vw, 660px); }
 .phones h3 { min-height: 2.3em; max-width: 12em; align-content: end; }
@@ -338,7 +361,27 @@ html:not(.js) .window { height: auto; }
 .library p { color: var(--muted); }
 .library .when { color: var(--ink); }
 .library .when span { display: block; color: var(--muted); }
-.services-title { margin-top: clamp(64px, 8vw, 112px); }
+.describe { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px clamp(36px, 6vw, 96px); align-items: start; margin-top: clamp(80px, 10vw, 144px); }
+.describe h3 { font-size: clamp(1.6rem, 1.1rem + 1.8vw, 2.5rem); font-weight: 660; line-height: 1.06; letter-spacing: -0.04em; }
+.describe h3 + p { max-width: 30em; margin-top: 1em; color: var(--muted); }
+.exchange { display: grid; gap: 30px; }
+.exchange li { display: grid; gap: 10px; }
+.exchange .you { max-width: 88% !important; margin-right: 0 !important; padding: 13px 20px; border-radius: 20px 20px 5px 20px; font-size: clamp(1.08rem, 1rem + 0.45vw, 1.3rem); font-weight: 520; line-height: 1.35; }
+.proposal { display: grid; gap: 5px; width: fit-content; min-width: min(100%, 380px); max-width: 88%; padding: 14px 20px 15px; border: 1.5px solid #6f65ad; border-radius: 20px 20px 20px 5px; background: var(--card); color: var(--muted); }
+.proposal strong { color: var(--ink); font-weight: 620; }
+.proposal dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; }
+.proposal dd:last-child { color: var(--ink); }
+.added { padding-left: 1.3em; color: var(--green); }
+.added::before { content: '+'; float: left; margin-left: -1.3em; }
+/* The conversation goes on when it is reached: what you say, then what she proposes. */
+.js .exchange :is(.you, .proposal) { opacity: 0; transform: translateY(12px); }
+.exchange.reached :is(.you, .proposal) { opacity: 1; transform: none; transition: opacity 0.4s var(--after, 0s), transform 0.5s var(--after, 0s) cubic-bezier(0.2, 0.8, 0.3, 1); }
+.exchange .proposal { --after: 0.45s; }
+.exchange li:nth-child(2) .you { --after: 1s; }
+.exchange li:nth-child(2) .proposal { --after: 1.45s; }
+.exchange li:nth-child(3) .you { --after: 2s; }
+.exchange li:nth-child(3) .proposal { --after: 2.45s; }
+.services-title { margin-top: clamp(80px, 10vw, 144px); }
 .services { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 36px clamp(20px, 3vw, 44px); margin-top: 36px; }
 .services li { display: grid; gap: 3px; align-content: start; }
 .services .icon { margin-bottom: 10px; font-size: 1.35rem; color: var(--blue); }
@@ -348,6 +391,49 @@ html:not(.js) .window { height: auto; }
 /* ---- Your machine */
 
 .home { padding-block: var(--space); }
+
+/* ---- The locks: a door, its six bolts, and what each one holds */
+
+.safe { padding-bottom: var(--space); }
+.safe .head { max-width: 56rem; }
+.vault { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 470px) minmax(0, 1fr); gap: 34px clamp(20px, 3vw, 52px); align-items: center; margin-top: clamp(40px, 5vw, 72px); }
+.door { grid-area: 1 / 2 / 4; width: 100%; overflow: visible; filter: drop-shadow(0 34px 60px #00000080); }
+.locks { display: contents; }
+.locks li { grid-column: 3; align-self: center; }
+.locks li:nth-child(-n + 3) { grid-column: 1; text-align: right; }
+.locks li:nth-child(3n + 1) { grid-row: 1; }
+.locks li:nth-child(3n + 2) { grid-row: 2; }
+.locks li:nth-child(3n) { grid-row: 3; }
+.locks h3 { font-size: clamp(1.2rem, 0.95rem + 0.75vw, 1.6rem); line-height: 1.12; letter-spacing: -0.03em; }
+.locks p { margin-top: 0.6em; color: var(--muted); text-wrap: balance; }
+.edge { fill: #8d80dd; }
+.groove, .slot { fill: #05071a; }
+.plate { fill: #1a1a42; }
+.cover { fill: #211f4e; }
+.heart { fill: #0d0f28; }
+.spoke { fill: #5a52a8; }
+.door .violet { fill: var(--violet); }
+.door .blue { fill: var(--blue); }
+.metal { fill: #4f9fe0; }
+.shine { fill: #d9f1ff; }
+.wheel { transform-origin: 0 0; }
+/* Open, then each bolt in turn, and the wheel goes round with them. */
+.js .vault .bolt { transform: translateX(-52px); }
+.js .vault .metal { fill: #45498a; }
+.js .vault .shine { fill: #7f84c4; }
+.js .vault .wheel { transform: rotate(-180deg); }
+.vault.reached .bolt { transform: none; transition: transform 0.4s var(--after) cubic-bezier(0.5, 0, 0.2, 1.25); }
+.vault.reached .metal { fill: #4f9fe0; transition: fill 0.35s calc(var(--after) + 0.2s); }
+.vault.reached .shine { fill: #d9f1ff; transition: fill 0.35s calc(var(--after) + 0.2s); }
+.vault.reached .wheel { transform: none; transition: transform 2.1s 0.25s cubic-bezier(0.45, 0, 0.25, 1); }
+.door > g { --after: 0.3s; }
+.door > g:nth-of-type(2) { --after: 0.6s; }
+.door > g:nth-of-type(3) { --after: 0.9s; }
+.door > g:nth-of-type(4) { --after: 1.2s; }
+.door > g:nth-of-type(5) { --after: 1.5s; }
+.door > g:nth-of-type(6) { --after: 1.8s; }
+.yours-to-do { max-width: 62rem; margin-top: clamp(56px, 7vw, 96px); color: var(--muted); }
+.yours-to-do strong { color: var(--ink); }
 .plan { display: grid; grid-template-columns: minmax(0, 6fr) minmax(60px, 2fr) minmax(0, 5fr); align-items: stretch; margin-top: clamp(40px, 5vw, 72px); }
 .yours { padding: clamp(22px, 3vw, 40px); border: 1.5px solid var(--violet); border-radius: 20px; background: linear-gradient(160deg, #211f49, var(--paper) 60%); }
 .yours h3 { margin-bottom: 1em; }
@@ -409,7 +495,10 @@ footer a:hover { color: var(--ink); text-decoration-color: var(--violet); }
   h1 .how span { white-space: nowrap; }
   .sections { display: none; }
   .languages { margin-left: auto; }
-  .trap, .trace > div:first-child, .install .wrap, .questions { grid-template-columns: minmax(0, 1fr); }
+  .vault { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 40px; }
+  .door { grid-area: 1 / 1 / 2 / -1; width: min(100%, 420px); margin: 0 auto 12px; }
+  .locks li:nth-child(n) { grid-area: auto; align-self: start; text-align: left; }
+  .trap, .trace > div:first-child, .pocket-top, .describe, .install .wrap, .questions { grid-template-columns: minmax(0, 1fr); }
   .services { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .library li { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr); }
   .library .when { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 0 1em; }
@@ -421,7 +510,14 @@ footer a:hover { color: var(--ink); text-decoration-color: var(--violet); }
   .state { right: auto; left: var(--gutter); bottom: 44px; }
   .window { grid-template-columns: minmax(0, 1fr); height: 600px; }
   .side { display: none; }
-  .live .day-stage > .wrap { padding-top: 96px; }
+  .live .day-stage > .wrap { padding-top: 40px; }
+  /* Eight hours side by side leave no room for more than the hours. */
+  .hours .wrap { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; padding-block: 12px 10px; }
+  .hour { min-height: 44px; font-size: 0.8rem !important; }
+  .hour strong { font-stretch: 100%; font-size: inherit; }
+  .hour span { display: none; }
+  .play { position: absolute; right: var(--gutter); bottom: calc(100% + 14px); background: #070a1ac7; }
+  .bright .play { background: #ffffffc7; }
   .clock { font-size: 5.4rem; }
   .plan { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .wires { width: 100px; height: 72px; margin-left: 24px; }
@@ -458,6 +554,7 @@ footer a:hover { color: var(--ink); text-decoration-color: var(--violet); }
   .screen img:first-child { height: 440px; border-right: 0; border-radius: 14px 0 0 14px; object-fit: cover; object-position: 41% 0; }
   .screen .then { right: auto; left: 50%; width: 232px; margin-left: calc(-116px - var(--gutter) / 2); }
   .yours li { grid-template-columns: minmax(0, 1fr); }
+  .vault { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .printed { padding: 0 24px 70px; }
   footer .wrap { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   footer .wrap > div { grid-column: 1 / -1; }

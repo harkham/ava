@@ -133,7 +133,7 @@ function scenes(t: Text): Scene[] {
           <p class="call-head"><strong>${t('The Blue Olive', 'L’Olive bleue')}</strong> <span class="timer" aria-hidden="true">0:41</span></p>
           <ol class="said">${SAID.map(([at, who, en, fr]) => `<li class="${who}" data-at="${at}"><span>${who === 'ava' ? 'Ava' : t('The restaurant', 'Le restaurant')}, ${clock(at)}</span>${t(en, fr)}</li>`).join('')}</ol>
         </div>
-        <div class="report"><p><strong>${t('The table is booked: Friday at 8:30 pm, for four, on the terrace.', 'La table est réservée : vendredi à 20 h 30, pour quatre, en terrasse.')}</strong> ${t('8 pm was full.', 'À 20 h, c’était complet.')}</p><p class="soft">${t('41 seconds on the phone, $0.08', '41 secondes au téléphone, 0,08 $')} ${again}</p></div>`,
+        <div class="report"><p><strong>${t('The table is booked: Friday at 8:30 pm, for four, on the terrace.', 'La table est réservée : vendredi à 20 h 30, pour quatre, en terrasse.')}</strong> ${t('8 pm was full.', 'À 20 h, c’était complet.')}</p><p class="soft">${t('41 seconds on the phone, $0.08. An ElevenLabs voice on a Twilio line, with your own accounts.', '41 secondes au téléphone, 0,08 $. Une voix ElevenLabs sur une ligne Twilio, avec tes propres comptes.')} ${again}</p></div>`,
         declined: `<p>${t('Declined. Ava called no one.', 'Refusé. Ava n’a appelé personne.')} ${again}</p>`,
       },
     },
@@ -338,6 +338,13 @@ export function page(language: SiteLanguage, version: string): string {
       t(
         'Your phone needs an HTTPS address: a private one with Tailscale, which opens nothing to the internet, or your own domain. Ava then installs as an app, on Android and iPhone.',
         'Il faut une adresse en HTTPS : une adresse privée avec Tailscale, qui n’ouvre rien sur internet, ou ton propre domaine. Ava s’installe ensuite comme une application, sur Android et iPhone.',
+      ),
+    ],
+    [
+      t('How can Ava make phone calls?', 'Comment Ava peut-elle téléphoner ?'),
+      t(
+        'It is optional. ElevenLabs gives the voice, Twilio the number and the SMS, with your own accounts: they bill you directly. You set a monthly budget and the countries she may call, and nobody can call her. An ElevenLabs voice can also read her answers aloud in the chat.',
+        'C’est facultatif. ElevenLabs donne la voix, Twilio le numéro et les SMS, avec tes propres comptes : ils te facturent directement. Tu fixes un budget par mois et les pays autorisés, et personne ne peut l’appeler. Une voix ElevenLabs peut aussi lire ses réponses dans le chat.',
       ),
     ],
     [

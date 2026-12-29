@@ -82,6 +82,9 @@ Covered by the automated tests, but not yet, or only partly, tried with the real
 
 ## Platform
 
+- [ ] **Corrections that last**: an accepted correction is tried once, then never checked again. Keep it as a reference case
+      (the recorded data of the run, and one sentence that can be checked), and replay it whenever the agent's instructions
+      or model change, so that Ava says when an old mistake comes back.
 - [ ] Easier to connect for someone without a Google Cloud project: Gmail with an app password (the server names already
       filled in), and a calendar through its secret iCal address, read only.
 - [ ] A backup that does not need Google Drive (a local folder, or a file to download).

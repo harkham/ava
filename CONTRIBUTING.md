@@ -12,6 +12,9 @@ The project works in English: code, documentation, commits, pull requests, comme
 in French, and [a few names](docs/development.md#names-that-stay-in-french) stay in French because they are stored in
 databases.
 
+The README and the installation guide also exist in French (`README.fr.md`, `docs/installation.fr.md`): change both
+versions together.
+
 The interface is available in English and French, and every text needs both. To write one, or to add a language, see
 [docs/languages.md](docs/languages.md).
 

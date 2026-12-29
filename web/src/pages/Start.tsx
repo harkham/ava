@@ -8,11 +8,12 @@ import { Markdown } from '../markdown';
 import { currentSubscription, deviceIdOf, deviceLabel, onPhone, pushSupported, subscribe, useInstall } from '../push';
 import { qrCode } from '../qr';
 import { t, tr } from '../language';
+import { DOCS } from '../version';
 
 const STEPS = ['key', 'phone', 'agent'] as const;
 type Step = (typeof STEPS)[number];
 const LABELS: Record<Step, string> = { key: t('Model'), phone: t('Phone'), agent: t('Agent') };
-const HTTPS_GUIDE = 'https://github.com/harkham/ava/blob/main/docs/installation.md#an-https-address';
+const HTTPS_GUIDE = DOCS + t('installation.md#an-https-address');
 
 export function StartPage({ param, onChange }: { param?: string; onChange: () => void }) {
   // Also how the page learns that the phone has just subscribed.

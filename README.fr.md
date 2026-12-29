@@ -98,7 +98,7 @@ options vont plus loin : tous les appels du chat partent ainsi, même vers un nu
 vers ton propre numéro partent tout seuls, pour un résumé du jour ou une alerte.
 
 Il te faut tes propres comptes [ElevenLabs](https://elevenlabs.io) et [Twilio](https://www.twilio.com), qui te facturent
-directement : [comment les relier](docs/installation.md#calls-and-sms).
+directement : [comment les relier](docs/installation.fr.md#appels-et-sms).
 
 ### Tu gardes la main
 
@@ -149,7 +149,7 @@ Sans Docker, avec Node 24 et git : `git clone https://github.com/harkham/ava.git
 dossier.
 
 Les horaires demandent qu'Ava tourne en continu, et les notifications du téléphone une adresse en HTTPS : privée avec
-Tailscale, ou un serveur avec un domaine. Le [guide d'installation](docs/installation.md#an-https-address) explique les
+Tailscale, ou un serveur avec un domaine. Le [guide d'installation](docs/installation.fr.md#une-adresse-en-https) explique les
 deux, avec Google Drive, le mail, l'agenda, les appels et les SMS, la voix, les sauvegardes, les mises à jour et les
 variables d'environnement.
 
@@ -167,9 +167,9 @@ Pour signaler une faille : [SECURITY.md](SECURITY.md).
 
 ## Documentation
 
-Les captures et le reste de la documentation sont en anglais :
+Le guide d'installation est en français. Les captures et le reste de la documentation sont en anglais :
 
-- [Installation](docs/installation.md) : installer, connecter tes services, sauvegarder, mettre à jour, configurer
+- [Installation](docs/installation.fr.md) : installer, connecter tes services, sauvegarder, mettre à jour, configurer
 - [Fonctionnement](docs/how-it-works.md) : chaque fonction, ses règles et ses limites
 - [Développement](docs/development.md) : les commandes, les harnais, l'organisation du code
 - [Langues](docs/languages.md) : les traductions, et comment ajouter une langue

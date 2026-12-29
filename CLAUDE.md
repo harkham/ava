@@ -51,8 +51,9 @@ the background, and stop it when you have finished looking. It uses ports 3000 a
   work on a phone.
 - The website (`site/page.ts`) also says what Ava does: update it when one of the features it shows changes.
 - A change in behavior comes with a test in `test/`. The README and `docs/how-it-works.md` follow the features: update
-  them when you change one. `README.md` and `README.fr.md` say the same thing: always change both together. The rest of the
-  documentation exists only in English.
+  them when you change one. `README.md` and `README.fr.md` say the same thing: always change both together. So do
+  `docs/installation.md` and `docs/installation.fr.md` (`test/docs.test.ts` compares their sections, commands and links).
+  The rest of the documentation exists only in English.
 
 ## The repository is public
 

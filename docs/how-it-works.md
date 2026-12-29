@@ -222,7 +222,8 @@ from the same agent for the same task, line by line and without Claude. Formatti
   `Authorization: Bearer <key>` header (a phone shortcut, a form, another service). The agent receives its usual task, and
   what was sent (text or JSON, 64 KB at most) as data, never as its task. The response only gives the run number. There is
   one key per agent, shown only when it is created (Ava keeps just its fingerprint), and a new key replaces the old one. An
-  unknown agent, a missing key and a wrong key all give the same 401 (`src/api-hooks.ts`). If you put authentication in
+  unknown agent, a missing key and a wrong key all give the same 401, and an agent that is already working or has reached
+  its cap a 409 (`src/api-hooks.ts`). If you put authentication in
   front of Ava, `/hooks/` must get through without it ([deploy/README.md](../deploy/README.md)).
 - **For another agent**: Ava (the chat) hands tasks to several agents at the same time (two for the same agent still run
   one after the other).
@@ -935,7 +936,7 @@ notification at the end, or with the message of the day if it is about to arrive
 and the Notifications page counts how many times it came back. That page can be filtered by topic.
 
 **On the home screen**, the icon shows the number of pending decisions, if the phone allows it. A long press on it offers
-shortcuts: [Talk to Ava](#voice-conversation), Today, Approvals.
+shortcuts: [Talk to Ava](#voice-conversation), Today, Approvals, Chat.
 
 **Sharing to Ava**: once the app is installed on Android, Ava is in the “Share” list of the other apps: a page, some
 text, photos, PDFs, text files. What you share waits in the message box of a new conversation, with three usual requests
@@ -1004,7 +1005,7 @@ The heart of a harness, simplified (the complete standard one also handles think
 
 ```ts
 export default defineHarness({
-  name: 'Standard',
+  name: 'Model',
   description: 'The standard loop…',
   tools: [...notebookTools],
   defaults: { effort: 'medium', task: 'Do your usual work.' },

@@ -377,6 +377,9 @@ export const fr = {
   'You have version {current}.': 'Tu as la version {current}.',
   'What’s new': 'Les nouveautés',
   'How to update': 'Comment mettre à jour',
+  // The sections of the installation guide that the interface opens (docs/), checked by test/docs.test.ts.
+  'installation.md#updating': 'installation.fr.md#mettre-à-jour',
+  'installation.md#an-https-address': 'installation.fr.md#une-adresse-en-https',
   'Hide until the next version': 'Masquer jusqu’à la prochaine version',
   // pages/Approvals.tsx
   'It leaves in {n} second.': 'Départ dans {n} seconde.',
@@ -1269,7 +1272,7 @@ export const fr = {
   'Choose this folder': 'Choisir ce dossier',
   '<strong>Keep the vault key somewhere other than the server</strong> (HIVE_VAULT_KEY, or the data/vault.key file): without it, a backup cannot be read.': '<strong>Garde la clé du coffre ailleurs que sur le serveur</strong> (HIVE_VAULT_KEY, ou le fichier data/vault.key) : sans elle, une sauvegarde est illisible.',
   'What is kept, and for how long': 'Ce qui est gardé, et combien de temps',
-  'The database (agents, notebook, conversations, history, vault), the agents’ instructions and the Files space. Ava keeps the last 7 backups, then one per week for a month. On the 1st of the month, she restores the latest one separately, to check that it works. To restore: docs/installation.md, “Backups”.': 'La base (agents, carnet, conversations, historique, coffre), les consignes des agents et l’espace Fichiers. Ava garde les 7 dernières sauvegardes, puis une par semaine pendant un mois. Le 1er du mois, il restaure la dernière à part, pour vérifier qu’elle sert. Pour restaurer : docs/installation.md, « Backups ».',
+  'The database (agents, notebook, conversations, history, vault), the agents’ instructions and the Files space. Ava keeps the last 7 backups, then one per week for a month. On the 1st of the month, she restores the latest one separately, to check that it works. To restore: docs/installation.md, “Backups”.': 'La base (agents, carnet, conversations, historique, coffre), les consignes des agents et l’espace Fichiers. Ava garde les 7 dernières sauvegardes, puis une par semaine pendant un mois. Le 1er du mois, elle restaure la dernière à part, pour vérifier qu’elle sert. Pour restaurer : docs/installation.fr.md, « Sauvegardes ».',
   'Changing it signs out the other devices': 'Le changer déconnecte les autres appareils',
   'Password changed: the other devices are signed out.': 'Mot de passe changé : les autres appareils sont déconnectés.',
   'Current password': 'Mot de passe actuel',

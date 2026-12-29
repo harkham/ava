@@ -3,7 +3,9 @@ import { t } from './language';
 declare const __VERSION__: string;
 declare const __COMMIT__: string;
 
-export const HOW_TO_UPDATE = 'https://github.com/harkham/ava/blob/main/docs/installation.md#updating';
+/** Where the documentation is read. The page and its section go through t(): the installation guide is translated. */
+export const DOCS = 'https://github.com/harkham/ava/blob/main/docs/';
+export const HOW_TO_UPDATE = DOCS + t('installation.md#updating');
 
 export function BuildInfo({ update }: { update?: { version: string; url: string } | null }) {
   const label = __VERSION__ === '0.0.0' ? t('Development') : 'v' + __VERSION__;

@@ -102,8 +102,8 @@ Covered by the automated tests, but not yet, or only partly, tried with the real
       the agent again with that harness and copy its role).
 - [ ] Steps in a row are written in the role of one agent. If that is not enough one day: let an agent hand tasks to the
       agents you choose (today, only Ava can, in the chat), and let a run wait for your decision on an action.
-- [ ] Remove the corrected AppArmor profile from `deploy/` when k3s ships containerd's fix
-      ([k3s-io/k3s#15079](https://github.com/k3s-io/k3s/issues/15079)).
+- [ ] Remove the corrected AppArmor profile from `deploy/`: k3s ships containerd's fix since v1.37.4 and v1.36.8. First
+      update k3s on the servers that use it, and check that signals work without it.
 
 ## Agents to build
 

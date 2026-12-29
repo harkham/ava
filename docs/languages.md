@@ -86,7 +86,9 @@ With Spanish as an example:
    `src/core/language.ts`. `npm run typecheck` asks for them.
 4. **The roles included**: `instructions.es.md` next to each `instructions.md`, in `agents/*/` and `harnesses/modele/`. Keep
    `NOM_AGENT` and `DESCRIPTION_AGENT` in the latter. If a file is missing, the role stays in English.
-5. Run `npm run check`, then `npm run preview` to look at the pages, on a phone too: a longer word can overflow.
+5. **The installation guide**, if you translate it: `docs/installation.es.md`. The `installation.md#…` keys of the interface
+   are the sections it links to: give those of your translation, or keep the English ones.
+6. Run `npm run check`, then `npm run preview` to look at the pages, on a phone too: a longer word can overflow.
 
 The language then appears in Settings, on the first sign-in screen, and for a browser set to that language.
 

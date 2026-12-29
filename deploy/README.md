@@ -19,7 +19,8 @@ server, pushes it to the server's local registry (`localhost:5000`), then applie
 > ssh my-server "KUBECONFIG=~/.kube/config kubectl -n hive logs deploy/hive | grep -E 'sign-in code|première connexion' | tail -1"
 > ```
 >
-> Forgotten password: `kubectl -n hive exec deploy/hive -- node src/forgot-password.ts`, then the new code.
+> Forgotten password: `kubectl -n hive exec deploy/hive -- node src/forgot-password.ts`, then open Ava: the new code is
+> printed in the logs.
 
 ### Starting an agent from outside
 
@@ -93,7 +94,7 @@ only need a clone of this repository and SSH access to the server.
 - **Your domain** pointing to the server, and ports 80 and 443 open from the Internet: Let's Encrypt checks the domain on
   port 80.
 - **Memory**: the limit of Ava's container is 1 GiB (including the MCP servers she starts).
-- **On Ubuntu 26.04**, the corrected AppArmor profile: see
+- **On Ubuntu 26.04**, k3s v1.37.4 or later (v1.36.8 for the 1.36 series): see
   [Signals denied in containers](#signals-denied-in-containers-ubuntu-2604) below.
 
 ## Once only
@@ -127,27 +128,29 @@ only need a clone of this repository and SSH access to the server.
 
 ### Signals denied in containers (Ubuntu 26.04)
 
-On Ubuntu 26.04 (kernel 7.0.0-41 and later), the AppArmor profile that k3s's containerd (v1.37.2 and earlier) applies to
-containers denies any signal between processes of the same container: `kill` returns EACCES. A process that was started then
-only stops with its container, and a database may no longer start. The kernel log shows it:
+On Ubuntu 26.04 (kernel 7.0.0-41 and later), the AppArmor profile that k3s applied to containers until v1.37.3 denies any
+signal between processes of the same container: `kill` returns EACCES. A process that was started then only stops with its
+container, and a database may no longer start. The kernel log shows it:
 
 ```bash
 ssh my-server 'journalctl -k --since -1h | grep DENIED | grep operation=\"signal\" | grep cri-containerd'
 ```
 
-This is fixed in containerd ([#14487](https://github.com/containerd/containerd/pull/14487), v2.4.3), but not yet in k3s
-([k3s-io/k3s#15079](https://github.com/k3s-io/k3s/issues/15079)). In the meantime,
-`deploy/apparmor/cri-containerd.apparmor.d` is the profile containerd generates, plus the two rules of the fix. Installed in
-`/etc/apparmor.d`, it is loaded when the machine starts, before k3s, and containerd does not replace a profile that is
-already loaded. Reloading it also fixes running containers, without a restart:
+**k3s v1.37.4 and v1.36.8 fix it**, with containerd v2.3.8
+([#14590](https://github.com/containerd/containerd/pull/14590)). Update k3s, then restart the machine: containerd does not
+replace a profile that is already loaded.
+
+If you cannot update k3s yet, `deploy/apparmor/cri-containerd.apparmor.d` is the profile the previous containerd generated,
+plus the two rules of the fix. Installed in `/etc/apparmor.d`, it is loaded when the machine starts, before k3s. Reloading it
+also fixes running containers, without a restart:
 
 ```bash
 scp deploy/apparmor/cri-containerd.apparmor.d my-server:
 ssh -t my-server 'sudo install -m 644 ~/cri-containerd.apparmor.d /etc/apparmor.d/ && sudo apparmor_parser -r /etc/apparmor.d/cri-containerd.apparmor.d'
 ```
 
-When k3s ships a fixed containerd, delete `/etc/apparmor.d/cri-containerd.apparmor.d`: at the next startup, containerd will
-load its own profile again.
+If you installed it, delete `/etc/apparmor.d/cri-containerd.apparmor.d` when you update k3s, before restarting the machine.
+Otherwise it stays in place of containerd's own profile, which now also blocks two kinds of sockets (AF_ALG and AF_VSOCK).
 
 ## For each version
 

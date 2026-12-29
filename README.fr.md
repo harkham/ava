@@ -14,6 +14,7 @@
 </p>
 
 <p align="center">
+  <a href="https://harkham.github.io/ava/fr/">Site</a> ·
   <a href="#ce-que-fait-ava">Ce que fait Ava</a> ·
   <a href="#démarrer">Démarrer</a> ·
   <a href="#sécurité-et-données">Sécurité</a> ·

@@ -17,6 +17,7 @@ and a React interface (Vite) in `web/`. The README presents the features, `docs/
 - `npm run restore -- <.enc file> <new folder>`: restore a backup separately and check it.
 - `npm run screenshots`: retake the README screenshots (`docs/*.jpg`) on a throwaway Ava, with made-up data
   (`scripts/screenshots-data.ts`), a fake Claude and headless Chrome. Look at the images before committing them.
+- `npm run site`: build the website (`site/`, in English and French) and serve it on http://localhost:4173/ava/.
 - `npm run demo`: record the README animation (`docs/demo.webp`) again, on the same Ava. Needs `img2webp` (WebP tools).
 
 ## Seeing the result
@@ -48,6 +49,7 @@ the background, and stop it when you have finished looking. It uses ports 3000 a
 - No new dependency unless it is needed: a lot is written with Node alone (reading .docx files with zlib, for example).
 - The interface: a single stylesheet (`web/src/styles.css`), shared components in `web/src/lib.tsx`. Every page must also
   work on a phone.
+- The website (`site/page.ts`) also says what Ava does: update it when one of the features it shows changes.
 - A change in behavior comes with a test in `test/`. The README and `docs/how-it-works.md` follow the features: update
   them when you change one. `README.md` and `README.fr.md` say the same thing: always change both together. The rest of the
   documentation exists only in English.

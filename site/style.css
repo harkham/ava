@@ -1,0 +1,324 @@
+/*
+ * The website of Ava. A day goes by as you scroll: night, dawn in the violet of the logo, daylight, dusk in its blue,
+ * night again. The colors are those of Ava's own palette (web/src/styles.css), dark at night and light by day.
+ * Two themes, set by .night and .daylight: nothing else decides a color.
+ */
+
+@font-face {
+  font-family: Archivo;
+  src: url('fonts/archivo.woff2') format('woff2');
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('fonts/jetbrains-mono.woff2') format('woff2');
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+:root {
+  --night: #0a0d20;
+  --violet: #b7a4ff;
+  --blue: #78caff;
+  --day: #f3f4fc;
+  --gutter: clamp(20px, 5vw, 72px);
+  --space: clamp(88px, 12vw, 172px);
+}
+.night {
+  color-scheme: dark;
+  --paper: var(--night);
+  --card: #181c36;
+  --sunken: #10132a;
+  --ink: #eceefb;
+  --muted: #a6accd;
+  --line: #4e5374;
+  --accent: var(--violet);
+  background: var(--paper);
+  color: var(--ink);
+}
+.daylight {
+  color-scheme: light;
+  --paper: var(--day);
+  --card: #ffffff;
+  --sunken: #e2e4f2;
+  --ink: #10132a;
+  --muted: #4c5275;
+  --line: #adb2d0;
+  --accent: #5e3fc1;
+  overflow-x: clip;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+* { box-sizing: border-box; }
+html { background: var(--night); scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font: 400 clamp(1.0625rem, 0.98rem + 0.35vw, 1.25rem)/1.55 Archivo, 'Helvetica Neue', Arial, sans-serif;
+}
+h1, h2, h3, p, dl, dd, ol, ul, pre { margin: 0; padding: 0; }
+h1, h2, h3, .hour, .brand { font-stretch: 125%; text-wrap: balance; }
+h2 { font-size: clamp(1.75rem, 1.2rem + 2.1vw, 2.9rem); font-weight: 620; line-height: 1.08; letter-spacing: -0.03em; }
+h3 { font-size: 1.15rem; font-weight: 620; line-height: 1.25; letter-spacing: -0.015em; }
+p { text-wrap: pretty; }
+a { color: inherit; text-decoration-color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 0.25em; }
+a:hover { text-decoration-thickness: 2px; }
+img { display: block; width: 100%; height: auto; }
+code, pre { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+
+.wrap { max-width: 1400px; margin-inline: auto; padding-inline: var(--gutter); }
+.skip { position: absolute; left: -9999px; }
+.skip:focus { left: var(--gutter); top: 12px; z-index: 2; padding: 8px 14px; background: var(--day); color: var(--night); }
+
+.button, .outline {
+  display: inline-block;
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 620;
+  line-height: 1.2;
+  padding: 0.8em 1.15em;
+  border: 1.5px solid transparent;
+  border-radius: 10px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.button { background: #aa94ff; color: var(--night); }
+.button:hover { background: #c3b3ff; }
+.outline { background: none; border-color: var(--line); color: var(--ink); }
+.outline:hover { border-color: var(--accent); }
+
+/* ---- The top */
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-block: 26px; }
+.brand { display: inline-flex; align-items: center; gap: 0.45em; font-size: 1.6rem; font-weight: 640; letter-spacing: -0.03em; text-decoration: none; }
+.logo { height: 0.86em; }
+nav { display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 1.0625rem; }
+nav a { text-decoration-color: transparent; }
+nav a:hover { text-decoration-color: var(--accent); }
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 500px);
+  gap: 48px clamp(32px, 5vw, 88px);
+  align-items: center;
+  min-height: min(820px, calc(100svh - 90px));
+  padding-block: 32px 72px;
+}
+h1 { font-size: clamp(2.7rem, 1.1rem + 5.2vw, 5.8rem); font-weight: 660; line-height: 0.98; letter-spacing: -0.05em; }
+/* The French title is longer: a little smaller, it keeps four lines. */
+h1:lang(fr) { font-size: clamp(2.4rem, 1rem + 4.2vw, 4.7rem); }
+h1 span { display: block; }
+h1 span + span { margin-top: 0.22em; }
+.lede { margin-top: 1.5em; max-width: 34em; color: var(--muted); font-size: 1.1em; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; margin-top: 2em; }
+
+/* ---- The request: it waits for a yes or a no. The panes share one cell, so the page never moves. */
+
+.request {
+  display: grid;
+  background: var(--card);
+  border: 1.5px solid #6f65ad;
+  border-radius: 20px;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+}
+.pane { grid-area: 1 / 1; padding: clamp(20px, 2.4vw, 30px); min-width: 0; }
+.pane:focus { outline: none; }
+.request h2 { margin-top: 0.7em; font-size: clamp(1.3rem, 1.1rem + 0.7vw, 1.6rem); font-stretch: 112%; line-height: 1.22; letter-spacing: -0.02em; }
+.request code { padding: 0.15em 0.4em; border-radius: 6px; background: var(--night); font-size: 0.9em; }
+.request dl { margin-top: 1.3em; padding: 16px 18px; border-radius: 12px; background: #222849; }
+.request dt { color: var(--muted); font-size: 0.94em; }
+.request dd + dt { margin-top: 0.8em; }
+.decide { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 1.5em; }
+.aside { margin-top: 16px; color: var(--muted); font-size: 1rem; text-align: center; }
+
+.js .pane { visibility: hidden; opacity: 0; }
+.js .request:not([data-state]) .ask,
+.js [data-state='call'] .call,
+.js [data-state='declined'] .declined { visibility: visible; opacity: 1; transition: opacity 0.25s; }
+/* Without JavaScript: the request, then what came of it. */
+html:not(.js) .request { display: block; }
+html:not(.js) :is(.declined, .decide, .again, .aside, [data-copy]) { display: none; }
+
+.call { display: flex; flex-direction: column; height: 0; min-height: 100%; }
+html:not(.js) .call { height: auto; border-top: 1px solid var(--line); }
+.call .who { display: flex; justify-content: space-between; }
+.timer { color: var(--blue); font-weight: 620; font-variant-numeric: tabular-nums; }
+/* As live captions: the latest line at the bottom, the older ones fading at the top. */
+.said {
+  flex: 1;
+  min-height: 0;
+  margin-top: 14px;
+  overflow-y: auto;
+  list-style: none;
+  mask-image: linear-gradient(transparent, #000 28px);
+  scrollbar-width: none;
+}
+.said::before { content: ''; display: block; height: 28px; }
+.said li { padding: 0 0 14px 14px; border-left: 0; position: relative; }
+.said li::before { content: ''; position: absolute; left: 0; top: 0.25em; bottom: 18px; width: 3px; border-radius: 2px; background: var(--line); }
+.said .ava::before { background: var(--violet); }
+.said span { display: block; color: var(--muted); font-size: 0.92em; font-variant-numeric: tabular-nums; }
+.js .said li:not(.heard) { display: none; }
+.js .said li.heard { animation: heard 0.35s ease-out; }
+@keyframes heard { from { opacity: 0; transform: translateY(8px); } }
+.report { padding-top: 14px; border-top: 1px solid var(--line); }
+.js .report:not(.ready) { display: none; }
+.cost { margin-top: 6px; color: var(--muted); }
+.again { padding: 0; border: 0; background: none; font: inherit; color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 0.25em; cursor: pointer; margin-left: 0.8em; }
+.declined { align-self: center; }
+.declined h2 { margin-top: 0; }
+.declined p { margin-top: 1em; color: var(--muted); }
+
+/* One movement when the page opens: the request arrives. */
+@media (prefers-reduced-motion: no-preference) {
+  .js .try { animation: arrive 0.9s 0.45s cubic-bezier(0.2, 0.9, 0.25, 1) backwards; }
+  @keyframes arrive { from { opacity: 0; transform: translateY(56px) scale(0.96); } }
+}
+
+/* ---- The hours. Their color goes from the violet of the morning to the blue of the evening, as in the logo. */
+
+.hour {
+  display: block;
+  margin-left: -0.05em;
+  font-size: clamp(4.4rem, 1rem + 12.4vw, 12.6rem);
+  font-weight: 260;
+  line-height: 0.8;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  color: var(--at, var(--accent));
+}
+.entry { padding-block: calc(var(--space) / 2); }
+.entry .text h2 { margin-top: 0.85em; }
+.entry .text p { margin-top: 1.1em; max-width: 33em; color: var(--muted); }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 32px clamp(32px, 5vw, 80px); color: var(--muted); }
+.columns h3 { color: var(--ink); margin-bottom: 0.5em; }
+
+/* The quiet hours of the night: the hour and a few words. */
+.small { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 32px clamp(32px, 6vw, 96px); align-items: end; }
+.small .text h2 { margin-top: 0; }
+
+/*
+ * Many stops, taken on a smooth curve between a few colors: with only these, the eye sees a band at each one. The sun is
+ * Ava's cell: it rises on the left, where the morning begins, and sets on the right.
+ */
+.sky { position: relative; height: clamp(440px, 80vh, 820px); overflow: clip; }
+.dawn { background: linear-gradient(#0a0d20, #0b0e24 5%, #0f1130 10%, #161540 15%, #1e1a54 20%, #282068 25%, #33287a 30%, #40328c 35%, #5240a1 40%, #6650b7 45%, #7a60ce 50%, #8c71e2 55%, #9b82f2 60%, #ab95fa 65%, #baa8fd 70%, #c8b9fe 75%, #d3c8ff 80%, #dfd7ff 85%, #e9e5fe 90%, #f0f0fd 95%, #f3f4fc); }
+.dusk { background: linear-gradient(#f3f4fc, #edf3fd 5%, #dff0fe 10%, #cbeaff 15%, #b7e3ff 20%, #a6dbff 25%, #96d1fe 30%, #83c5fd 35%, #70b8f8 40%, #5da9f0 45%, #4d98e3 50%, #4083d2 55%, #356cbf 60%, #2c57ac 65%, #24459a 70%, #1d3685 75%, #16296a 80%, #111d4f 85%, #0e1537 90%, #0b0f26 95%, #0a0d20); }
+.sky::after {
+  content: '';
+  position: absolute;
+  bottom: 21%;
+  left: calc(max(0px, (100% - 1400px) / 2) + var(--gutter));
+  width: clamp(130px, 17vw, 250px);
+  aspect-ratio: 0.866;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: linear-gradient(#ffffff, #ffffff66);
+}
+.dusk::after { left: auto; right: calc(max(0px, (100% - 1400px) / 2) + var(--gutter)); bottom: 40%; background: linear-gradient(#ffffff, #ffffff40); }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .sky::after { animation: rise linear both; animation-timeline: view(); }
+    .dusk::after { animation-name: set; }
+    @keyframes rise { from { transform: translateY(75%); opacity: 0; } 45% { opacity: 1; } to { transform: translateY(-65%); } }
+    @keyframes set { from { transform: translateY(-65%); } 55% { opacity: 1; } to { transform: translateY(75%); opacity: 0; } }
+  }
+}
+
+.shot img, .phone img { border: 1.5px solid var(--line); }
+.shot img { border-radius: 16px; }
+.phone { max-width: 390px; }
+.phone img { border-radius: 38px; }
+
+.news { --at: #6d45c9; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px clamp(32px, 5vw, 80px); align-items: center; }
+/* The screen goes out through the right edge of the page. */
+.bleed img { width: 1080px; max-width: none; }
+
+.morning { --at: #5e3fc1; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px clamp(32px, 6vw, 96px); align-items: center; }
+.morning .phone { justify-self: center; }
+
+.chat { --at: #5247c6; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 48px clamp(32px, 5vw, 80px); align-items: start; }
+.chat .text { position: sticky; top: 12vh; }
+.chat .shot { justify-self: end; max-width: 760px; }
+
+.voice-of { --at: #434fc9; }
+.quote { margin: 0.55em 0 0.75em; font-size: clamp(2.1rem, 0.9rem + 5.4vw, 6.2rem); font-weight: 660; line-height: 1; letter-spacing: -0.05em; }
+.voice-of .columns { max-width: 62rem; }
+
+.outage { --at: #3459ce; }
+.outage .text { max-width: 60rem; }
+/* Whole before the cut, dashed during the pause, whole again. The length of each part follows the time that passes. */
+.line { display: grid; grid-template-columns: 1fr 1.7fr 1fr; margin-top: clamp(40px, 6vw, 80px); list-style: none; }
+.line li { position: relative; padding: 30px 28px 0 0; color: var(--muted); }
+.line li::before { content: ''; position: absolute; inset: 0 0 auto; border-top: 4px solid var(--at); }
+.line li::after { content: ''; position: absolute; left: 0; top: -8px; width: 17px; height: 20px; background: var(--at); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.line :is(.cut, .paused)::before { border-top-style: dashed; border-color: var(--line); }
+.line .cut::after { background: #bc2442; }
+.line time { display: block; color: var(--ink); font-stretch: 125%; font-size: 1.5rem; font-weight: 400; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.line strong { display: block; margin-top: 0.3em; color: var(--ink); font-weight: 620; }
+
+.improve { --at: #8fb9ff; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px clamp(32px, 6vw, 96px); align-items: end; }
+.change dt { color: var(--muted); font-size: 1.0625rem; }
+.change dd { margin: 0.45em 0 1.9em; font-size: clamp(1.25rem, 1rem + 1vw, 1.7rem); line-height: 1.35; text-wrap: pretty; }
+.change dd:last-child { margin-bottom: 0; }
+.added { padding: 0.75em 0.9em 0.75em 2em; border-radius: 10px; background: #c3e88d1f; color: #dcf3ba; text-indent: -1.1em; }
+.added::before { content: '+'; display: inline-block; width: 1.1em; text-indent: 0; color: #c3e88d; }
+
+.aloud { --at: var(--blue); display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 48px clamp(32px, 6vw, 96px); align-items: center; }
+.aloud .phone { order: 1; justify-self: center; }
+.night .small, .small { --at: var(--violet); }
+
+/* ---- What she can use, then the installation */
+
+.reach { padding-block: var(--space) calc(var(--space) / 2); }
+.list { margin: 0.7em 0 1.4em; max-width: 24em; font-size: clamp(1.7rem, 1rem + 2.7vw, 3.4rem); font-stretch: 112%; font-weight: 340; line-height: 1.16; letter-spacing: -0.035em; color: var(--violet); }
+
+.install { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 40px clamp(32px, 6vw, 96px); padding-block: calc(var(--space) / 2) var(--space); }
+.install > h2 { grid-column: 1 / -1; font-size: clamp(2.7rem, 1.1rem + 5.2vw, 5.8rem); font-weight: 660; line-height: 1; letter-spacing: -0.05em; }
+.terminal { position: relative; margin-block: 1.3em; border: 1.5px solid var(--line); border-radius: 14px; background: var(--sunken); }
+.terminal pre { padding: 22px; overflow-x: auto; font-size: 0.9rem; line-height: 2; }
+.terminal button { margin: 0 22px 20px; padding: 0.5em 0.9em; }
+.steps ol { display: grid; gap: 0.6em; margin-block: 1.5em; padding-left: 1.4em; }
+.steps ol li::marker { color: var(--accent); font-weight: 620; }
+aside h3 { margin-bottom: 0.9em; }
+aside ul { list-style: none; display: grid; gap: 1em; color: var(--muted); }
+
+footer { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 48px; padding-block: 36px 56px; color: var(--muted); font-size: 1rem; }
+footer nav { font-size: 1rem; }
+footer .brand { color: var(--ink); }
+
+/* ---- Smaller screens: one column, the words before the pictures */
+
+@media (max-width: 1020px) {
+  .hero, .news, .morning, .chat, .improve, .aloud, .install, .small { grid-template-columns: minmax(0, 1fr); }
+  .hero { min-height: 0; padding-top: 40px; }
+  .try { max-width: 560px; }
+  .chat .text { position: static; }
+  .chat .shot { justify-self: start; }
+  .morning .phone, .aloud .phone { order: 1; justify-self: start; }
+  .small { gap: 28px; }
+}
+@media (max-width: 720px) {
+  .top { flex-wrap: wrap; gap: 10px 24px; padding-block: 20px; }
+  .top nav { gap: 6px 20px; }
+  .shot, .phone { max-width: 330px; }
+  .shot img, .bleed img { width: 100%; border-radius: 34px; }
+  .phone img { border-radius: 34px; }
+  .sky { height: 62vh; }
+  /* The line of time stands up. */
+  .line { grid-template-columns: 1fr; }
+  .line li { padding: 0 0 34px 34px; }
+  .line li::before { inset: 0 auto 0 7px; border-top: 0; border-left: 4px solid var(--at); }
+  .line :is(.cut, .paused)::before { border-left-style: dashed; }
+  .line li::after { top: 4px; }
+  .line .back { padding-bottom: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .js .said li.heard { animation: none; }
+  .js .pane { transition: none !important; }
+}

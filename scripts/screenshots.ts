@@ -1,6 +1,6 @@
 // The README screenshots (docs/*.jpg), retaken with one command:
 //   npm run screenshots
-//   npm run screenshots -- --site      only those of the website (site/images/*.webp)
+//   npm run screenshots -- --site      only those of the website, in both languages (site/images/<language>/*.webp)
 // On a throwaway Ava: a temporary folder (deleted at the end), the made-up data of screenshots-data.ts and a fake
 // Claude, so nothing is billed or sent. The interface is first rebuilt (web/dist, what the server serves), then
 // headless Chrome, driven through its debugging protocol, photographs each page and assembles the phone sheets. It
@@ -9,6 +9,7 @@
 //
 // The pages and their framing are in the lists below: a page that grows is adjusted there.
 import { checkInterface } from './check-interface.ts';
+import { codes, type Language } from '../languages/languages.ts';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -23,6 +24,13 @@ const PASSWORD = 'screenshots-of-ava';
 // The README images: 1600 px wide for the pages, 1500 for the phone sheets.
 const PAGE_WIDTH = 1600;
 const SHEET_WIDTH = 1500;
+
+// The website: one Ava per language, one after the other, since they use the same ports.
+const site = process.argv.find((a) => a.startsWith('--site='))?.slice('--site='.length) as Language | undefined;
+if (process.argv.includes('--site')) {
+  for (const language of codes) execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', import.meta.filename, `--site=${language}`], { cwd: root, stdio: 'inherit' });
+  process.exit();
+}
 
 // The interface as it is in the repository: a version built earlier would show old screens.
 execFileSync(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), 'build', '--config', 'web/vite.config.ts', '--logLevel', 'warn'], {
@@ -44,7 +52,7 @@ Object.assign(process.env, {
   ANTHROPIC_BASE_URL: `http://127.0.0.1:${PORT_CLAUDE}`,
 });
 
-const { FAKE_SERVER_DELAY, fakeClaudeServer, fill, fillForWalkthrough } = await import('./screenshots-data.ts');
+const { FAKE_SERVER_DELAY, fakeClaudeServer, fill, fillForWalkthrough, say } = await import('./screenshots-data.ts');
 await fakeClaudeServer(PORT_CLAUDE);
 const { setPassword } = await import('../src/core/auth.ts');
 await setPassword(PASSWORD);
@@ -53,6 +61,7 @@ const walkthrough = process.argv.includes('--test-interface');
 const { saveUpdateState } = await import('../src/core/hive-settings.ts');
 saveUpdateState(walkthrough ? { latest: '99.0.0', checkedAt: new Date().toISOString() } : { check: false });
 await import('../src/server.ts');
+if (site) await (await import('../src/core/registry.ts')).changeLanguage(site);
 const ids = await fill();
 if (walkthrough) {
   // A Google account, to look at what it may do. Nothing is asked of Google: the walkthrough stops before.
@@ -78,6 +87,8 @@ interface Capture {
   voice?: string;
   /** Only this part of the page. */
   clip?: { x: number; y: number; width: number; height: number };
+  /** How far down the page is scrolled, in pixels. */
+  scroll?: number;
   /** The time given to the page before the photo (after the voice conversation opens, if there is one). */
   wait?: number;
 }
@@ -101,7 +112,7 @@ const pages = [
 ];
 // The question said to Ava, word by word. It is only sent (finish) for the last two screens: each send creates a
 // conversation and runs, which is why the voice comes last (the menu counts the day's runs).
-const question = "window.__voice.words = 'How much did I spend going out?'.split(' ');";
+const question = `window.__voice.words = ${JSON.stringify(say('How much did I spend going out?', 'Combien ai-je dépensé en sorties ?'))}.split(' ');`;
 const sent = `${question} window.__voice.finish = true; window.__voice.hold = true;`;
 // The timings, from the press: “I'm listening” (0.4 s), then the words (0.5 s + 0.28 s per word); the question goes out
 // at about 3.2 s, and each reply of the fake server takes FAKE_SERVER_DELAY (Ava, Spending, then Ava).
@@ -121,17 +132,12 @@ const sheets = [
   { file: 'phone.jpg', screens: ['today', 'approvals', 'calendar'] },
 ];
 
-// The website (site/): light screens for the day, dark ones for the evening, as the page goes from one to the other.
-const forSite = process.argv.includes('--site');
-const sitePages: Capture[] = [
-  { ...page('run', `#/runs/${ids.news}`, 800), theme: 'light' },
-  // The conversation alone, without the menu: the photo of the run already shows it.
-  { ...page('chat', `#/chat/${ids.conversation}`, 1240), theme: 'light', clip: { x: 340, y: 56, width: 840, height: 1070 } },
-];
+// The website (site/): dark screens, as the page. What only the README shows stays in English.
+const sitePages: Capture[] = [page('run', `#/runs/${ids.news}`, 760)];
 const siteScreens: Capture[] = [
-  screen('run-phone', `#/runs/${ids.news}`, { theme: 'light' }),
-  screen('chat-phone', `#/chat/${ids.conversation}`, { theme: 'light' }),
-  screen('daily', '#/daily', { theme: 'light' }),
+  screen('daily', '#/daily'),
+  screen('approvals', '#/approvals', { scroll: 690 }),
+  screen('improvement', `#/improvements/${ids.improvement}`),
   screen('speaking', '#/chat', { voice: sent, wait: 3200 + 3 * FAKE_SERVER_DELAY + 2700 }),
 ];
 
@@ -189,10 +195,14 @@ async function checkOrCapture() {
     // A new address each time: the page reloads in full, even when only the route changes.
     await open(`${ADDRESS}/?capture=${++visit}${c.route}`);
     if (c.voice) {
-      await evaluate(`document.querySelector('[aria-label="Voice conversation"]').click()`);
+      await evaluate(`document.querySelector('[aria-label="${site === 'fr' ? 'Conversation vocale' : 'Voice conversation'}"]').click()`);
       await waitFor(c.wait ?? 0);
       await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: micro });
     } else if (c.wait) await waitFor(c.wait);
+    if (c.scroll) {
+      await evaluate(`scrollTo({ top: ${c.scroll}, behavior: 'instant' })`);
+      await waitFor(300);
+    }
     if (!(await evaluate('document.querySelector("#root")?.innerText.trim()'))) {
       throw new Error(`Empty screen when taking the screenshot “${c.name}”`);
     }
@@ -201,13 +211,13 @@ async function checkOrCapture() {
     return Buffer.from(photo.data, 'base64');
   };
 
-  if (forSite) {
+  if (site) {
     for (const c of [...sitePages, ...siteScreens]) fs.writeFileSync(path.join(images, `${c.name}.webp`), await takeShot(c, c.phone ? 2 : 1.5, 'webp'));
     browser.close();
-    const folder = path.join(root, 'site/images');
+    const folder = path.join(root, 'site/images', site);
     fs.mkdirSync(folder, { recursive: true });
     for (const c of [...sitePages, ...siteScreens]) fs.copyFileSync(path.join(images, `${c.name}.webp`), path.join(folder, `${c.name}.webp`));
-    console.log('Screenshots retaken in site/images/: look at them before committing them.');
+    console.log(`Screenshots retaken in site/images/${site}/: look at them before committing them.`);
     return;
   }
 

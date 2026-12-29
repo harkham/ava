@@ -16,16 +16,17 @@ export function buildSite(folder = path.join(root, 'site/dist')): string {
     fs.copyFileSync(path.join(root, from), path.join(folder, to));
   };
   copy('site/style.css', 'style.css');
-  copy('site/page.js', 'page.js');
+  for (const script of ['ready.js', 'page.js', 'frames.js', 'sign.js', 'day.js', 'hive.js']) copy(`site/${script}`, script);
   copy('web/public/favicon.svg', 'favicon.svg');
   copy('docs/social-preview.jpg', 'images/social-preview.jpg');
   copy('node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2', 'fonts/archivo.woff2');
   copy('node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2', 'fonts/jetbrains-mono.woff2');
-  for (const name of fs.readdirSync(path.join(root, 'site/images'))) copy(`site/images/${name}`, `images/${name}`);
+  fs.cpSync(path.join(root, 'site/images'), path.join(folder, 'images'), { recursive: true });
+  const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { version: string };
   for (const language of LANGUAGES) {
     const file = path.join(folder, language === 'en' ? '' : language, 'index.html');
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, page(language));
+    fs.writeFileSync(file, page(language, version));
   }
   return folder;
 }

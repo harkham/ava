@@ -53,3 +53,32 @@ test('site: the languages have the same structure, and each image a description 
     other.alts.forEach((alt, i) => assert.ok(alt && alt !== english!.alts[i], alt));
   }
 });
+
+test('site: every script that another one imports was built', () => {
+  const scripts = fs.readdirSync(folder).filter((name) => name.endsWith('.js'));
+  assert.ok(scripts.length > 3);
+  for (const name of scripts) {
+    const code = fs.readFileSync(path.join(folder, name), 'utf8');
+    for (const [, imported] of code.matchAll(/^import .* from '\.\/([^']+)';$/gm)) assert.ok(scripts.includes(imported!), `${name}: ${imported}`);
+    // The page allows no style written in the HTML, and no script from elsewhere.
+    assert.doesNotMatch(code, /https?:\/\/|innerHTML/, name);
+  }
+});
+
+test('site: the hive has a scene for each stop of the day', () => {
+  const scenes = [...fs.readFileSync(path.join(root, 'site/day.js'), 'utf8').matchAll(/^ {4}\['(\w+)', async/gm)];
+  for (const { language, html } of pages) assert.equal([...html.matchAll(/<li data-who="[^"]+"><time /g)].length, scenes.length, language);
+});
+
+test('site: the agents to start with are those of the library, with their cap', () => {
+  const library = [...fs.readFileSync(path.join(root, 'src/core/templates.ts'), 'utf8').matchAll(/^ {4}name: '([^']+)',[\s\S]*?^ {4}monthlyBudget: (\d+),/gm)].map(([, name, cap]) => `${name} ${cap}`);
+  const shown = [...pages[0]!.html.matchAll(/<h3>([^<]+)<\/h3><p>[^<]+<\/p><p class="when">[^<]+<span>\$(\d+) a month/g)].map(([, name, cap]) => `${name} ${cap}`);
+  assert.ok(library.length >= 7);
+  assert.deepEqual(shown.toSorted(), library.toSorted());
+});
+
+test('site: the bar goes from one language to the other', () => {
+  const [english, french] = pages.map(({ html }) => /<nav class="languages"[^>]*>(.*?)<\/nav>/.exec(html)![1]!);
+  assert.match(english!, /href="\.\/" lang="en"[^>]* aria-current="page">EN<.*href="fr\/" lang="fr"[^>]*>FR</);
+  assert.match(french!, /href="\.\.\/" lang="en"[^>]*>EN<.*href="\.\/" lang="fr"[^>]* aria-current="page">FR</);
+});

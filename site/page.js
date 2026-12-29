@@ -1,66 +1,158 @@
-// The demo at the top of the website, and the Copy button. Loaded in the head: the class is there before the first
-// paint, and without JavaScript the page shows the request and its call one after the other (style.css).
-document.documentElement.classList.add('js');
+// What moves on the website: the window at the top, where you answer a real request, the sign that follows it (sign.js),
+// the day of the agents (day.js), the parts that come to life when they are reached, and the Copy button.
+import { runDay } from './day.js';
+import { createSign } from './sign.js';
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = (selector, from = document) => from.querySelector(selector);
+const $$ = (selector, from = document) => [...from.querySelectorAll(selector)];
+
+// ---- The sign
+
+const canvas = $('#sign');
+const state = $('.state');
+const sign = attempt(() => createSign(canvas));
+if (sign) {
+  const frame = () => {
+    const wide = canvas.clientWidth > 900;
+    // On a phone or a tablet, the sign stands above the title: its middle 210 pixels from the top, 240 pixels high at most.
+    const high = Math.min(240, canvas.clientWidth * 0.57);
+    sign.frame = wide ? { shift: [0.46, -0.02], distance: 7.6, focus: 0.1 } : { shift: [0, 1 - 420 / canvas.clientHeight], distance: (3.83 * canvas.clientHeight) / high, focus: 1.2 };
+  };
+  frame();
+  addEventListener('resize', () => (frame(), calm && sign.settle()));
+  if (calm) sign.settle();
+  else {
+    addEventListener('pointermove', (e) => sign.look((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), { passive: true });
+    new IntersectionObserver(([entry]) => (entry.isIntersecting ? sign.start() : sign.stop())).observe(canvas);
+  }
+}
+
+/** What Ava is doing: the sign and its words follow. */
+function show(what) {
+  sign?.show(what);
+  if (calm) sign?.settle();
+  state.dataset.now = what;
+  state.textContent = state.dataset[what];
+}
+
+// The bar has no background as long as it is over the sign.
+const bar = $('.top');
+const leave = () => bar.classList.toggle('away', scrollY > 24);
+addEventListener('scroll', leave, { passive: true });
+leave();
+
+// ---- The window: a question, what Ava does, then a request that really waits for an answer
 
 /** The call takes 41 seconds, and is told four times faster. */
 const SPEED = 4;
 const LENGTH = 41;
+const talks = $$('.talk');
+let waiting = [];
+const later = (ms, action) => waiting.push(setTimeout(action, calm ? 0 : ms));
+const stopWaiting = () => {
+  for (const timer of waiting) clearTimeout(timer), clearInterval(timer);
+  waiting = [];
+};
+const parts = (talk) => [...$$('.doing li', talk), $('.says', talk), $('.request', talk)];
 
-document.addEventListener('DOMContentLoaded', () => {
-  const request = document.getElementById('request');
-  const lines = [...request.querySelectorAll('.said li')];
-  const said = request.querySelector('.said');
-  const report = request.querySelector('.report');
-  const timer = request.querySelector('.timer');
-  let ticking = 0;
+function appear(talk, part) {
+  part.classList.add('on');
+  talk.scrollTo({ top: talk.scrollHeight, behavior: calm ? 'auto' : 'smooth' });
+}
 
-  const show = (seconds) => {
-    timer.textContent = `0:${String(seconds).padStart(2, '0')}`;
-    for (const line of lines) {
-      if (Number(line.dataset.at) > seconds || line.classList.contains('heard')) continue;
-      line.classList.add('heard');
-      said.scrollTop = said.scrollHeight;
-    }
-    if (seconds < LENGTH) return;
-    // The report takes room at the bottom: the last words stay in sight.
-    report.classList.add('ready');
-    said.scrollTop = said.scrollHeight;
-  };
-
-  const call = () => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return show(LENGTH);
-    const start = performance.now();
-    show(0);
-    ticking = setInterval(() => {
-      const seconds = Math.min(LENGTH, Math.floor(((performance.now() - start) / 1000) * SPEED));
-      show(seconds);
-      if (seconds === LENGTH) clearInterval(ticking);
-    }, 100);
-  };
-
-  request.addEventListener('click', (event) => {
-    const action = event.target.closest('[data-do]')?.dataset.do;
-    if (!action) return;
-    clearInterval(ticking);
-    if (action === 'again') {
-      delete request.dataset.state;
-      for (const line of lines) line.classList.remove('heard');
-      report.classList.remove('ready');
-      request.querySelector('[data-do="accept"]').focus({ preventScroll: true });
-      return;
-    }
-    request.dataset.state = action === 'accept' ? 'call' : 'declined';
-    // The button that was pressed is gone: the keyboard goes on from what replaced it.
-    request.querySelector(action === 'accept' ? '.call' : '.declined').focus({ preventScroll: true });
-    if (action === 'accept') call();
+function ask(id) {
+  stopWaiting();
+  for (const talk of talks) talk.hidden = talk.id !== `scene-${id}`;
+  for (const button of $$('[data-scene]')) button.setAttribute('aria-pressed', String(button.dataset.scene === id));
+  const talk = talks.find((other) => !other.hidden);
+  delete talk.dataset.answer;
+  for (const part of $$('.on', talk)) part.classList.remove('on');
+  talk.scrollTop = 0;
+  $('.count').hidden = true;
+  show('work');
+  const all = parts(talk);
+  all.forEach((part, i) => later(700 + i * 950, () => appear(talk, part)));
+  later(700 + all.length * 950, () => {
+    $('.count').hidden = false;
+    show('ask');
   });
+}
 
-  for (const button of document.querySelectorAll('[data-copy]')) {
-    const label = button.textContent;
-    button.addEventListener('click', async () => {
-      await navigator.clipboard.writeText(document.getElementById(button.dataset.copy).textContent);
-      button.textContent = button.dataset.done;
-      setTimeout(() => (button.textContent = label), 2000);
-    });
-  }
+function call(talk) {
+  const lines = $$('.said li', talk);
+  const tell = (seconds) => {
+    $('.timer', talk).textContent = `0:${String(seconds).padStart(2, '0')}`;
+    for (const line of lines) if (Number(line.dataset.at) <= seconds && !line.classList.contains('on')) appear(talk, line);
+    if (seconds < LENGTH) return;
+    appear(talk, $('.report', talk));
+    show('done');
+  };
+  if (calm) return tell(LENGTH);
+  const start = performance.now();
+  tell(0);
+  const ticking = setInterval(() => {
+    const seconds = Math.min(LENGTH, Math.floor(((performance.now() - start) / 1000) * SPEED));
+    tell(seconds);
+    if (seconds === LENGTH) clearInterval(ticking);
+  }, 100);
+  waiting.push(ticking);
+}
+
+$('.try').addEventListener('click', (event) => {
+  const chosen = event.target.closest('[data-scene]');
+  if (chosen) return ask(chosen.dataset.scene);
+  const action = event.target.closest('[data-do]')?.dataset.do;
+  if (!action) return;
+  const talk = event.target.closest('.talk');
+  // The button that was pressed goes away: the keyboard goes on from the conversation.
+  talk.focus({ preventScroll: true });
+  if (action === 'again') return ask(talk.id.slice('scene-'.length));
+  stopWaiting();
+  $('.count').hidden = true;
+  talk.dataset.answer = action === 'accept' ? 'accepted' : 'declined';
+  sign?.flash(action === 'accept' ? [0.72, 1, 0.62] : [1, 0.5, 0.58]);
+  if (action === 'accept' && $('.call', talk)) {
+    show('work');
+    call(talk);
+  } else show('done');
+  talk.scrollTo({ top: talk.scrollHeight });
 });
+ask('call');
+
+// ---- The day of the agents
+
+if (!calm) attempt(() => runDay($('#day')));
+
+// ---- The parts that come to life once, when they are reached
+
+const reached = new IntersectionObserver(
+  (entries) => {
+    for (const { isIntersecting, target } of entries) {
+      if (!isIntersecting) continue;
+      target.classList.add('reached');
+      reached.unobserve(target);
+    }
+  },
+  { threshold: 0.35 },
+);
+for (const part of $$('.letter, .rights, .terminal, .plan')) reached.observe(part);
+
+for (const button of $$('[data-copy]')) {
+  const label = button.textContent;
+  button.addEventListener('click', async () => {
+    await navigator.clipboard.writeText($(`#${button.dataset.copy}`).textContent);
+    button.textContent = button.dataset.done;
+    setTimeout(() => (button.textContent = label), 2000);
+  });
+}
+
+/** WebGL can be there and fail all the same (an old driver): the page goes on without the scene. */
+function attempt(action) {
+  try {
+    return action();
+  } catch (error) {
+    console.warn(error);
+    return null;
+  }
+}

@@ -41,6 +41,6 @@ const synthesis = window.speechSynthesis;
 synthesis.getVoices = () => [];
 synthesis.cancel = () => {};
 synthesis.speak = (utterance) => {
-  if (window.__voice.hold && !utterance.text.startsWith('I’m listening')) return;
+  if (window.__voice.hold && !/^(I’m listening|Je t’écoute)/.test(utterance.text)) return;
   setTimeout(() => utterance.onend?.(), 400);
 };

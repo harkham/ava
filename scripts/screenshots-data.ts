@@ -2,11 +2,15 @@
 // conversation with an email waiting for approval, an agent waiting for an answer. Everything is made up: the
 // names, the addresses (example.org) and the amounts. Imported by screenshots.ts once the environment is set (throwaway
 // DATA_DIR, fake Claude): the modules in src/ read their configuration on import.
+//
+// The README images are in English. The website has its images in both languages: what they show is written twice here,
+// side by side, in say(). The language is the one Ava speaks when this file runs.
 import http from 'node:http';
 import { API_KEY_SECRET } from '../src/core/anthropic.ts';
 import { createConversation } from '../src/core/conversations.ts';
 import { db } from '../src/core/db.ts';
 import { improve } from '../src/core/improvements.ts';
+import { language } from '../src/core/language.ts';
 import { createMailAccount } from '../src/core/mail.ts';
 import { addFeedback, createNote, type NoteInput } from '../src/core/notes.ts';
 import { createAgent, getReadyAgent } from '../src/core/registry.ts';
@@ -19,6 +23,9 @@ import type { AgentSettings, BetaMessage, ToolAccess } from '../src/core/types.t
 import { setSecret } from '../src/core/vault.ts';
 
 type Block = Record<string, unknown>;
+
+/** A made-up text, in English and in French. */
+export const say = (en: string, fr: string): string => (language() === 'fr' ? fr : en);
 
 // ---- Claude's replies, written in advance.
 let numero = 0;
@@ -114,10 +121,10 @@ export function fakeClaudeServer(port: number): Promise<void> {
       const m = animation
         ? demo(Array.isArray(last) ? (last as Block[]) : [])
         : !hive
-        ? message([textBlock('Going out in November: €212 for €150 planned, including €96 for the dinner on 21 November.')], 'end_turn')
+        ? message([textBlock(say('Going out in November: €212 for €150 planned, including €96 for the dinner on 21 November.', 'Sorties en novembre : 212 € pour 150 € prévus, dont 96 € pour le dîner du 21 novembre.'))], 'end_turn')
         : result
-          ? message([textBlock('You spent 212 euros going out in November, 62 more than planned, mostly because of the dinner on the 21st.')], 'end_turn')
-          : message([toolUse('agent_spending', { tache: 'The total spent going out in November, compared with the budget.' })], 'tool_use');
+          ? message([textBlock(say('You spent 212 euros going out in November, 62 more than planned, mostly because of the dinner on the 21st.', 'Tu as dépensé 212 euros en sorties en novembre, 62 de plus que prévu, surtout à cause du dîner du 21.'))], 'end_turn')
+          : message([toolUse('agent_spending', { tache: say('The total spent going out in November, compared with the budget.', 'Le total des sorties de novembre, comparé au budget.') })], 'tool_use');
       setTimeout(() => {
         res.writeHead(200, { 'content-type': request.stream ? 'text/event-stream' : 'application/json', 'request-id': 'req_capture' });
         res.end(request.stream ? streamed(m) : JSON.stringify(m));
@@ -160,14 +167,14 @@ export async function fill(): Promise<{ conversation: number; news: number; impr
   createMailAccount({ label: 'Personal', fromAddress: 'me@example.org', fromName: 'Alex', host: 'smtp.example.org', port: 465, security: 'ssl', username: 'me@example.org', password: 'fake', dailyLimit: 20 });
 
   // ---- The agents created on the site, in addition to the three included.
-  const role = (instruction: string) => `${instruction}\n\nAnswer in English, short and concrete. Amounts in euros.\n`;
-  await createAgent({ id: 'news', name: 'News', harness: 'modele', description: 'Every Monday, the week’s news on the topics listed in the notebook: five points, with their sources.', instructions: role('You follow the news on the topics listed in the notebook.') });
-  await createAgent({ id: 'spending', name: 'Spending', harness: 'modele', description: 'Reviews spending: totals by category, comparison with the budget, unusual expenses.', instructions: role('You keep the household accounts.') });
-  await createAgent({ id: 'reports', name: 'Reports', harness: 'modele', description: 'Lays out reviews and reports in a one-page PDF.', instructions: role('You lay out clear documents.') });
+  const role = (instruction: string) => `${instruction}\n\n${say('Answer in English, short and concrete. Amounts in euros.', 'Réponds en français, court et concret. Montants en euros.')}\n`;
+  await createAgent({ id: 'news', name: say('News', 'Actualités'), harness: 'modele', description: say('Every Monday, the week’s news on the topics listed in the notebook: five points, with their sources.', 'Chaque lundi, les actualités de la semaine sur les sujets du carnet : cinq points, avec leurs sources.'), instructions: role(say('You follow the news on the topics listed in the notebook.', 'Tu suis l’actualité des sujets notés dans le carnet.')) });
+  await createAgent({ id: 'spending', name: say('Spending', 'Dépenses'), harness: 'modele', description: say('Reviews spending: totals by category, comparison with the budget, unusual expenses.', 'Fait le point sur les dépenses : totaux par catégorie, comparaison au budget, dépenses inhabituelles.'), instructions: role(say('You keep the household accounts.', 'Tu tiens les comptes de la maison.')) });
+  await createAgent({ id: 'reports', name: say('Reports', 'Rapports'), harness: 'modele', description: say('Lays out reviews and reports in a one-page PDF.', 'Met en page les bilans et les comptes rendus dans un PDF d’une page.'), instructions: role(say('You lay out clear documents.', 'Tu mets en page des documents clairs.')) });
 
   const configure = (id: string, settings: Parameters<typeof saveSettings>[1]) => saveSettings(getReadyAgent(id), settings);
-  configure('news', { enabled: true, schedule: '0 7 * * 1', ownModel: 'claude-sonnet-5-5', task: 'Gather this week’s news.' });
-  configure('spending', { enabled: true, schedule: '0 8 1 * *', ownModel: 'claude-sonnet-5-5', monthlyBudget: 5, task: 'Review last month’s spending.' });
+  configure('news', { enabled: true, schedule: '0 7 * * 1', ownModel: 'claude-sonnet-5-5', task: say('Gather this week’s news.', 'Rassemble les actualités de la semaine.') });
+  configure('spending', { enabled: true, schedule: '0 8 1 * *', ownModel: 'claude-sonnet-5-5', monthlyBudget: 5, task: say('Review last month’s spending.', 'Fais le bilan des dépenses du mois dernier.') });
   configure('reports', { ownModel: 'claude-haiku-5-5' });
   configure('carnet', { enabled: true, schedule: '0 9 * * 0' });
   refreshSchedules();
@@ -191,7 +198,7 @@ export async function fill(): Promise<{ conversation: number; news: number; impr
     start.setHours(7, 30, 4, 0);
     const add = (agent: string, minutes: number, cost: number, seconds: number, status = 'termine') => {
       const at = new Date(start.getTime() + minutes * 60_000);
-      past.run(agent, 'The daily work.', status, status === 'termine' ? 'Done.' : null, cost, at.toISOString(), new Date(at.getTime() + seconds * 1000).toISOString());
+      past.run(agent, say('The daily work.', 'Le travail du jour.'), status, status === 'termine' ? say('Done.', 'Terminé.') : null, cost, at.toISOString(), new Date(at.getTime() + seconds * 1000).toISOString());
     };
     if (day % 7 !== 3) add('news', 0, 0.11 + (day % 5) * 0.035, 70 + day, day === 11 ? 'erreur' : 'termine');
     if (day % 2 === 0) add('spending', 45, 0.06 + (day % 3) * 0.02, 38);
@@ -200,28 +207,28 @@ export async function fill(): Promise<{ conversation: number; news: number; impr
   }
   // This morning's reports, for the message of the day.
   for (const [agent, cost, result] of [
-    ['spending', 0.07, 'On track: €486 this month for a budget of €700.\nOne unusual expense: €64 at the hardware store on the 22nd.'],
-    ['news', 0.18, 'Web accessibility: the new contrast criteria become the reference in March.\nNode.js: a security release came out yesterday, to install this week.'],
-  ] as const) past.run(agent, 'The daily work.', 'termine', result, cost, daysAgo(170).toISOString(), daysAgo(169).toISOString());
+    ['spending', 0.07, say('On track: €486 this month for a budget of €700.\nOne unusual expense: €64 at the hardware store on the 22nd.', 'Dans les clous : 486 € ce mois-ci pour un budget de 700 €.\nUne dépense inhabituelle : 64 € au magasin de bricolage le 22.')],
+    ['news', 0.18, say('Web accessibility: the new contrast criteria become the reference in March.\nNode.js: a security release came out yesterday, to install this week.', 'Accessibilité du web : les nouveaux critères de contraste deviennent la référence en mars.\nNode.js : une version de sécurité est sortie hier, à installer cette semaine.')],
+  ] as const) past.run(agent, say('The daily work.', 'Le travail du jour.'), 'termine', result, cost, daysAgo(170).toISOString(), daysAgo(169).toISOString());
   db().prepare("INSERT INTO favorites (kind, id) VALUES ('agent', 'news'), ('agent', 'spending')").run();
 
   // ---- The notebook.
   const note = (title: string, content: string, other: Partial<NoteInput> = {}) => createNote({ title, content, author: 'moi', scope: 'global', pinned: true, ...other });
-  note('Preferences', 'Short answers, in English. Amounts in euros, rounded to the euro above €100. Dates like 12 March.');
-  const topics = note('News topics', '- Web accessibility\n- Page performance\n- What’s new in Node.js and TypeScript\n\nNo more than five points a week, each with its source.', { scope: 'agents', agents: ['news'] });
-  const budget = note('Monthly budget', '| Category | Budget |\n|---|---|\n| Groceries | €400 |\n| Going out | €150 |\n| Transport | €90 |\n| Subscriptions | €60 |', { scope: 'agents', agents: ['spending'] });
-  note('Report format', 'Three short parts: the main point in two sentences, the figures, what changes next month. No jargon.');
-  note('Contacts', 'Camille, the association’s treasurer: camille@example.org.', { pinned: false });
-  note('Community garden', 'Watering on Tuesdays and Fridays in July and August. The neighbor on the 2nd floor has the key to the shed.', { pinned: false });
-  const duplicate = createNote({ title: 'Grocery budget', content: 'Groceries: €400 a month.', author: 'spending', scope: 'global', pinned: false });
-  const outdated = createNote({ title: 'Review on the 5th', content: 'Send the monthly review on the 5th.', author: 'reports', scope: 'global', pinned: false });
+  note(say('Preferences', 'Préférences'), say('Short answers, in English. Amounts in euros, rounded to the euro above €100. Dates like 12 March.', 'Réponses courtes, en français. Montants en euros, arrondis à l’euro au-dessus de 100 €. Dates comme 12 mars.'));
+  const topics = note(say('News topics', 'Sujets d’actualité'), say('- Web accessibility\n- Page performance\n- What’s new in Node.js and TypeScript\n\nNo more than five points a week, each with its source.', '- Accessibilité du web\n- Performance des pages\n- Les nouveautés de Node.js et de TypeScript\n\nCinq points par semaine au plus, chacun avec sa source.'), { scope: 'agents', agents: ['news'] });
+  const budget = note(say('Monthly budget', 'Budget du mois'), say('| Category | Budget |\n|---|---|\n| Groceries | €400 |\n| Going out | €150 |\n| Transport | €90 |\n| Subscriptions | €60 |', '| Catégorie | Budget |\n|---|---|\n| Courses | 400 € |\n| Sorties | 150 € |\n| Transports | 90 € |\n| Abonnements | 60 € |'), { scope: 'agents', agents: ['spending'] });
+  note(say('Report format', 'Format des comptes rendus'), say('Three short parts: the main point in two sentences, the figures, what changes next month. No jargon.', 'Trois parties courtes : l’essentiel en deux phrases, les chiffres, ce qui change le mois prochain. Pas de jargon.'));
+  note('Contacts', say('Camille, the association’s treasurer: camille@example.org.', 'Camille, qui tient les comptes de l’association : camille@example.org.'), { pinned: false });
+  note(say('Community garden', 'Jardin partagé'), say('Watering on Tuesdays and Fridays in July and August. The neighbor on the 2nd floor has the key to the shed.', 'Arrosage le mardi et le vendredi en juillet et en août. La clé de la cabane est au 2e étage.'), { pinned: false });
+  const duplicate = createNote({ title: say('Grocery budget', 'Budget courses'), content: say('Groceries: €400 a month.', 'Courses : 400 € par mois.'), author: 'spending', scope: 'global', pinned: false });
+  const outdated = createNote({ title: say('Review on the 5th', 'Bilan le 5'), content: say('Send the monthly review on the 5th.', 'Envoyer le bilan du mois le 5.'), author: 'reports', scope: 'global', pinned: false });
 
   // ---- Older conversations, for the chat list.
   for (const [title, responseText, days] of [
-    ['Dinner ideas for the week', 'Five quick dinners, with a single shopping list.', 6],
-    ['Sum up the minutes of the annual meeting', 'Three decisions, two actions to follow up.', 4],
-    ['Which train to Lyon on Saturday?', 'The 8:04 arrives at 10:01.', 3],
-    ['Follow up on the roofing quote', 'Draft ready, to send on Monday.', 1],
+    [say('Dinner ideas for the week', 'Des idées de dîners pour la semaine'), say('Five quick dinners, with a single shopping list.', 'Cinq dîners rapides, avec une seule liste de courses.'), 6],
+    [say('Sum up the minutes of the annual meeting', 'Résume le compte rendu de l’assemblée générale'), say('Three decisions, two actions to follow up.', 'Trois décisions, deux actions à suivre.'), 4],
+    [say('Which train to Lyon on Saturday?', 'Quel train pour Lyon samedi ?'), say('The 8:04 arrives at 10:01.', 'Celui de 8 h 04 arrive à 10 h 01.'), 3],
+    [say('Follow up on the roofing quote', 'Relancer pour le devis de la toiture'), say('Draft ready, to send on Monday.', 'Brouillon prêt, à envoyer lundi.'), 1],
   ] as Array<[string, string, number]>) {
     const c = createConversation('hive', title);
     const r = await startRun('hive', { trigger: 'chat', task: title, conversationId: c.id, claudeCall: fakeClaude([finished(responseText)]) }).done;
@@ -232,7 +239,7 @@ export async function fill(): Promise<{ conversation: number; news: number; impr
   // ---- The October review, made by Spending on November 1 (scheduled). The dates and months are fixed: they go
   // with the texts of the replies.
   {
-    const r = await startRun('spending', { trigger: 'planifie', task: 'Review last month’s spending.', claudeCall: fakeClaude([finished('**October: €702**, within €2 of the budget (€700). Going out is €38 over (two concerts).')]) }).done;
+    const r = await startRun('spending', { trigger: 'planifie', task: say('Review last month’s spending.', 'Fais le bilan des dépenses du mois dernier.'), claudeCall: fakeClaude([finished(say('**October: €702**, within €2 of the budget (€700). Going out is €38 over (two concerts).', '**Octobre : 702 €**, à 2 € du budget (700 €). Les sorties dépassent de 38 € (deux concerts).'))]) }).done;
     dateAt(r.id, new Date('2026-11-01T07:00:02Z'), 41);
   }
 
@@ -243,21 +250,29 @@ export async function fill(): Promise<{ conversation: number; news: number; impr
   ];
   const news = await startRun('news', {
     trigger: 'planifie',
-    task: 'Gather this week’s news.',
+    task: say('Gather this week’s news.', 'Rassemble les actualités de la semaine.'),
     claudeCall: fakeClaude([
-      call('First, I read the topics to follow.', toolUse('carnet_lire', { id: topics.id })),
+      call(say('First, I read the topics to follow.', 'Je lis d’abord les sujets à suivre.'), toolUse('carnet_lire', { id: topics.id })),
       response(
         'end_turn',
         [
           ...search('srvtoolu_a', 'web accessibility news this week', [['The new contrast criteria, explained', 'https://a11y.example/contrast'], ['Screen readers: what changes this winter', 'https://blog.example/screen-readers']]),
           ...search('srvtoolu_b', 'Node.js new release features', [['Node.js: the December release', 'https://nodejs.example/blog/december'], ['TypeScript without a build step, one year on', 'https://dev.example/native-ts']]),
           textBlock(
-            '**News for 30 November: five points**\n\n' +
-              '1. **Contrast**: a practical guide to the new criteria, with before and after examples ([a11y.example](https://a11y.example/contrast)).\n' +
-              '2. **Screen readers**: two updates change how tables are read ([blog.example](https://blog.example/screen-readers)).\n' +
-              '3. **Node.js**: the December release starts faster and makes the test runner stable ([nodejs.example](https://nodejs.example/blog/december)).\n' +
-              '4. **TypeScript**: lessons from running TypeScript without a build step ([dev.example](https://dev.example/native-ts)).\n' +
-              '5. **Performance**: nothing notable this week.',
+            say(
+              '**News for 30 November: five points**\n\n' +
+                '1. **Contrast**: a practical guide to the new criteria, with before and after examples ([a11y.example](https://a11y.example/contrast)).\n' +
+                '2. **Screen readers**: two updates change how tables are read ([blog.example](https://blog.example/screen-readers)).\n' +
+                '3. **Node.js**: the December release starts faster and makes the test runner stable ([nodejs.example](https://nodejs.example/blog/december)).\n' +
+                '4. **TypeScript**: lessons from running TypeScript without a build step ([dev.example](https://dev.example/native-ts)).\n' +
+                '5. **Performance**: nothing notable this week.',
+              '**Actualités du 30 novembre : cinq points**\n\n' +
+                '1. **Contrastes** : un guide pratique des nouveaux critères, avec des exemples avant et après ([a11y.example](https://a11y.example/contrast)).\n' +
+                '2. **Lecteurs d’écran** : deux mises à jour changent la lecture des tableaux ([blog.example](https://blog.example/screen-readers)).\n' +
+                '3. **Node.js** : la version de décembre démarre plus vite et stabilise l’outil de test ([nodejs.example](https://nodejs.example/blog/december)).\n' +
+                '4. **TypeScript** : le bilan d’un an sans étape de compilation ([dev.example](https://dev.example/native-ts)).\n' +
+                '5. **Performance** : rien à signaler cette semaine.',
+            ),
           ),
         ],
         { server_tool_use: { web_search_requests: 2 }, input_tokens: 18400, output_tokens: 1400 },
@@ -268,41 +283,46 @@ export async function fill(): Promise<{ conversation: number; news: number; impr
 
   // ---- The main conversation: Ava hands the review to Spending, then prepares an email, which waits for your
   // approval.
-  const review =
+  const review = say(
     '**November: €742** for a budget of €700, so **€42 over**.\n\n' +
     '| Category | Spent | Budget | Difference |\n|---|---|---|---|\n' +
     '| Groceries | €386 | €400 | −€14 |\n| Going out | €212 | €150 | **+€62** |\n| Transport | €84 | €90 | −€6 |\n| Subscriptions | €60 | €60 | €0 |\n\n' +
-    'The extra comes from going out: the birthday dinner on 21 November (€96). Without it, the month is within budget.';
-  const conversation = createConversation('hive', 'How did spending go in November?');
+    'The extra comes from going out: the birthday dinner on 21 November (€96). Without it, the month is within budget.',
+    '**Novembre : 742 €** pour un budget de 700 €, soit **42 € de trop**.\n\n' +
+    '| Catégorie | Dépensé | Budget | Écart |\n|---|---|---|---|\n' +
+    '| Courses | 386 € | 400 € | −14 € |\n| Sorties | 212 € | 150 € | **+62 €** |\n| Transports | 84 € | 90 € | −6 € |\n| Abonnements | 60 € | 60 € | 0 € |\n\n' +
+    'Le dépassement vient des sorties : le dîner d’anniversaire du 21 novembre (96 €). Sans lui, le mois tient dans le budget.',
+  );
+  const conversation = createConversation('hive', say('How did spending go in November?', 'Comment se sont passées les dépenses de novembre ?'));
   const point = await startRun('hive', {
     trigger: 'chat',
-    task: 'How did spending go in November, by category?',
+    task: say('How did spending go in November, by category?', 'Comment se sont passées les dépenses de novembre, par catégorie ?'),
     conversationId: conversation.id,
     claudeCall: fakeClaude([
-      call('', toolUse('agent_spending', { tache: 'Total spending in November by category, compared with the budget, and what explains any difference.' })),
-      call('I am checking the budget.', toolUse('carnet_lire', { id: budget.id })),
-      finished(review.replace('**November: €742**', 'November: €742')),
+      call('', toolUse('agent_spending', { tache: say('Total spending in November by category, compared with the budget, and what explains any difference.', 'Le total des dépenses de novembre par catégorie, comparé au budget, et ce qui explique les écarts.') })),
+      call(say('I am checking the budget.', 'Je vérifie le budget.'), toolUse('carnet_lire', { id: budget.id })),
+      finished(review.replace(/^\*\*(.+?)\*\*/, '$1')),
       finished(review),
     ]),
   }).done;
   dateAt(point.id, daysAgo(14), 38);
   db().prepare('UPDATE runs SET started_at = ?, ended_at = ? WHERE parent_run_id = ?').run(daysAgo(14).toISOString(), daysAgo(13.6).toISOString(), point.id);
-  const csv = 'category,spent,budget\nGroceries,386,400\nGoing out,212,150\nTransport,84,90\nSubscriptions,60,60\n';
+  const csv = say('category,spent,budget\nGroceries,386,400\nGoing out,212,150\nTransport,84,90\nSubscriptions,60,60\n', 'categorie,depense,budget\nCourses,386,400\nSorties,212,150\nTransports,84,90\nAbonnements,60,60\n');
   const sending = await startRun('hive', {
     trigger: 'chat',
-    task: 'Send this summary to Camille, with the details as a CSV.',
+    task: say('Send this summary to Camille, with the details as a CSV.', 'Envoie ce bilan à Camille, avec le détail en CSV.'),
     conversationId: conversation.id,
     claudeCall: fakeClaude([
       call(
         '',
         toolUse('mail_envoyer', {
           a: ['camille@example.org'],
-          objet: 'November spending',
-          texte: 'Hello Camille,\n\nHere are the figures for November: €742 for a budget of €700. The extra comes from going out (the dinner on 21 November). The details by category are attached.\n\nHave a good day,\nAlex',
-          pieces_jointes: [{ nom: 'november-spending.csv', contenu: csv }],
+          objet: say('November spending', 'Dépenses de novembre'),
+          texte: say('Hello Camille,\n\nHere are the figures for November: €742 for a budget of €700. The extra comes from going out (the dinner on 21 November). The details by category are attached.\n\nHave a good day,\nAlex', 'Bonjour Camille,\n\nVoici les chiffres de novembre : 742 € pour un budget de 700 €. Le dépassement vient des sorties (le dîner du 21 novembre). Le détail par catégorie est joint.\n\nBonne journée,\nAlex'),
+          pieces_jointes: [{ nom: say('november-spending.csv', 'depenses-novembre.csv'), contenu: csv }],
         }),
       ),
-      finished('The email is ready, with the details as a CSV. It goes out as soon as you accept it.'),
+      finished(say('The email is ready, with the details as a CSV. It goes out as soon as you accept it.', 'Le mail est prêt, avec le détail en CSV. Il part dès que tu l’acceptes.')),
     ]),
   }).done;
   dateAt(sending.id, daysAgo(3), 11);
@@ -312,39 +332,39 @@ export async function fill(): Promise<{ conversation: number; news: number; impr
   {
     const r = await startRun('carnet', {
       trigger: 'planifie',
-      task: 'Read through the notebook and suggest some tidying up.',
+      task: say('Read through the notebook and suggest some tidying up.', 'Relis le carnet et propose du rangement.'),
       claudeCall: fakeClaude([
         call(
-          '“Grocery budget” repeats the monthly budget, and the review now goes out on the 1st.',
-          toolUse('carnet_supprimer', { id: duplicate.id, raison: 'duplicate of “Monthly budget”, which already covers groceries (€400)' }),
-          toolUse('carnet_supprimer', { id: outdated.id, raison: 'outdated, the review goes out on the 1st' }),
+          say('“Grocery budget” repeats the monthly budget, and the review now goes out on the 1st.', '« Budget courses » répète le budget du mois, et le bilan part maintenant le 1er.'),
+          toolUse('carnet_supprimer', { id: duplicate.id, raison: say('duplicate of “Monthly budget”, which already covers groceries (€400)', 'doublon de « Budget du mois », qui compte déjà les courses (400 €)') }),
+          toolUse('carnet_supprimer', { id: outdated.id, raison: say('outdated, the review goes out on the 1st', 'périmée, le bilan part le 1er') }),
         ),
-        finished('Two notes to delete, a duplicate and an outdated one: both are waiting for your approval. Everything else is up to date.'),
+        finished(say('Two notes to delete, a duplicate and an outdated one: both are waiting for your approval. Everything else is up to date.', 'Deux notes à supprimer, un doublon et une périmée : elles attendent ton accord. Le reste est à jour.')),
       ]),
     }).done;
     dateAt(r.id, new Date('2026-11-29T08:00:02Z'), 23);
   }
   // A remark on the news review, as below its result: the agent proposes a change to its instructions, tried on this run.
-  const remark = 'No “nothing notable” point: four points are enough.';
-  addFeedback({ agentId: 'news', agentName: 'News', runId: news.id, what: 'To improve', text: remark });
+  const remark = say('No “nothing notable” point: four points are enough.', 'Pas de point « rien à signaler » : quatre points suffisent.');
+  addFeedback({ agentId: 'news', agentName: say('News', 'Actualités'), runId: news.id, what: say('To improve', 'À améliorer'), text: remark });
   setOpinion(news.id, 'a_corriger');
   const improvement = improve({ runId: news.id, comment: remark }, fakeClaude([
-    finished(`<explanation>It keeps to the topics that have something new, and leaves the others out without saying so.</explanation>
+    finished(`<explanation>${say('It keeps to the topics that have something new, and leaves the others out without saying so.', 'Il s’en tient aux sujets qui ont du nouveau, et laisse les autres de côté sans le dire.')}</explanation>
 <edit>
 <old></old>
-<new>One point per topic that has something new, with its source. Leave the other topics out, without mentioning them.</new>
+<new>${say('One point per topic that has something new, with its source. Leave the other topics out, without mentioning them.', 'Un point par sujet qui a du nouveau, avec sa source. Laisse les autres sujets de côté, sans les mentionner.')}</new>
 </edit>`),
-    finished(news.result!.replace('five points', 'four points').replace(/\n5\. .*/, '')),
+    finished(news.result!.replace(say('five points', 'cinq points'), say('four points', 'quatre points')).replace(/\n5\. .*/, '')),
   ]));
   await improvement.done;
 
   // ---- Reports lays out the monthly review, then asks before going further: it really waits for the answer.
   startRun('reports', {
     trigger: 'planifie',
-    task: 'Lay out last month’s review in a one-page PDF, then ask me before sending it.',
+    task: say('Lay out last month’s review in a one-page PDF, then ask me before sending it.', 'Mets le bilan du mois dernier en page dans un PDF, puis demande-moi avant de l’envoyer.'),
     claudeCall: fakeClaude([
-      call('', toolUse('pdf_creer', { nom: 'november-review.pdf', titre: 'November review', markdown: `# November review\n\n${review}` })),
-      call('The review fits on one page.', toolUse('demander', { question: 'The November review is ready: €742 for a budget of €700. Shall I send it to Camille?', choix: ['Send', 'Not this month'] })),
+      call('', toolUse('pdf_creer', { nom: say('november-review.pdf', 'bilan-novembre.pdf'), titre: say('November review', 'Bilan de novembre'), markdown: `# ${say('November review', 'Bilan de novembre')}\n\n${review}` })),
+      call(say('The review fits on one page.', 'Le bilan tient sur une page.'), toolUse('demander', { question: say('The November review is ready: €742 for a budget of €700. Shall I send it to Camille?', 'Le bilan de novembre est prêt : 742 € pour un budget de 700 €. Je l’envoie à Camille ?'), choix: [say('Send', 'Envoyer'), say('Not this month', 'Pas ce mois-ci')] })),
     ]),
   });
 

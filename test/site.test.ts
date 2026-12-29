@@ -82,3 +82,13 @@ test('site: the bar goes from one language to the other', () => {
   assert.match(english!, /href="\.\/" lang="en"[^>]* aria-current="page">EN<.*href="fr\/" lang="fr"[^>]*>FR</);
   assert.match(french!, /href="\.\.\/" lang="en"[^>]*>EN<.*href="\.\/" lang="fr"[^>]* aria-current="page">FR</);
 });
+
+test('site: the window starts with an agent that waits for nobody, then shows requests', () => {
+  for (const { language, html } of pages) {
+    const scenes = html.split('<div class="talk" id="scene-').slice(1).map((s) => s.slice(0, s.indexOf('<section')));
+    assert.deepEqual(scenes.map((s) => s.includes('data-do="accept"')), [false, true, true, true], language);
+    // Its last words lead to a scene that exists.
+    const next = /class="again" data-scene="(\w+)"/.exec(scenes[0]!)![1]!;
+    assert.ok(html.includes(` id="scene-${next}"`), language);
+  }
+});

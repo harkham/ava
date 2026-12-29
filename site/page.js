@@ -1,5 +1,6 @@
-// What moves on the website: the window at the top, where you answer a real request, the sign that follows it (sign.js),
-// the day of the agents (day.js), the parts that come to life when they are reached, and the Copy button.
+// What moves on the website: the window at the top, where an agent works by itself and Ava waits for your answer, the
+// sign that follows it (sign.js), the day of the agents (day.js), the parts that come to life when they are reached, and
+// the Copy button.
 import { runDay } from './day.js';
 import { createSign } from './sign.js';
 
@@ -17,7 +18,9 @@ if (sign) {
     const wide = canvas.clientWidth > 900;
     // On a phone or a tablet, the sign stands above the title: its middle 210 pixels from the top, 240 pixels high at most.
     const high = Math.min(240, canvas.clientWidth * 0.57);
-    sign.frame = wide ? { shift: [0.46, -0.02], distance: 7.6, focus: 0.1 } : { shift: [0, 1 - 420 / canvas.clientHeight], distance: (3.83 * canvas.clientHeight) / high, focus: 1.2 };
+    // On a small laptop, it steps back to leave room for the title.
+    const back = Math.max(1, 1300 / canvas.clientWidth);
+    sign.frame = wide ? { shift: [0.46 + (back - 1) * 0.22, -0.02], distance: 7.6 * back, focus: 0.1 } : { shift: [0, 1 - 420 / canvas.clientHeight], distance: (3.83 * canvas.clientHeight) / high, focus: 1.2 };
   };
   frame();
   addEventListener('resize', () => (frame(), calm && sign.settle()));
@@ -28,9 +31,9 @@ if (sign) {
   }
 }
 
-/** What Ava is doing: the sign and its words follow. */
+/** What Ava or an agent is doing: the sign and its words follow. */
 function show(what) {
-  sign?.show(what);
+  sign?.show(what === 'alone' ? 'work' : what);
   if (calm) sign?.settle();
   state.dataset.now = what;
   state.textContent = state.dataset[what];
@@ -42,7 +45,7 @@ const leave = () => bar.classList.toggle('away', scrollY > 24);
 addEventListener('scroll', leave, { passive: true });
 leave();
 
-// ---- The window: a question, what Ava does, then a request that really waits for an answer
+// ---- The window: what an agent does by itself, or a question to Ava and a request that really waits for an answer
 
 /** The call takes 41 seconds, and is told four times faster. */
 const SPEED = 4;
@@ -54,7 +57,10 @@ const stopWaiting = () => {
   for (const timer of waiting) clearTimeout(timer), clearInterval(timer);
   waiting = [];
 };
-const parts = (talk) => [...$$('.doing li', talk), $('.says', talk), $('.request', talk)];
+const parts = (talk) => [...$$('.doing li', talk), ...$$('.says, .told, .request', talk)];
+/** The light that goes through the sign when it is over. */
+const YES = [0.72, 1, 0.62];
+const NO = [1, 0.5, 0.58];
 
 function appear(talk, part) {
   part.classList.add('on');
@@ -64,18 +70,21 @@ function appear(talk, part) {
 function ask(id) {
   stopWaiting();
   for (const talk of talks) talk.hidden = talk.id !== `scene-${id}`;
-  for (const button of $$('[data-scene]')) button.setAttribute('aria-pressed', String(button.dataset.scene === id));
+  for (const button of $$('.choices button')) button.setAttribute('aria-pressed', String(button.dataset.scene === id));
   const talk = talks.find((other) => !other.hidden);
+  const waits = $('.request', talk) !== null;
+  for (const page of $$('.side [data-page]')) page.classList.toggle('here', page.dataset.page === (waits ? 'chat' : 'history'));
   delete talk.dataset.answer;
   for (const part of $$('.on', talk)) part.classList.remove('on');
   talk.scrollTop = 0;
   $('.count').hidden = true;
-  show('work');
+  show(waits ? 'work' : 'alone');
   const all = parts(talk);
   all.forEach((part, i) => later(700 + i * 950, () => appear(talk, part)));
   later(700 + all.length * 950, () => {
-    $('.count').hidden = false;
-    show('ask');
+    $('.count').hidden = !waits;
+    if (!waits) sign?.flash(YES);
+    show(waits ? 'ask' : 'free');
   });
 }
 
@@ -101,7 +110,12 @@ function call(talk) {
 
 $('.try').addEventListener('click', (event) => {
   const chosen = event.target.closest('[data-scene]');
-  if (chosen) return ask(chosen.dataset.scene);
+  if (chosen) {
+    ask(chosen.dataset.scene);
+    // The question at the end of a scene goes away with it: the keyboard goes on from the next one.
+    if (!chosen.closest('.choices')) $('.talk:not([hidden])').focus({ preventScroll: true });
+    return;
+  }
   const action = event.target.closest('[data-do]')?.dataset.do;
   if (!action) return;
   const talk = event.target.closest('.talk');
@@ -111,14 +125,14 @@ $('.try').addEventListener('click', (event) => {
   stopWaiting();
   $('.count').hidden = true;
   talk.dataset.answer = action === 'accept' ? 'accepted' : 'declined';
-  sign?.flash(action === 'accept' ? [0.72, 1, 0.62] : [1, 0.5, 0.58]);
+  sign?.flash(action === 'accept' ? YES : NO);
   if (action === 'accept' && $('.call', talk)) {
     show('work');
     call(talk);
   } else show('done');
   talk.scrollTo({ top: talk.scrollHeight });
 });
-ask('call');
+ask('news');
 
 // ---- The day of the agents
 

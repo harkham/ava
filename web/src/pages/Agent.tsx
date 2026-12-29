@@ -32,6 +32,7 @@ import {
   type SettingsGroup,
 } from '../lib';
 import { describeCron } from '../cron-text';
+import { Corrections } from '../corrections';
 import { ModelOptions, modelName } from '../models';
 import { ScheduleField } from '../schedule';
 import { HookSetting, WatchSettings } from '../triggers';
@@ -969,7 +970,8 @@ function Memory({ agent }: { agent: AgentDetail }) {
 function Instructions({ agent }: { agent: AgentDetail }) {
   const { data, error, reload } = useData(() => api.versions(agent.id), [agent.id]);
   const [draft, setDraft] = useState<string>();
-  const { busy, run, feedback } = useSaver(() => { setDraft(undefined); void reload(); });
+  const [saves, setSaves] = useState(0);
+  const { busy, run, feedback } = useSaver(() => { setDraft(undefined); setSaves((n) => n + 1); void reload(); });
   const [advanced, setAdvanced] = useState(false);
   const text = draft ?? data?.role ?? '';
   return (
@@ -1005,6 +1007,7 @@ function Instructions({ agent }: { agent: AgentDetail }) {
           </Fold>}
         </section>
       )}
+      <Corrections agent={agent} version={saves} />
       {agent.files.includes('harness.ts') && (
         <details className="fold" onToggle={e => setAdvanced(e.currentTarget.open)}>
           <summary>{t('Advanced · Harness code')}</summary>

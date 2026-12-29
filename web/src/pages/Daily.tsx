@@ -4,6 +4,7 @@ import { Fragment, type ReactNode } from 'react';
 import { activityApi, api, chatApi, type DailyNews } from '../api';
 import { AgentEmblem, base64Of, dateTime, ErrorBox, Fold, go, StatusBadge, usd, useData } from '../lib';
 import { Markdown } from '../markdown';
+import { ComebackCards } from '../corrections';
 import { PauseCards } from '../pauses';
 import { locale, t, tn, tr } from '../language';
 import { PendingDecisions } from './Approvals';
@@ -36,6 +37,7 @@ export function DailyPage({ onChange }: { onChange: () => void }) {
 
       <Part title={t('For you to decide')}>
         <PauseCards data={state} />
+        <ComebackCards data={state} />
         <PendingDecisions
           approvals={approvals}
           agents={agents}

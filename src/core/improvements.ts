@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import { budgetReached, budgetStatus } from './budget.ts';
 import { diffLines, type DiffLine } from './compare.ts';
-import { acceptedRules, agentChanged, keepCorrection, proposalAccepted, proposalReview, reviewProposal } from './corrections.ts';
+import { acceptedRules, agentChanged, isKept, keepCorrection, proposalAccepted, proposalReview, reviewProposal } from './corrections.ts';
 import { db, now, parseJson } from './db.ts';
 import { startTrials } from './laboratory.ts';
 import { saveRole } from './memory.ts';
@@ -398,6 +398,7 @@ export function improvementView(id: number) {
     trials,
     /** The corrections accepted before, with these new instructions. */
     review: proposalReview(id),
+    kept: isKept(id),
     cost: row.cost_usd,
     decidedAt: row.decided_at,
     /** Applying it also starts the agent again. */

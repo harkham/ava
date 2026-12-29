@@ -162,8 +162,8 @@ per run, average duration, and “Without errors”, the share of runs that did 
 Once a day, Ava sends you **one notification** that sums up what is new and what is waiting for you
 (`src/core/daily.ts`). It opens a page, `#/daily`, where you deal with it in one go:
 
-- **For you to decide**: the agents on pause, the questions, the actions to approve and the changes
-  proposed by your agents. You answer on the spot, without opening Approvals.
+- **For you to decide**: the agents on pause, the old mistakes that are back, the questions, the actions to approve and
+  the changes proposed by your agents. You answer on the spot, without opening Approvals.
 - **To fix**: what is missing from an agent's settings, one line per problem even if it concerns several agents.
 - **What's new** since the message before: for each agent that worked, the lines its latest report did not have the time
   before, or its error. Agents with nothing new are named on a single line. The messages agents sent you are there too.
@@ -285,7 +285,8 @@ nothing changes and the answer says what is missing.
 
 **The evidence**: the new instructions are tried in the [lab](#the-lab) on the run concerned, then on another run, the last
 one you found “Good”, or else the last one that succeeded. The page shows what changes in the instructions, then the
-answers before and after, side by side. A run whose log can no longer be replayed is skipped.
+answers before and after, side by side. A run whose log can no longer be replayed is skipped. The
+[corrections you accepted before](#corrections-that-stay) are tried too: the page says which ones the change would undo.
 
 **Your decision** waits in “Approvals”, with a notification: apply, dismiss, or ask for another version and say what should
 be different. The replaced instructions stay in “Previous versions”. If you edited the instructions in the meantime,
@@ -293,8 +294,52 @@ nothing is overwritten and you are asked for a new proposal. Applying a change t
 starts it again.
 
 These calls are billed like the agent's work, and stop at its monthly cap: one or two to write the change, two at most to
-try it. A proposal shows what it cost. An agent handles one proposal at a time: a new remark waits for the one being
+try it, then those of the corrections. A proposal shows what it cost. An agent handles one proposal at a time: a new remark waits for the one being
 written, takes the pending remarks into account and replaces their proposal.
+
+### Corrections that stay
+
+A change of instructions or of model can bring back a mistake you had corrected. So a correction you accept is kept, and
+Ava checks it again (`src/core/corrections.ts`, `src/core/judge.ts`). The list is in the Instructions tab of the agent.
+
+**What is kept**: your remark, turned into one rule that can be checked by reading an answer (“The answer has three
+points at most”), the answer you corrected, the one you accepted, and a copy of what the run had read. Like a good test,
+the rule must fail on the old answer and pass on the new one. If it does not, another one is written, once. If that one
+does not work either, the correction stays in the list as “Not checked”, with the reason. You can write the rule yourself:
+it goes through the same proof.
+
+**A check** asks the original run again with the current instructions and model, without tools and on the data of the time,
+as in the [lab](#the-lab). A separate call then reads the answer and judges the rule. It receives the rule, the task and
+the answer, never the agent's instructions. A broken rule is tried a second time:
+
+| Result | What it means |
+|---|---|
+| Holds | the answer respects the rule |
+| Is back | the rule was broken twice: the passage at fault and the whole answer are shown |
+| Not every time | broken once out of two |
+| Uncertain | reading the answer was not enough to decide |
+| Check failed | the call did not succeed: it is tried again at the next check |
+
+Only the first one counts as a success. When the cap stops a check, the rest is shown as not checked.
+
+**When**: before you decide on a proposal; in the background after you save the instructions, restore a previous version,
+accept a change asked for in the chat, or change the model of the agent; and with “Check now”. A switch in the list turns
+off the automatic checks. Changing the **general model** may concern many agents, so nothing starts by itself: Settings
+shows the agents concerned and the estimated cost, and you start the check. Results are kept for each version of the
+instructions and each model, so going back to one costs nothing.
+
+**When a mistake is back**, you get one notification, and the agent stays on Today and in the message of the day until it
+is solved. Ava never undoes a change by herself.
+
+The limits:
+
+- Twenty corrections checked per agent. Each check is two calls to the agent's model, four when the rule is broken,
+  counted in its spending and stopped by its cap.
+- The tools are not run again: what is judged is how the agent writes its answer, not how it looks for its data.
+- A mistake can still come back on new data while nothing changed. Real reports are not checked.
+- Nothing is kept from the chat, since deleting a conversation deletes all it said, nor from a run that failed, which has
+  no answer to compare.
+- The copy stays after [the logs are erased](#logs-and-long-conversations). Removing the correction erases it.
 
 ### Reports for Dots
 
@@ -979,8 +1024,8 @@ the code.
 - **How long logs are kept** (Settings → Models and data → Log detail): at first, everything is kept. If you set a period,
   Ava deletes the technical detail of older runs (requests, answers, tool calls and results) every night at 4:30, for good.
   The run, its report, its cost and the steps of its history remain. What was said in a call and the text of an SMS go
-  too. A run with an action still waiting for your approval
-  keeps everything (`src/core/retention.ts`). The database file does not shrink: the space is reused.
+  too. A run with an action still waiting for your approval keeps everything (`src/core/retention.ts`), and each
+  [correction](#corrections-that-stay) keeps its own copy of what its run had read, until you remove it. The database file does not shrink: the space is reused.
 - **Long conversations**: each message sends the history to the model again. Beyond 120,000 characters, old tool results are
   shortened in what is sent, except those of the last three exchanges. Your messages and the answers stay whole, and the
   chat always displays everything (`src/core/history.ts`).

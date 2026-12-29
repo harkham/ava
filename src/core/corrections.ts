@@ -79,6 +79,11 @@ const isCurrent = (agentId: string, state: State): boolean => {
   return current.role === state.role && current.model === state.model;
 };
 
+const isAutomatic = (agentId: string): boolean => {
+  const agent = getAgent(agentId);
+  return !!agent?.def && getSettings(agent as ReadyAgent).checkCorrections;
+};
+
 /** The rules an agent must not undo when it proposes another change (improvements.ts). */
 export const acceptedRules = (agentId: string): string[] => activeOf(agentId).map((row) => row.rule!);
 
@@ -136,7 +141,10 @@ export function keepCorrection(input: { agentId: string; runId: number; improvem
 
 /** The agent may have changed while its rule was being written: the new correction is then checked at once. */
 const prepareInTurn = (agentId: string, id: number, claudeCall?: ClaudeCall): Promise<void> =>
-  inTurn(agentId, () => prepare(id, claudeCall)).then(async () => void (await agentChanged(agentId, claudeCall)));
+  inTurn(agentId, async () => {
+    await prepare(id, claudeCall);
+    if (isAutomatic(agentId)) await reviewCurrent(agentId, claudeCall);
+  });
 
 /** Writes the rule (unless you wrote it), and makes sure that it tells the two answers apart. */
 async function prepare(id: number, claudeCall?: ClaudeCall): Promise<void> {
@@ -320,9 +328,8 @@ async function reviewCurrent(agentId: string, claudeCall?: ClaudeCall): Promise<
  * turned that off, or they were already checked with these very instructions and this model.
  */
 export function agentChanged(agentId: string, claudeCall?: ClaudeCall): Promise<void> | null {
-  const agent = getAgent(agentId);
-  if (!agent?.def || !getSettings(agent as ReadyAgent).checkCorrections) return null;
-  const review = reviewOf(agentId, stateOf(agent as ReadyAgent));
+  if (!isAutomatic(agentId)) return null;
+  const review = reviewOf(agentId, stateOf(getReadyAgent(agentId)));
   if (!missing(agentId, review).length) {
     if (review) tell(agentId, review.id);
     return null;
@@ -390,6 +397,9 @@ export function proposalReview(improvementId: number): { status: Review['status'
   const review = reviewOfProposal(improvementId);
   return review ? { status: review.status, problem: review.problem, checks: checksOf(review.id) } : null;
 }
+
+/** Has the change you applied become a correction to check? */
+export const isKept = (improvementId: number): boolean => !!db().prepare("SELECT 1 FROM corrections WHERE improvement_id = ? AND status != 'manual'").get(improvementId);
 
 export function correctionsView(agentId: string) {
   const agent = getReadyAgent(agentId);

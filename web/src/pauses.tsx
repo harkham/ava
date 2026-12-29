@@ -40,10 +40,10 @@ export function ReconnectPage({ connection }: { connection: string }) {
 const waitingSince = (since: string, missed: number) =>
   ago(since) + (missed ? ` · ${tn(missed, '{n} missed due time', '{n} missed due times')}` : '');
 
-function Card({ title, children, actions }: { title: ReactNode; children: ReactNode; actions: ReactNode }) {
+export function Card({ icon = 'pause', title, children, actions }: { icon?: 'pause' | 'warning'; title: ReactNode; children: ReactNode; actions: ReactNode }) {
   return (
     <div className="pause-card" role="status">
-      <Icon name="pause" />
+      <Icon name={icon} />
       <div>
         <strong>{title}</strong>
         <p>{children}</p>

@@ -27,6 +27,8 @@ export interface Settings {
   monthlyBudget: number | null;
   /** After reading outside content, its writes wait for your approval. */
   guarded: boolean;
+  /** The corrections you accepted are checked again when its instructions or its model change. */
+  checkCorrections: boolean;
 }
 
 /** The last check of the watched tool (see src/core/watch.ts). */
@@ -254,10 +256,49 @@ export interface Improvement extends ImprovementSummary {
     source: { id: number; task: string; startedAt: string; status: RunStatus; opinion: Opinion | null; result: string | null; error: string | null };
     trial: { id: number; status: RunStatus; result: string | null; error: string | null };
   }>;
+  /** The corrections accepted before, with these new instructions; null: not tried. */
+  review: ProposalReview | null;
+  /** Applied, and now one of the corrections to check. */
+  kept: boolean;
   cost: number;
   decidedAt: string | null;
   paused: boolean;
   runError: string | null;
+}
+/** The corrections you accepted, checked again when the agent changes (src/core/corrections.ts). */
+export interface CorrectionCheck {
+  /** unstable: broken once out of two; failed: the check itself could not be done. */
+  verdict: 'holds' | 'broken' | 'unstable' | 'unsure' | 'failed';
+  /** The passage at fault; for failed, the error. */
+  evidence: string | null;
+  answer: string | null;
+}
+export interface ProposalReview {
+  status: 'running' | 'done' | 'stopped';
+  problem: string | null;
+  checks: Array<CorrectionCheck & { correctionId: number; remark: string; rule: string }>;
+}
+export interface Correction {
+  id: number;
+  runId: number;
+  improvementId: number | null;
+  remark: string;
+  rule: string | null;
+  /** manual: nothing checks it, and problem says why. */
+  status: 'checking' | 'active' | 'manual';
+  problem: string | null;
+  createdAt: string;
+  /** null: not checked yet with the current instructions and model. */
+  check: CorrectionCheck | null;
+}
+export interface AgentCorrections {
+  automatic: boolean;
+  running: boolean;
+  problem: string | null;
+  checkedAt: string | null;
+  /** About what checking them all costs, in dollars. */
+  cost: number;
+  corrections: Correction[];
 }
 export interface News {
   at: string;
@@ -318,6 +359,12 @@ export const api = {
   improvement: (id: number) => request<Improvement>('GET', `/api/improvements/${id}`),
   applyImprovement: (id: number) => request<{ resumed: boolean }>('POST', `/api/improvements/${id}/apply`),
   dismissImprovement: (id: number) => request<{ ok: boolean }>('POST', `/api/improvements/${id}/dismiss`),
+  corrections: (agentId: string) => request<AgentCorrections>('GET', `/api/agents/${agentId}/corrections`),
+  checkCorrections: (agentId: string) => request<{ ok: boolean }>('POST', `/api/agents/${agentId}/corrections/check`),
+  saveCorrection: (id: number, rule: string) => request<{ ok: boolean }>('PUT', `/api/corrections/${id}`, { rule }),
+  deleteCorrection: (id: number) => request<{ ok: boolean }>('DELETE', `/api/corrections/${id}`),
+  uncheckedCorrections: () => request<Array<{ id: string; name: string; corrections: number; cost: number }>>('GET', '/api/corrections/unchecked'),
+  checkUnchecked: (agents: string[]) => request<{ ok: boolean }>('POST', '/api/corrections/check', { agents }),
   retryImprovement: (id: number, remark: string) => request<{ id: number }>('POST', `/api/improvements/${id}/retry`, { remark }),
   addFeedback: (id: number, opinion: Opinion, text: string) => request<Note>('POST', `/api/runs/${id}/feedback`, { opinion, text }),
   notes: (agent?: string) => request<Note[]>('GET', '/api/notes' + (agent ? '?agent=' + agent : '')),
@@ -949,6 +996,8 @@ export interface Diagnostic {
   update: UpdateInfo;
   /** The changes that agents propose to their instructions, waiting for you or being written. */
   improvements: ImprovementSummary[];
+  /** The agents that make again a mistake you had corrected. */
+  comebacks: Array<{ agentId: string; agentName: string; rules: string[] }>;
   agents: Array<{
     id: string;
     name: string;

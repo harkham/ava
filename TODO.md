@@ -29,6 +29,8 @@ Covered by the automated tests, but not yet, or only partly, tried with the real
 - [ ] **The lab**: the same task with both providers, and their costs.
 - [ ] **A proposed change** with Claude and with OpenAI: a remark on a real report, then the quality of the change, the
       before and after, and the cost shown.
+- [ ] **Corrections**: the judge was measured with Claude on made-up answers (`npm run check-judge`). Still to do: with
+      OpenAI, and on real remarks, whose verdicts you compare with your own.
 - [ ] **Prices** in `src/core/cost.ts`: compare the estimate with the bill.
 
 ### Services
@@ -82,9 +84,8 @@ Covered by the automated tests, but not yet, or only partly, tried with the real
 
 ## Platform
 
-- [ ] **Corrections that last**: an accepted correction is tried once, then never checked again. Keep it as a reference case
-      (the recorded data of the run, and one sentence that can be checked), and replay it whenever the agent's instructions
-      or model change, so that Ava says when an old mistake comes back.
+- [ ] **Corrections, continued**: after two weeks of real use, say on the website and in the README that corrections are
+      checked again. Then, as an option, judge the real reports too (one more call per run).
 - [ ] Easier to connect for someone without a Google Cloud project: Gmail with an app password (the server names already
       filled in), and a calendar through its secret iCal address, read only.
 - [ ] A backup that does not need Google Drive (a local folder, or a file to download).

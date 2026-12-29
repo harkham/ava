@@ -3,6 +3,7 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState, typ
 import { api, type AuthState } from './api';
 import { ErrorBox, go, Icon, Logo, NotificationBell, usd, useData, useRoute, useTheme } from './lib';
 import { Search } from './Search';
+import { closeSplash } from './splash';
 import { AgentsPage } from './pages/Agents';
 import { NewAgentPage } from './pages/NewAgent';
 import { ApprovalsPage } from './pages/Approvals';
@@ -51,6 +52,9 @@ export function App() {
     window.addEventListener('hive:signed-out', closed);
     return () => window.removeEventListener('hive:signed-out', closed);
   }, [check]);
+  useEffect(() => {
+    if (auth || error) closeSplash();
+  }, [auth, error]);
 
   if (!auth) {
     return error ? (

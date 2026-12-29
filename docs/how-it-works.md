@@ -935,6 +935,11 @@ notification at the end, or with the message of the day if it is about to arrive
 **Group repeats** (on at first): the same error or the same agent message that comes back within 6 hours is not sent again,
 and the Notifications page counts how many times it came back. That page can be filtered by topic.
 
+**When it opens**, the installed app shows Ava's logo with a light running along its strokes until she is ready. The phone
+first shows a still one, made from the manifest, that no app can animate: this screen takes over at the same place. It stays
+for one full pass of the light (0.8 seconds), even when Ava is ready sooner. Not in a browser tab, and without movement if
+the phone asks for less of it (`web/index.html`, `web/src/splash.ts`).
+
 **On the home screen**, the icon shows the number of pending decisions, if the phone allows it. A long press on it offers
 shortcuts: [Talk to Ava](#voice-conversation), Today, Approvals, Chat.
 

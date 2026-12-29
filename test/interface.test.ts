@@ -1,5 +1,7 @@
 // The interface calculations that do not need a browser: the home page layout, the calendar, the chart.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
 import { entriesByDay, dayKey, monthGrid } from '../web/src/calendar.ts';
 import { bars, niceMax } from '../web/src/chart.ts';
@@ -76,4 +78,58 @@ test('addresses: the French ones, in old notifications and bookmarks, open the s
   // Today's addresses, and an unknown one, do not change.
   for (const address of ['approvals', 'settings/data', 'agents/carnet/memory', 'runs/42', 'chat', 'constructor/toString']) assert.equal(opened(address), address);
   assert.deepEqual(currentRoute([]), []);
+});
+
+test('opening screen: the logo and the background of the phone\'s own screen, so that one takes over from the other', () => {
+  const read = (file: string) => fs.readFileSync(path.join(import.meta.dirname, '../web', file), 'utf8');
+  const page = read('index.html');
+  const logo = [...read('src/lib.tsx').matchAll(/export const AVA_\w+ = '(.+?)';/g)].map((m) => m[1]!);
+  assert.equal(logo.length, 2);
+  for (const strokes of logo) assert.ok(page.includes(`d="${strokes}"`), strokes);
+  const { background_color } = JSON.parse(read('public/manifest.webmanifest'));
+  assert.match(page, new RegExp(`#splash \\{[^}]*position: fixed[^}]*background: ${background_color};`));
+});
+
+test('opening screen: it leaves once the light has gone through the logo, and at once without the animation', async (t) => {
+  // Read through a variable: this module belongs to the interface, with its own types.
+  const module = '../web/src/splash.ts';
+  const { closeSplash, FULL_PASS } = (await import(module)) as { closeSplash(): void; FULL_PASS: number };
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  /** The screen, shown for some time (null: without its animation), and what happens to it. */
+  const screen = (shownFor: number | null) => {
+    const happened: string[] = [];
+    const part = { animate: () => ({}) };
+    const fade = { onfinish: () => undefined };
+    const splash = {
+      dataset: {},
+      style: {},
+      firstElementChild: part,
+      querySelector: () => part,
+      getAnimations: () => (shownFor === null ? [] : [{ animationName: 'splash-dim' }, { animationName: 'splash-light', currentTime: shownFor }]),
+      animate: () => (happened.push('fades'), fade),
+      remove: () => void happened.push('gone'),
+    };
+    Object.assign(globalThis, { document: { getElementById: () => splash } });
+    return { happened, fade };
+  };
+  t.after(() => Reflect.deleteProperty(globalThis, 'document'));
+
+  const still = screen(null);
+  closeSplash();
+  assert.deepEqual(still.happened, ['gone']);
+
+  const fast = screen(100);
+  closeSplash();
+  closeSplash(); // the session is known, then changes: once is enough
+  t.mock.timers.tick(FULL_PASS - 101);
+  assert.deepEqual(fast.happened, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(fast.happened, ['fades']);
+  fast.fade.onfinish();
+  assert.deepEqual(fast.happened, ['fades', 'gone']);
+
+  const slow = screen(4000);
+  closeSplash();
+  t.mock.timers.tick(0);
+  assert.deepEqual(slow.happened, ['fades']);
 });

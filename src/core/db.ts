@@ -654,6 +654,47 @@ const migrations: string[] = [
   -- A Google account whose events Ava may add and change (calendar.ts).
   ALTER TABLE mail_accounts ADD COLUMN can_events INTEGER NOT NULL DEFAULT 0;
   `,
+  `
+  -- The corrections you accepted, kept to be checked again (corrections.ts). Each one has its own copy of what the run
+  -- had read: the detail of the logs is erased after a while (retention.ts).
+  CREATE TABLE corrections (
+    id             INTEGER PRIMARY KEY,
+    agent_id       TEXT NOT NULL,
+    run_id         INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    improvement_id INTEGER REFERENCES improvements(id) ON DELETE SET NULL,
+    remark         TEXT NOT NULL,
+    rule           TEXT,                        -- one sentence that can be checked by reading an answer
+    recorded       TEXT NOT NULL,               -- JSON: the request of the run, with what its tools had returned
+    wrong_answer   TEXT NOT NULL,
+    right_answer   TEXT NOT NULL,
+    status         TEXT NOT NULL,               -- checking | active | manual (nothing checks it: problem says why)
+    problem        TEXT,
+    told           INTEGER NOT NULL DEFAULT 0,  -- 1: you know that this mistake is back
+    created_at     TEXT NOT NULL
+  );
+  CREATE INDEX corrections_agent ON corrections(agent_id, status);
+  -- What the corrections give with certain instructions and a certain model: coming back to them finds the results again.
+  CREATE TABLE correction_reviews (
+    id             INTEGER PRIMARY KEY,
+    agent_id       TEXT NOT NULL,
+    improvement_id INTEGER REFERENCES improvements(id) ON DELETE SET NULL, -- the proposal that tried them
+    role           TEXT NOT NULL,
+    model          TEXT NOT NULL,
+    status         TEXT NOT NULL,               -- running | done | stopped
+    problem        TEXT,
+    updated_at     TEXT NOT NULL
+  );
+  CREATE INDEX correction_reviews_agent ON correction_reviews(agent_id, model);
+  CREATE TABLE correction_checks (
+    review_id     INTEGER NOT NULL REFERENCES correction_reviews(id) ON DELETE CASCADE,
+    correction_id INTEGER NOT NULL REFERENCES corrections(id) ON DELETE CASCADE,
+    verdict       TEXT NOT NULL,                -- holds | broken | unstable | unsure | failed
+    evidence      TEXT,                         -- the passage that breaks the rule; for failed, the error
+    answer        TEXT,
+    PRIMARY KEY (review_id, correction_id)
+  );
+  ALTER TABLE agent_settings ADD COLUMN check_corrections INTEGER NOT NULL DEFAULT 1;
+  `,
 ];
 
 let database: DatabaseSync | undefined;

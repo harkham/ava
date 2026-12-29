@@ -1,6 +1,7 @@
 // Same view for “Today” and the chat. Never pass on raw errors, requests to the model, file contents, account
 // identifiers or MCP parameters.
 import { countPendingApprovals } from './approvals.ts';
+import { comebacks } from './corrections.ts';
 import { listImprovements } from './improvements.ts';
 import { overdueBackup } from './backup.ts';
 import { lastDriveCheck } from './connections.ts';
@@ -129,7 +130,7 @@ export function diagnostic() {
     return [{ name: PROVIDER_NAME[id], state: key ? t('Key configured') : t('Missing key'), problem: !key, href: '#/settings/data', checkedAt: null }];
   });
   return {
-    at: now(), ...stats(), approvals: countPendingApprovals(), questions: countPendingQuestions(), improvements: listImprovements(), backupOverdue: overdueBackup(), update: updateInfo(), outages: outagesView(), agents,
+    at: now(), ...stats(), approvals: countPendingApprovals(), questions: countPendingQuestions(), improvements: listImprovements(), comebacks: comebacks(), backupOverdue: overdueBackup(), update: updateInfo(), outages: outagesView(), agents,
     connections: [...providers, ...connections.filter(c => used.has(c) || c.mcp || !c.problem || c.checkedAt)],
   };
 }

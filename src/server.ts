@@ -9,6 +9,7 @@ import { startSync, syncIfStale } from './core/mcp-registry.ts';
 import { Cron } from 'croner';
 import { listAgents, loadAgents } from './core/registry.ts';
 import { startNotifications } from './core/notifications.ts';
+import { resumeCorrections } from './core/corrections.ts';
 import { markInterruptedImprovements } from './core/improvements.ts';
 import { markInterruptedRuns } from './core/runs.ts';
 import { purgeSettledFiles } from './core/run-files.ts';
@@ -34,6 +35,7 @@ new Cron('17 * * * *', { protect: true }, () => purgeSettledFiles());
 // The questions left unanswered: the restart interrupted the run that was waiting for them.
 expireOrphanQuestions();
 await loadAgents();
+void resumeCorrections();
 // Notify your phone: actions to approve, chat answers, errors of scheduled agents.
 startNotifications();
 refreshSchedules();

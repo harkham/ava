@@ -3,13 +3,13 @@
 // stays there. The scroll of the page has no part in it: tied to it, a single gesture skipped one hour or two.
 // The stops are those of page.ts, in the same order. Without WebGL, or for those who prefer less movement, they stay a
 // plain list.
-import { BLUE, RED, VIOLET, clamp, createHive, mix } from './hive.js';
+import { BLUE, VIOLET, clamp, createHive, mix } from './hive.js';
 
 const smooth = (t) => t * t * (3 - 2 * t);
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 // By day, the lit cells are darker: on white, the colors of the night would not show.
-const DAYLIGHT = new Map([[BLUE, rgb('#2f7be8')], [VIOLET, rgb('#6f4ee0')], [RED, rgb('#d8324f')]]);
+const DAYLIGHT = new Map([[BLUE, rgb('#2f7be8')], [VIOLET, rgb('#6f4ee0')]]);
 
 /** The sky, hour by hour: its top, its horizon, how much it is day, and the light of the sun or the moon. */
 const SKY = [
@@ -33,8 +33,8 @@ const DAY = { face: [0.95, 0.955, 0.995], side: [0.72, 0.74, 0.9], line: [0.12, 
 
 const AGENTS = {
   ava: { row: 20, column: 18 }, backup: { row: 17, column: 20 }, news: { row: 18, column: 16 }, web: { row: 15, column: 17 }, daily: { row: 22, column: 20 }, spending: { row: 22, column: 16 },
-  phone: { row: 20, column: 21 }, documents: { row: 23, column: 18 }, edit: { row: 17, column: 14 }, quiet: { row: 16, column: 22 }, mail: { row: 19, column: 23 }, calendar: { row: 24, column: 21 },
-  servers: { row: 20, column: 14 }, coach: { row: 24, column: 15 }, notebook: { row: 14, column: 20 }, bell: { row: 14, column: 15 },
+  phone: { row: 20, column: 21 }, documents: { row: 23, column: 18 }, sms: { row: 22, column: 22 }, quiet: { row: 18, column: 20 }, mail: { row: 19, column: 23 }, calendar: { row: 24, column: 21 },
+  servers: { row: 20, column: 14 }, coach: { row: 24, column: 15 }, notebook: { row: 14, column: 20 }, bell: { row: 18, column: 17 },
 };
 
 export function runDay(section) {
@@ -54,11 +54,13 @@ export function runDay(section) {
     const [h, m] = s.querySelector('time').dateTime.split(':').map(Number);
     return h + m / 60;
   });
-  // How long each stop stays, in seconds: the time to read it, and to look at the hive.
-  const stays = stops.map((s) => 3 + s.textContent.trim().split(/\s+/).length / 4);
+  // The transition is part of the four seconds. Use wall time for the story: the hive caps its own
+  // animation step on slow devices, which would otherwise make the slides last much longer.
+  const interval = 4000;
 
   let day = 0;
   let current = -1;
+  let visit = 0;
   let tagWidth = 0;
   const color = (c) => (day > 0.5 ? DAYLIGHT.get(c) : c);
   const lit = new Map();
@@ -66,32 +68,12 @@ export function runDay(section) {
 
   // What happens at each stop. The cell that is talked about first: the camera goes to it, and its name shows there.
   const scenes = [
-    ['backup', async (go) => {
-      light('ava', VIOLET, { power: 0.75, rise: 0.5 });
-      await go('ava', 'backup', BLUE);
-      light('backup', BLUE);
-      hive.ripple('backup', color(BLUE), 0.7);
-    }],
-    ['news', async (go) => {
-      light('news', BLUE);
-      await go('news', 'web', BLUE);
-      light('web', BLUE, { power: 0.7, rise: 0.4 });
-      await go('web', 'news', BLUE);
-      hive.ripple('news', color(BLUE), 0.7);
-    }],
     ['daily', async (go) => {
       light('news', BLUE, { power: 0.6, rise: 0.3 });
       light('spending', BLUE, { power: 0.6, rise: 0.3 });
       await Promise.all([go('news', 'daily', BLUE), go('spending', 'daily', BLUE)]);
       light('daily', VIOLET, { rise: 1.1 });
       hive.ripple('daily', color(VIOLET), 0.9);
-    }],
-    ['spending', async (go) => {
-      light('ava', VIOLET, { rise: 0.9 });
-      await go('ava', 'spending', VIOLET);
-      light('spending', BLUE);
-      await go('spending', 'ava', BLUE);
-      hive.ripple('ava', color(BLUE), 0.6);
     }],
     ['phone', async (go, here) => {
       light('ava', VIOLET, { power: 0.8, rise: 0.6 });
@@ -101,21 +83,28 @@ export function runDay(section) {
         await go('ava', 'phone', VIOLET, 1.6);
       }
     }],
-    ['documents', async () => {
-      light('documents', RED, { rise: 0.15 });
-      light('ava', VIOLET, { power: 0.8, rise: 0.6 });
-      light('bell', VIOLET, { power: 0.8, rise: 0.4 });
-      hive.ripple('documents', color(RED), 0.9);
+    ['sms', async (go) => {
+      light('phone', BLUE, { power: 0.6, rise: 0.4 });
+      await go('phone', 'sms', VIOLET);
+      light('sms', VIOLET);
+      hive.ripple('sms', color(VIOLET), 0.8);
     }],
-    ['edit', async (go) => {
-      light('news', BLUE, { rise: 0.5 });
-      await go('news', 'edit', BLUE);
-      light('edit', VIOLET, { rise: 1.1 });
-      hive.ripple('edit', color(VIOLET), 0.9);
+    ['bell', async (go) => {
+      light('web', BLUE);
+      await go('web', 'bell', BLUE);
+      light('bell', BLUE, { rise: 1.1 });
+      hive.ripple('bell', color(BLUE), 0.9);
     }],
-    ['ava', async () => {
+    ['spending', async (go) => {
+      light('ava', VIOLET, { rise: 0.9 });
+      await go('ava', 'spending', VIOLET);
+      light('spending', BLUE);
+      await go('spending', 'ava', BLUE);
+      hive.ripple('ava', color(BLUE), 0.6);
+    }],
+    ['quiet', async () => {
       light('ava', VIOLET, { power: 0.6, rise: 0.5 });
-      light('quiet', VIOLET, { power: 0.3, rise: 0.1 });
+      light('quiet', VIOLET);
     }],
   ];
 
@@ -126,9 +115,10 @@ export function runDay(section) {
     stops.forEach((s, i) => s.classList.toggle('now', i === index));
     tag.textContent = stops[index].dataset.who;
     tagWidth = tag.offsetWidth;
-    const here = () => current === index;
+    const id = ++visit;
+    const here = () => visit === id;
     // A task that lands after the page has moved on changes nothing.
-    const go = async (from, to, c, seconds) => {
+    const go = async (from, to, c, seconds = 0.75) => {
       await hive.fly(from, to, color(c), seconds);
       if (!here()) throw new Error('moved on');
     };
@@ -139,12 +129,13 @@ export function runDay(section) {
   let hour = hours[0];
   let run = { from: hour, to: hour, spent: 1, lasts: 1 };
   let playing = true;
-  let stayed = 0;
+  let elapsed = 0;
+  let last = null;
   const travel = (index, tomorrow = false) => {
     hour %= 24;
     const to = hours[index] + (tomorrow ? 24 : 0);
-    run = { from: hour, to, spent: 0, lasts: Math.min(2.4, 1 + Math.abs(to - hour) * 0.14) };
-    stayed = 0;
+    run = { from: hour, to, spent: 0, lasts: 0.75 };
+    elapsed = 0;
     enter(index);
     choices.forEach((c, i) => {
       c.classList.toggle('past', i < index);
@@ -155,7 +146,7 @@ export function runDay(section) {
   const next = () => travel((current + 1) % stops.length, current === stops.length - 1);
   const keepPlaying = (yes) => {
     playing = yes;
-    stayed = 0;
+    last = null;
     play.setAttribute('aria-pressed', String(yes));
     // What someone chose is read out; what goes by itself is not.
     stops[0].parentElement.setAttribute('aria-live', yes ? 'off' : 'polite');
@@ -190,17 +181,20 @@ export function runDay(section) {
 
   const wide = () => canvas.clientWidth > 900;
   let yaw = -0.32;
-  const aim = [hive.agent('ava').x, hive.agent('ava').z];
+  const first = hive.agent(scenes[0][0]);
+  const aim = [first.x, first.z];
   hive.onframe = (time, dt) => {
     const box = stage.getBoundingClientRect();
-    run.spent += dt;
-    const travelled = mix(run.from, run.to, smooth(clamp(run.spent / run.lasts)));
-    // The day waits for someone to look at it: most of it has to be on the screen.
     const seen = Math.min(box.bottom, innerHeight) - Math.max(box.top, 0);
-    if (playing && run.spent > run.lasts && seen > Math.min(box.height, innerHeight) * 0.6) stayed += dt;
-    choices[current].firstElementChild.style.setProperty('--gone', String(playing ? clamp(stayed / stays[current]) : 1));
-    if (stayed > stays[current]) next();
-    hour = travelled % 24;
+    if (playing && seen > Math.min(box.height, innerHeight) * 0.35) {
+      const now = performance.now();
+      if (last !== null) elapsed += now - last;
+      last = now;
+      if (elapsed >= interval) next();
+    } else last = null;
+    choices[current].style.setProperty('--gone', String(playing || elapsed ? elapsed / interval : 1));
+    run.spent += dt;
+    hour = mix(run.from, run.to, smooth(clamp(run.spent / run.lasts))) % 24;
 
     const after = SKY.findIndex((k) => k.hour > hour);
     const [a, b] = [SKY[after - 1], SKY[after]];
@@ -231,13 +225,13 @@ export function runDay(section) {
     const across = (hour - 5.6) / 14.6;
     // It rises behind the field, on the side that the words leave free.
     const large = wide();
-    const [left, foot, high] = large ? [47, 30, 8] : [64, 20, 9];
-    sun.style.transform = `translate(${mix(left, 92, clamp(across, -0.1, 1.1))}cqw, ${mix(foot, high, Math.sin(clamp(across) * Math.PI))}cqh)`;
+    const [left, foot, high] = large ? [47, 30, 8] : [73, 7, 3];
+    sun.style.transform = `translate(${mix(left, large ? 92 : 84, clamp(across, -0.1, 1.1))}cqw, ${mix(foot, high, Math.sin(clamp(across) * Math.PI))}cqh)`;
     sun.style.opacity = String(clamp(Math.min(hour - 5.8, 20.4 - hour) * 1.4));
 
     const place = hive.agent(scenes[current][0]);
     const center = hive.agent('ava');
-    const soft = 1 - Math.exp(-dt * 1.7);
+    const soft = 1 - Math.exp(-dt * 3.5);
     const near = large ? 0.6 : 0.85;
     yaw += (mix(-0.32, 0.3, current / (stops.length - 1)) - yaw) * soft;
     aim[0] += (mix(center.x, place.x, near) - aim[0]) * soft;
@@ -248,7 +242,7 @@ export function runDay(section) {
       pitch: large ? 0.47 : 0.62,
       distance: large ? 22 : 27,
       view: 0.5,
-      shift: large ? [0.36, -0.2] : [0, -0.42],
+      shift: large ? [0.39, -0.14] : [0, -0.54],
     };
     hive.look.fade = [aim[0], aim[1], large ? 7 : 5, large ? 17 : 12];
 
@@ -261,11 +255,14 @@ export function runDay(section) {
     tag.style.transform = `translate(${Math.round(x - pole)}px, ${Math.round(y)}px)`;
   };
 
+  document.addEventListener('visibilitychange', () => { last = null; });
+
   // The hive draws only while it is on screen.
   new IntersectionObserver(
     (entries) => {
       // The last one: while the page loads, several can arrive at once.
       if (entries.at(-1).isIntersecting) return hive.start();
+      last = null;
       hive.stop();
       bar.classList.remove('daylight');
     },

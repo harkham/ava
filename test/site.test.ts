@@ -38,11 +38,15 @@ test('site: nothing is loaded from another site', () => {
   }
 });
 
-test('site: the installation commands are those of both READMEs', () => {
+test('site: the commands match both READMEs and the source archive matches the release', () => {
   for (const name of ['README.md', 'README.fr.md']) {
     assert.ok(fs.readFileSync(path.join(root, name), 'utf8').includes(`\`\`\`bash\n${COMMANDS.join('\n')}\n\`\`\``), name);
   }
-  for (const { html } of pages) assert.ok(html.includes(COMMANDS.join('\n')));
+  const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  for (const { html } of pages) {
+    assert.ok(html.includes(COMMANDS.join('\n')));
+    assert.ok(attributes(html, 'href').includes(`https://github.com/harkham/ava/archive/refs/tags/v${version}.zip`));
+  }
 });
 
 test('site: the languages have the same structure, and each image a description in its language', () => {
@@ -70,8 +74,12 @@ test('site: the hive has a scene for each stop of the day', () => {
   for (const { language, html } of pages) {
     const stops = [...html.matchAll(/<li data-who="[^"]+"><time datetime="([^"]+)"/g)].map(([, hour]) => hour);
     assert.equal(stops.length, scenes.length, language);
-    // The bar that goes from one hour to another has the same ones, in the same order.
-    assert.deepEqual([...html.matchAll(/<button class="hour"[^>]*><i><\/i><strong>([^<]+)</g)].map(([, hour]) => hour), stops, language);
+    // The shortcuts precede the animation and name the use cases, even on a small screen.
+    const shortcuts = html.slice(html.indexOf('<div class="hours '), html.indexOf('<div class="day-stage">'));
+    const hours = [...shortcuts.matchAll(/<button class="hour"[^>]*><i><\/i><strong>([^<]+)<\/strong><span>.*?<\/svg>([^<]+)<\/span>/g)];
+    assert.deepEqual(hours.map(([, hour]) => hour), stops, language);
+    assert.equal(new Set(hours.map(([, , label]) => label)).size, stops.length, language);
+    assert.ok(html.includes(`<p class="clock" aria-hidden="true">${stops[0]}</p>`), language);
   }
 });
 
@@ -99,9 +107,17 @@ test('site: the bar goes from one language to the other', () => {
 test('site: the window starts with an agent that waits for nobody, then shows requests', () => {
   for (const { language, html } of pages) {
     const scenes = html.split('<div class="talk" id="scene-').slice(1).map((s) => s.slice(0, s.indexOf('<section')));
-    assert.deepEqual(scenes.map((s) => s.includes('data-do="accept"')), [false, true, true, true], language);
-    // Its last words lead to a scene that exists.
-    const next = /class="again" data-scene="(\w+)"/.exec(scenes[0]!)![1]!;
-    assert.ok(html.includes(` id="scene-${next}"`), language);
+    assert.deepEqual(scenes.map((s) => s.includes('data-do="accept"')), [false, true, true, true, true], language);
+    const ids = scenes.map((s) => s.split('"')[0]);
+    assert.deepEqual(ids, ['news', 'call', 'sms', 'agent', 'mail'], language);
+    for (const target of attributes(html, 'data-scene')) assert.ok(ids.includes(target), target);
+    assert.match(html, /href="#try" data-scene="call"/);
+    assert.match(scenes[0]!, /data-scene="call"/);
+    assert.match(scenes[1]!, /phone_call[\s\S]*data-scene="sms"/);
+    assert.match(scenes[2]!, /phone_sms/);
+    const phone = /<section class="pocket" id="phone">([\s\S]*?)<\/section>/.exec(html)![1]!;
+    assert.match(phone, /ElevenLabs[\s\S]*Twilio/);
+    assert.ok(attributes(phone, 'href').includes('#install'));
+    assert.ok(attributes(phone, 'href').some((link) => link.endsWith(language === 'fr' ? '#appels-et-sms' : '#calls-and-sms')));
   }
 });

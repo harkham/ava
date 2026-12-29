@@ -14,6 +14,7 @@ const canvas = $('#sign');
 const state = $('.state');
 const sign = attempt(() => createSign(canvas));
 if (sign) {
+  $('.hero > .logo').remove();
   const frame = () => {
     const wide = canvas.clientWidth > 900;
     // On a phone or a tablet, the sign stands above the title: its middle 210 pixels from the top, 240 pixels high at most.
@@ -80,8 +81,8 @@ function ask(id) {
   $('.count').hidden = true;
   show(waits ? 'work' : 'alone');
   const all = parts(talk);
-  all.forEach((part, i) => later(700 + i * 950, () => appear(talk, part)));
-  later(700 + all.length * 950, () => {
+  all.forEach((part, i) => later(350 + i * 650, () => appear(talk, part)));
+  later(350 + all.length * 650, () => {
     $('.count').hidden = !waits;
     if (!waits) sign?.flash(YES);
     show(waits ? 'ask' : 'free');
@@ -132,6 +133,12 @@ $('.try').addEventListener('click', (event) => {
   } else show('done');
   talk.scrollTo({ top: talk.scrollHeight });
 });
+for (const link of $$('a[data-scene]')) {
+  link.addEventListener('click', () => {
+    ask(link.dataset.scene);
+    $('.choices [aria-pressed="true"]').focus({ preventScroll: true });
+  });
+}
 ask('news');
 
 // ---- The day of the agents

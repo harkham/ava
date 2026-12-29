@@ -61,7 +61,7 @@ and its import of `src/tools/carnet.ts` (`carnetTools`) becomes `src/tools/noteb
 | `npm test` | tests only, with a fake Claude: nothing is billed |
 | `npm run test:interface` | walk through the interface at desktop and phone sizes in headless Chrome, on a throwaway Ava |
 | `npm run screenshots` | retake the README screenshots (`docs/*.jpg`) on made-up data, with headless Chrome |
-| `npm run screenshots -- --site` | retake only those of the website (`site/images/`) |
+| `npm run screenshots -- --site` | retake only those of the website, in both languages (`site/images/<language>/`) |
 | `npm run site` | build the website and serve it on http://localhost:4173/ava/ |
 | `npm run demo` | record the README animation (`docs/demo.webp`) again, on the same data; needs `img2webp`, from the WebP tools |
 | `npm run restore -- <.enc file> <new folder>` | restore a backup and check that it is complete |
@@ -143,7 +143,9 @@ src/
   server.ts, cli.ts
 web/                  the interface (React, Vite); public/: the app's manifest, service worker and icons
 site/                 the website (https://harkham.github.io/ava/): page.ts holds its texts in both languages, and
-                      scripts/site.ts builds it. Published by GitHub Actions at each change on main
+                      scripts/site.ts builds it. Published by GitHub Actions at each change on main. page.js runs the
+                      window to try, sign.js draws Ava's sign, day.js tells a day of the agents on the hive of hive.js
+                      (WebGL 2, without a library). Without it, or without JavaScript, the page keeps all its texts
 scripts/              what the npm commands above run (preview, screenshots, restore, website…)
 test/                 the tests (fake Claude and fake OpenAI, real local MCP server, simulated Google and registry)
 docker-compose.yml    Ava with Docker, from the published image

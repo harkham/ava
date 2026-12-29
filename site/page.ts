@@ -67,7 +67,7 @@ const icon = (name: IconName) => `<svg class="icon" viewBox="0 0 24 24" aria-hid
 const LOGO = '<svg class="logo" viewBox="0 4 32 24" aria-hidden="true"><path class="violet" d="M0 27 10 5h5L5 27zM10 5h5l9 22h-5z"/><path class="blue" d="M19 27 27 5h5l-8 22z"/></svg>';
 const GITHUB = '<svg class="github-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>';
 
-// ---- The window to try: the Chat page of the interface, with three requests
+// ---- The window to try: an agent that works by itself, then the Chat page of the interface with three requests
 
 function request(t: Text, tool: string, summary: string, details: Array<[string, string]>, body = ''): string {
   return `<div class="request">
@@ -81,12 +81,12 @@ function request(t: Text, tool: string, summary: string, details: Array<[string,
 interface Scene {
   id: string;
   label: string;
-  you: string;
   steps: string[];
   says: string;
-  request: string;
-  accepted: string;
-  declined: string;
+  /** An agent that starts by itself: its name, and how it ends, with nothing to decide. */
+  alone?: { who: string; done: string };
+  /** A message to Ava, the request she makes, and what comes of it. */
+  asked?: { you: string; request: string; accepted: string; declined: string };
 }
 
 function scenes(t: Text): Scene[] {
@@ -97,59 +97,83 @@ function scenes(t: Text): Scene[] {
     [t('Transport', 'Transports'), 84, 90],
     [t('Subscriptions', 'Abonnements'), 60, 60],
   ];
+  /** What the News agent found: the topic, what is new, and where it read it. */
+  const found: Array<[string, string, string]> = [
+    [t('Contrast', 'Contrastes'), t('a practical guide to the new criteria', 'un guide pratique des nouveaux critères'), 'a11y.example'],
+    [t('Screen readers', 'Lecteurs d’écran'), t('two updates change how tables are read', 'deux mises à jour changent la lecture des tableaux'), 'blog.example'],
+    ['Node.js', t('the December release starts faster', 'la version de décembre démarre plus vite'), 'nodejs.example'],
+  ];
   return [
+    {
+      id: 'news',
+      label: t('Follow the news', 'Suivre l’actualité'),
+      steps: [t('Checking the notebook', 'Consulte le carnet'), t('Searching the web: “Node.js new release”', 'Cherche sur le web : « Node.js nouvelle version »'), t('Writing in the notebook', 'Note dans le carnet')],
+      says: `<p><strong>${t('This morning: three new things on your topics', 'Ce matin : trois nouveautés sur tes sujets')}</strong></p>
+          <ol class="found">${found.map(([topic, what, source]) => `<li><strong>${topic}</strong>${t(`: ${what}`, ` : ${what}`)} <span class="soft">(${source})</span></li>`).join('')}</ol>`,
+      alone: {
+        who: `${icon('news')}${t('News', 'Actualités')} <span class="since">${t('Started by its schedule, at 7:00', 'Parti à son heure, à 7 h')}</span>`,
+        done: `<div class="told made"><span class="emblem cyan">${icon('news')}</span><p><strong>${t('News: three new things', 'Actualités : trois nouveautés')}</strong>${t('The notification on your phone, at 7:01', 'La notification sur ton téléphone, à 7 h 01')}</p></div>
+        <p class="told"><strong>${t('Done in 1 min 36 s, for $0.16.', 'Terminé en 1 min 36 s, pour 0,16 $.')}</strong> ${t('Nothing to approve.', 'Rien à valider.')} <button type="button" class="again" data-scene="call">${t('And for a phone call?', 'Et pour un appel ?')}</button></p>`,
+      },
+    },
     {
       id: 'call',
       label: t('Book a table', 'Réserver une table'),
-      you: t('Book a table for four at The Blue Olive, Friday at 8 pm, under the name Alex.', 'Réserve une table pour quatre à L’Olive bleue, vendredi à 20 h, au nom d’Alex.'),
       steps: [t('Searching the web: “The Blue Olive phone number”', 'Cherche sur le web : « L’Olive bleue téléphone »'), t('Preparing the call', 'Prépare l’appel')],
       says: `<p>${t('I found their number. I call as soon as you accept.', 'J’ai trouvé leur numéro. J’appelle dès que tu acceptes.')}</p>`,
-      request: request(
-        t,
-        'phone_call',
-        t(`Call The Blue Olive at ${NUMBER}, for 5 minutes at most. First words: “Hello, I am Ava, Alex’s AI assistant.”`, `Appeler L’Olive bleue au ${NUMBER}, 5 minutes au plus. Premiers mots : « Bonjour, je suis Ava, l’assistante IA d’Alex. »`),
-        [[t('Purpose', 'But de l’appel'), t('Book a table for four on Friday at 8 pm. Between 7:30 and 9 pm is fine too. On the terrace if possible.', 'Réserver une table pour quatre vendredi à 20 h. Entre 19 h 30 et 21 h, ça va aussi. En terrasse si possible.')]],
-      ),
-      accepted: `<div class="call">
+      asked: {
+        you: t('Book a table for four at The Blue Olive, Friday at 8 pm, under the name Alex.', 'Réserve une table pour quatre à L’Olive bleue, vendredi à 20 h, au nom d’Alex.'),
+        request: request(
+          t,
+          'phone_call',
+          t(`Call The Blue Olive at ${NUMBER}, for 5 minutes at most. First words: “Hello, I am Ava, Alex’s AI assistant.”`, `Appeler L’Olive bleue au ${NUMBER}, 5 minutes au plus. Premiers mots : « Bonjour, je suis Ava, l’assistante IA d’Alex. »`),
+          [[t('Purpose', 'But de l’appel'), t('Book a table for four on Friday at 8 pm. Between 7:30 and 9 pm is fine too. On the terrace if possible.', 'Réserver une table pour quatre vendredi à 20 h. Entre 19 h 30 et 21 h, ça va aussi. En terrasse si possible.')]],
+        ),
+        accepted: `<div class="call">
           <p class="call-head"><strong>${t('The Blue Olive', 'L’Olive bleue')}</strong> <span class="timer" aria-hidden="true">0:41</span></p>
           <ol class="said">${SAID.map(([at, who, en, fr]) => `<li class="${who}" data-at="${at}"><span>${who === 'ava' ? 'Ava' : t('The restaurant', 'Le restaurant')}, ${clock(at)}</span>${t(en, fr)}</li>`).join('')}</ol>
         </div>
         <div class="report"><p><strong>${t('The table is booked: Friday at 8:30 pm, for four, on the terrace.', 'La table est réservée : vendredi à 20 h 30, pour quatre, en terrasse.')}</strong> ${t('8 pm was full.', 'À 20 h, c’était complet.')}</p><p class="soft">${t('41 seconds on the phone, $0.08', '41 secondes au téléphone, 0,08 $')} ${again}</p></div>`,
-      declined: `<p>${t('Declined. Ava called no one.', 'Refusé. Ava n’a appelé personne.')} ${again}</p>`,
+        declined: `<p>${t('Declined. Ava called no one.', 'Refusé. Ava n’a appelé personne.')} ${again}</p>`,
+      },
     },
     {
       id: 'mail',
       label: t('Send a summary', 'Envoyer un bilan'),
-      you: t('How did my spending go in November? Send the summary to Camille.', 'Comment se sont passées mes dépenses de novembre ? Envoie le bilan à Camille.'),
       steps: [t('Handing a task to Spending', 'Confie une tâche à Dépenses'), t('Spending reads the budget in the notebook', 'Dépenses lit le budget dans le carnet')],
       says: `<p><strong>${t('November: €742 for a budget of €700.', 'Novembre : 742 € pour un budget de 700 €.')}</strong> ${t('Going out explains it, with the dinner on the 21st (€96). The email is ready.', 'Ce sont les sorties, avec le dîner du 21 (96 €). Le mail est prêt.')}</p>
           <ul class="bars">${spent
             .map(([name, amount, budget]) => `<li${amount > budget ? ' class="over"' : ''}><span>${name}</span><svg viewBox="0 0 400 8" preserveAspectRatio="none" aria-hidden="true"><rect width="${Math.max(amount, budget)}" height="8"/><rect class="spent" width="${Math.min(amount, budget)}" height="8"/></svg><span>${t(`€${amount} of €${budget}`, `${amount} € sur ${budget} €`)}</span></li>`)
             .join('')}</ul>`,
-      request: request(
-        t,
-        'mail_envoyer',
-        t('Email to camille@example.org: “November spending”, with november-spending.csv', 'Mail à camille@example.org : « Dépenses de novembre », avec depenses-novembre.csv'),
-        [],
-        `<p>${t('Hello Camille,', 'Bonjour Camille,')}</p><p>${t('Here are the figures for November: €742 for a budget of €700. The extra comes from going out. The details are attached.', 'Voici les chiffres de novembre : 742 € pour un budget de 700 €. Le dépassement vient des sorties. Le détail est joint.')}</p><p>${t('Have a good day, Alex', 'Bonne journée, Alex')}</p>`,
-      ),
-      accepted: `<p class="good">${t('Accepted. The email has left, exactly as you read it.', 'Accepté. Le mail est parti, exactement comme tu l’as lu.')} ${again}</p>`,
-      declined: `<p>${t('Declined. Nothing left. Say why, and Ava will take it into account next time.', 'Refusé. Rien n’est parti. Dis pourquoi, et Ava en tiendra compte la prochaine fois.')} ${again}</p>`,
+      asked: {
+        you: t('How did my spending go in November? Send the summary to Camille.', 'Comment se sont passées mes dépenses de novembre ? Envoie le bilan à Camille.'),
+        request: request(
+          t,
+          'mail_envoyer',
+          t('Email to camille@example.org: “November spending”, with november-spending.csv', 'Mail à camille@example.org : « Dépenses de novembre », avec depenses-novembre.csv'),
+          [],
+          `<p>${t('Hello Camille,', 'Bonjour Camille,')}</p><p>${t('Here are the figures for November: €742 for a budget of €700. The extra comes from going out. The details are attached.', 'Voici les chiffres de novembre : 742 € pour un budget de 700 €. Le dépassement vient des sorties. Le détail est joint.')}</p><p>${t('Have a good day, Alex', 'Bonne journée, Alex')}</p>`,
+        ),
+        accepted: `<p class="good">${t('Accepted. The email has left, exactly as you read it.', 'Accepté. Le mail est parti, exactement comme tu l’as lu.')} ${again}</p>`,
+        declined: `<p>${t('Declined. Nothing left. Say why, and Ava will take it into account next time.', 'Refusé. Rien n’est parti. Dis pourquoi, et Ava en tiendra compte la prochaine fois.')} ${again}</p>`,
+      },
     },
     {
       id: 'agent',
       label: t('Create an agent', 'Créer un agent'),
-      you: t('Create an agent that follows the new versions of Node.js, every weekday morning.', 'Crée-moi un agent qui suit les nouvelles versions de Node.js, chaque matin en semaine.'),
       steps: [t('Looking at the tools and agents you already have', 'Regarde les outils et les agents que tu as déjà')],
       says: `<p>${t('Here is what I propose. It can read the web and notify you, nothing else.', 'Voici ce que je propose. Il peut lire le web et te prévenir, rien d’autre.')}</p>`,
-      request: request(t, 'creer_agent', t('Create the agent “Node.js versions”', 'Créer l’agent « Versions de Node.js »'), [
-        [t('Role', 'Rôle'), t('Find the versions released since last time, and say what they change for you.', 'Repérer les versions sorties depuis la dernière fois, et dire ce qu’elles changent pour toi.')],
-        [t('Tools', 'Outils'), t('Search the web, read a page, notify you', 'Chercher sur le web, lire une page, te notifier')],
-        [t('Runs', 'Lancement'), t('Monday to Friday at 8:00', 'Du lundi au vendredi à 8 h')],
-        [t('Cap', 'Plafond'), t('$3 per month', '3 $ par mois')],
-      ]),
-      accepted: `<div class="made"><span class="emblem cyan">${icon('news')}</span><p><strong>${t('Node.js versions', 'Versions de Node.js')}</strong>${t('The agent is created. Its first run: the next weekday morning, at 8:00.', 'L’agent est créé. Premier passage : le prochain matin de semaine, à 8 h.')}</p></div><p>${again}</p>`,
-      declined: `<p>${t('Declined. Nothing was created.', 'Refusé. Rien n’a été créé.')} ${again}</p>`,
+      asked: {
+        you: t('Create an agent that follows the new versions of Node.js, every weekday morning.', 'Crée-moi un agent qui suit les nouvelles versions de Node.js, chaque matin en semaine.'),
+        request: request(t, 'creer_agent', t('Create the agent “Node.js versions”', 'Créer l’agent « Versions de Node.js »'), [
+          [t('Role', 'Rôle'), t('Find the versions released since last time, and say what they change for you.', 'Repérer les versions sorties depuis la dernière fois, et dire ce qu’elles changent pour toi.')],
+          [t('Tools', 'Outils'), t('Search the web, read a page, notify you', 'Chercher sur le web, lire une page, te notifier')],
+          [t('Runs', 'Lancement'), t('Monday to Friday at 8:00', 'Du lundi au vendredi à 8 h')],
+          [t('Cap', 'Plafond'), t('$3 per month', '3 $ par mois')],
+        ]),
+        accepted: `<div class="made"><span class="emblem cyan">${icon('news')}</span><p><strong>${t('Node.js versions', 'Versions de Node.js')}</strong>${t('The agent is created. Its first run: the next weekday morning, at 8:00.', 'L’agent est créé. Premier passage : le prochain matin de semaine, à 8 h.')}</p></div><p>${again}</p>`,
+        declined: `<p>${t('Declined. Nothing was created.', 'Refusé. Rien n’a été créé.')} ${again}</p>`,
+      },
     },
   ];
 }
@@ -247,8 +271,8 @@ export function page(language: SiteLanguage, version: string): string {
 
   const title = t('Ava: AI agents on your own server', 'Ava : des agents IA sur ton propre serveur');
   const description = t(
-    'Self-hosted AI agents that work all day and ask before they act. Chat, voice, schedules, email, phone calls. With Claude or OpenAI models. Free and open source.',
-    'Des agents IA auto-hébergés qui travaillent toute la journée et demandent avant d’agir. Chat, voix, horaires, mails, appels. Avec les modèles de Claude ou d’OpenAI. Gratuit et open source.',
+    'Self-hosted AI agents that do the work, by your rules. Chat, voice, schedules, email, phone calls. With Claude or OpenAI models. Free and open source.',
+    'Des agents IA auto-hébergés qui travaillent seuls, selon tes règles. Chat, voix, horaires, mails, appels. Avec les modèles de Claude ou d’OpenAI. Gratuit et open source.',
   );
   const address = language === 'en' ? ADDRESS : `${ADDRESS}fr/`;
   const demo = scenes(t);
@@ -257,6 +281,7 @@ export function page(language: SiteLanguage, version: string): string {
   const rights: Array<['free' | 'asks' | 'never', string, string]> = [
     ['free', t('Search the web, read your notebook', 'Chercher sur le web, lire ton carnet'), t('Right away. Each agent only reads the notes meant for it.', 'Tout de suite. Chaque agent ne lit que les notes qui lui sont destinées.')],
     ['free', t('Read your email, calendar and Drive', 'Lire tes mails, ton agenda, ton Drive'), t('Right away, for the accounts and the folder you allow.', 'Tout de suite, pour les comptes et le dossier que tu autorises.')],
+    ['free', t('Write a note, a document, a reminder', 'Écrire une note, un document, un rappel'), t('Right away, unless you prefer to approve first.', 'Tout de suite, sauf si tu préfères valider avant.')],
     ['asks', t('Send an email', 'Envoyer un mail'), t('Waits for you by default. You see the recipients, the text and the attachments.', 'T’attend, par défaut. Tu vois les destinataires, le texte et les pièces jointes.')],
     ['asks', t('Call someone, send an SMS', 'Appeler quelqu’un, envoyer un SMS'), t('Waits for you, unless you decide otherwise, within your countries and your budget.', 'T’attend, sauf si tu en décides autrement, dans tes pays et ton budget.')],
     ['asks', t('Add or move an event', 'Ajouter ou déplacer un rendez-vous'), t('Always waits for you, with before and after.', 'T’attend toujours, avec l’avant et l’après.')],
@@ -388,20 +413,20 @@ export function page(language: SiteLanguage, version: string): string {
   <canvas class="sign" id="sign" aria-hidden="true"></canvas>
   <div class="wrap">
     <div class="pitch">
-      <h1><span>${t('AI agents on your own server.', 'Des agents IA sur ton serveur.')}</span> <span>${t('They ask before they act.', 'Ils demandent avant d’agir.')}</span></h1>
+      <h1><span>${t('AI agents on your own server.', 'Des agents IA sur ton serveur.')}</span> <span class="how"><span>${t('They do the work.', 'Ils travaillent seuls,')}</span> <span>${t('You set the rules.', 'selon tes règles.')}</span></span></h1>
       <p class="lede">${t(
-        'Talk to Ava, by typing or out loud. She handles your email, your calendar and your phone calls, and runs agents that work at the times you choose.',
-        'Parle à Ava, au clavier ou à voix haute. Elle s’occupe de tes mails, de ton agenda et de tes appels, et dirige des agents qui travaillent aux heures que tu choisis.',
+        'Your agents start at their own time, or when something new comes in. For the rest, talk to Ava: she hands the work to the one that knows. You choose what waits for your approval.',
+        'Tes agents partent à leur heure, ou dès qu’il y a du nouveau. Pour le reste, parle à Ava : elle confie le travail à celui qui sait. Tu choisis ce qui attend ton accord.',
       )}</p>
       <p class="actions"><a class="button" href="#install">${t('Install Ava', 'Installer Ava')}</a> ${github(t('See on GitHub', 'Voir sur GitHub'))}</p>
       <p class="soft">${t('Free and open source, with Claude or OpenAI models.', 'Gratuit et open source, avec les modèles de Claude ou d’OpenAI.')}</p>
     </div>
-    <a class="state" href="#try" data-work="${t('Ava is working', 'Ava travaille')}" data-ask="${t('Ava is waiting for your answer', 'Ava attend ta réponse')}" data-done="${t('Noted', 'C’est noté')}">${t('Ava is waiting for your answer', 'Ava attend ta réponse')}</a>
+    <a class="state" href="#try" data-alone="${t('An agent is working', 'Un agent travaille')}" data-free="${t('Done, without asking you', 'Fait, sans rien te demander')}" data-work="${t('Ava is working', 'Ava travaille')}" data-ask="${t('Ava is waiting for your answer', 'Ava attend ta réponse')}" data-done="${t('Noted', 'C’est noté')}">${t('An agent is working', 'Un agent travaille')}</a>
   </div>
 </section>
 
 <section class="try wrap" id="try" aria-label="${t('Try Ava', 'Essayer Ava')}">
-  <div class="choices" role="group" aria-label="${t('What do you ask her?', 'Que lui demandes-tu ?')}">
+  <div class="choices" role="group" aria-label="${t('Examples', 'Exemples')}">
     ${demo.map((s, i) => `<button type="button" data-scene="${s.id}" aria-pressed="${i === 0}">${s.label}</button>`).join('\n    ')}
   </div>
   <div class="window">
@@ -409,35 +434,35 @@ export function page(language: SiteLanguage, version: string): string {
       <p class="brand">${LOGO}Ava</p>
       <ul>
         <li>${icon('today')}${t('Today', 'Aujourd’hui')}</li>
-        <li class="here">${icon('chat')}Chat</li>
+        <li data-page="chat">${icon('chat')}Chat</li>
         <li>${icon('agents')}Agents</li>
-        <li>${icon('approve')}${t('Approvals', 'À valider')}<span class="count">1</span></li>
+        <li>${icon('approve')}${t('Approvals', 'À valider')}<span class="count" hidden>1</span></li>
         <li>${icon('notebook')}${t('Notebook', 'Carnet')}</li>
         <li>${icon('tools')}${t('Tools', 'Outils')}</li>
         <li>${icon('library')}${t('Library', 'Bibliothèque')}</li>
         <li>${icon('calendar')}${t('Calendar', 'Calendrier')}</li>
-        <li>${icon('history')}${t('History', 'Historique')}</li>
+        <li class="here" data-page="history">${icon('history')}${t('History', 'Historique')}</li>
       </ul>
     </div>
     <div class="talks">
       ${demo
         .map(
           (s, i) => `<div class="talk" id="scene-${s.id}" role="log" tabindex="0" aria-label="${s.label}"${i ? ' hidden' : ''}>
-        <p class="you">${s.you}</p>
+        ${s.asked ? `<p class="you">${s.asked.you}</p>` : ''}
         <div class="ava">
-          <p class="who">${icon('agents')}Ava</p>
+          <p class="who">${s.alone?.who ?? `${icon('agents')}Ava`}</p>
           <ol class="doing">${s.steps.map((step) => `<li>${step}</li>`).join('')}</ol>
           <div class="says">${s.says}</div>
         </div>
-        ${s.request}
-        <div class="accepted">${s.accepted}</div>
-        <div class="declined">${s.declined}</div>
+        ${s.alone?.done ?? ''}${s.asked ? `${s.asked.request}
+        <div class="accepted">${s.asked.accepted}</div>
+        <div class="declined">${s.asked.declined}</div>` : ''}
       </div>`,
         )
         .join('\n      ')}
     </div>
   </div>
-  <p class="aside">${t('Go on, decide. It is a demo: nothing leaves, nobody gets called.', 'Vas-y, décide. C’est une démo : rien ne part, personne n’est appelé.')}</p>
+  <p class="aside">${t('It is a demo: nothing leaves, nobody gets called.', 'C’est une démo : rien ne part, personne n’est appelé.')}</p>
 </section>
 
 <section class="day" id="day">
@@ -466,7 +491,7 @@ export function page(language: SiteLanguage, version: string): string {
 <section class="control wrap" id="control">
   <div class="head">
     <h2>${t('You decide what they may do', 'C’est toi qui décides de leurs droits')}</h2>
-    <p class="lede">${t('Tool by tool, agent by agent. What waits for you shows exactly what will happen, and only runs if you say yes.', 'Outil par outil, agent par agent. Ce qui t’attend montre exactement ce qui va se passer, et ne part que si tu dis oui.')}</p>
+    <p class="lede">${t('A tool you turn on runs by itself, unless you want to approve it first. You choose, tool by tool, agent by agent. What waits for you shows exactly what will happen.', 'Un outil activé travaille seul, sauf si tu veux donner ton accord. Tu choisis outil par outil, agent par agent. Ce qui t’attend montre exactement ce qui va se passer.')}</p>
   </div>
   <ul class="rights">
     ${rights.map(([kind, action, when]) => `<li class="${kind}"><strong>${action}</strong><span>${when}</span></li>`).join('\n    ')}

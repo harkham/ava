@@ -12,12 +12,13 @@ const fakeVoices = `
     voices: [{ id: 'camille1', name: 'Camille', accent: 'parisian', speaks: true, calls: true }, { id: 'brian1', name: 'Brian', accent: null, speaks: false, calls: false }],
   })) : realFetch(url, init));`;
 
-export async function checkInterface({ send, evaluate, address, conversation, report }: {
+export async function checkInterface({ send, evaluate, address, conversation, report, improvement }: {
   send: (method: string, params: Record<string, unknown>) => Promise<any>;
   evaluate: (expression: string) => Promise<any>;
   address: string;
   conversation: number;
   report: number;
+  improvement: number;
 }) {
   const wait = async (condition: string) => {
     for (let i = 0; i < 120; i++) {
@@ -126,6 +127,7 @@ export async function checkInterface({ send, evaluate, address, conversation, re
     // The notice of a new version, hidden on the phone at the end; it stays next to the version number.
     await wait('document.querySelector(".update-notice")?.innerText.includes("Ava 99.0.0 is available")');
     assert.equal(await evaluate('document.querySelector(".build-update").textContent'), '99.0.0 is available');
+    assert.match(await evaluate('document.querySelector(".pause-card").parentElement.innerText'), /News: an old mistake is back/);
     await inspect('today');
     if (mobile) {
       await evaluate('document.querySelector(".update-notice button").click()');
@@ -218,6 +220,28 @@ export async function checkInterface({ send, evaluate, address, conversation, re
     await evaluate(right('Read the calendar') + '.click()');
     assert.equal(await tickedRights(), 'send,read');
     await evaluate(source('Google Calendar') + '.click()');
+    // The corrections of an agent: what the last check gave, then a rule rewritten, and the proposal that breaks one.
+    await page('#/agents/news/code', '.correction-list');
+    assert.deepEqual(await evaluate('[...document.querySelectorAll(".correction-list summary .badge")].map((b) => b.innerText)'), ['Is back', 'Not every time', 'Holds', 'Not checked']);
+    assert.equal(await evaluate('document.querySelector(".corrections .row.between .small").innerText.split(" · ")[0]'), '1 of 3 hold');
+    await evaluate('document.querySelector(".correction-list li:first-child details").open = true');
+    await evaluate('document.querySelector(".corrections").scrollIntoView()');
+    await evaluate('scrollBy(0, -80)');
+    await inspect('corrections');
+    await evaluate(`document.querySelector('.correction-list li:first-child .row button').click()`);
+    await wait('!!document.querySelector(".correction-body textarea")');
+    await evaluate('document.querySelector(".correction-body textarea").scrollIntoView({ block: "center" })');
+    await inspect('correction-rule');
+    await page('#/improvements/' + improvement, '.improvement-decision');
+    assert.match(await evaluate('document.querySelector(".corrections").innerText'), /1 of 2 hold[\s\S]*Is back[\s\S]*five points at most/);
+    await evaluate('document.querySelector(".corrections").scrollIntoView()');
+    await evaluate('scrollBy(0, -80)');
+    await inspect('corrections-proposal');
+    // The corrections not checked yet with the general model, and what checking them would cost.
+    await page('#/settings/data', '.unchecked button');
+    assert.match(await evaluate('document.querySelector(".unchecked").innerText'), /^1 correction you accepted was not checked with this model: Notebook\.\s+Check now\s+About /);
+    await evaluate('document.querySelector(".unchecked").scrollIntoView({ block: "center" })');
+    await inspect('general-model');
     // An address from before version 0.3, as in an old notification.
     await page('#/laboratoire/' + report, '.lab-source');
     await click('+ Add a variant');

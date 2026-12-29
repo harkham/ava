@@ -1,10 +1,11 @@
 // Agents that improve with your agreement. After your remark on a run, or a failure, one call to the agent's model
 // proposes a small change to its instructions. It is then tried on past runs (laboratory.ts: no tool, on the recorded
 // data), so that you compare before and after. Nothing is applied until you accept, and the previous instructions are
-// kept (memory.ts).
+// kept (memory.ts). A change you apply is then kept as a correction, checked again later (corrections.ts).
 import fs from 'node:fs';
 import { budgetReached, budgetStatus } from './budget.ts';
 import { diffLines, type DiffLine } from './compare.ts';
+import { acceptedRules, agentChanged, isKept, keepCorrection, proposalAccepted, proposalReview, reviewProposal } from './corrections.ts';
 import { db, now, parseJson } from './db.ts';
 import { startTrials } from './laboratory.ts';
 import { saveRole } from './memory.ts';
@@ -133,6 +134,7 @@ function requestFor(agent: ReadyAgent, row: Row, role: string): ClaudeParams {
     .map((other) => String(other.comment));
   const previous = row.previous_id ? rowOf(row.previous_id) : undefined;
   const changes = previous?.role_after ? diffLines(previous.role_before ?? '', previous.role_after)?.filter((line) => line.kind !== 'commun') : undefined;
+  const rules = acceptedRules(agent.id);
   const data = {
     task: run.task,
     answer: run.result?.slice(0, MAX_ANSWER) ?? null,
@@ -144,6 +146,9 @@ function requestFor(agent: ReadyAgent, row: Row, role: string): ClaudeParams {
     `<instructions>\n${role}\n</instructions>`,
     `<data>\n${JSON.stringify(data, null, 1)}\n</data>`,
     row.comment ? `<remark>\n${row.comment}\n</remark>` : t('The user made no remark: start from the error.'),
+    ...(rules.length
+      ? [`<accepted_corrections>\n${rules.map((rule) => `- ${rule}`).join('\n')}\n</accepted_corrections>\n${t('The user already accepted these corrections: the answers must still respect them, unless the remark asks for something else.')}`]
+      : []),
     ...(others.length ? [`<other_remarks>\n${others.join('\n')}\n</other_remarks>`] : []),
     ...(changes?.length
       ? [`<previous_proposal>\n${changes.map((line) => `${line.kind === 'ajout' ? '+' : '-'} ${line.text}`).join('\n')}\n</previous_proposal>\n${t('The user did not accept this proposal: the last line of the remark says what to change in it.')}`]
@@ -252,6 +257,8 @@ async function work(id: number, claudeCall?: ClaudeCall): Promise<void> {
   if (next === role) return save(id, { status: 'none', explanation });
   save(id, { explanation, role_before: role, role_after: next });
   await tryOut(agent, get(id), next, claudeCall);
+  const checked = await reviewProposal(agent.id, id, { role: next, model: getSettings(agent).model }, claudeCall);
+  db().prepare('UPDATE improvements SET cost_usd = cost_usd + ? WHERE id = ?').run(checked, id);
   db().prepare("UPDATE improvements SET status = 'replaced' WHERE agent_id = ? AND id < ? AND status = 'proposed'").run(agent.id, id);
   save(id, { status: 'proposed' });
   const pause = pauseOf(agent.id);
@@ -291,12 +298,24 @@ function pending(id: number): Row {
   return row;
 }
 
+/** What the new instructions answered on the run you corrected. */
+function acceptedAnswer(row: Row): string {
+  const trials = parseJson<number[]>(row.trials) ?? [];
+  const trial = trials.find((runId) => db().prepare('SELECT 1 FROM trials WHERE run_id = ? AND source_id = ?').get(runId, row.run_id));
+  const run = trial === undefined ? undefined : getRun(trial);
+  return run?.status === 'termine' ? run.result ?? '' : '';
+}
+
 /** Applies the change; an agent stopped by its failures starts again. */
 export function applyImprovement(id: number): { resumed: boolean } {
   const row = pending(id);
   const agent = getReadyAgent(row.agent_id);
   saveRole(agent, row.role_after!, row.role_before!);
   save(id, { status: 'applied', decided_at: now() });
+  if (row.comment) void keepCorrection({ agentId: agent.id, runId: row.run_id, improvementId: id, remark: row.comment, right: acceptedAnswer(row) });
+  proposalAccepted(agent.id, id);
+  // Already checked with the proposal, unless the cap stopped it or the model of the agent changed since.
+  void agentChanged(agent.id);
   const pause = pauseOf(agent.id);
   const resumed = !!pause && !pause.connection;
   if (resumed) resumeAgent(agent.id);
@@ -377,6 +396,9 @@ export function improvementView(id: number) {
     changes,
     roleAfter: row.role_after,
     trials,
+    /** The corrections accepted before, with these new instructions. */
+    review: proposalReview(id),
+    kept: isKept(id),
     cost: row.cost_usd,
     decidedAt: row.decided_at,
     /** Applying it also starts the agent again. */

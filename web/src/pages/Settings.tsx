@@ -4,6 +4,7 @@ import { BuildInfo, HOW_TO_UPDATE } from '../version';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api, backupApi, chatApi, pushApi, settingsApi, activityApi, voiceApi, type ApiKeyStatus, type ElevenSpeech, type Personality, type Provider, type PushTopic } from '../api';
 import { ago, chooseTheme, dateTime, decimal, ErrorBox, Icon, LanguageSelect, PALETTES, PROVIDERS, Setting, SettingsGroups, Toggle, usd, useData, usePalette, useSaver, useTheme, type Palette, type RowState, type SettingsGroup, type Theme } from '../lib';
+import { UncheckedWithModel } from '../corrections';
 import { ModelOptions, modelName } from '../models';
 import { currentSubscription, deviceIdOf, deviceLabel, pushSupported, subscribe, useInstall } from '../push';
 import { useDeviceVoices, useServerVoices } from '../speech';
@@ -643,6 +644,7 @@ function ModelsRows({ onChange }: { onChange: () => void }) {
         }
       >
         {feedback}
+        <UncheckedWithModel model={model} />
       </Setting>
       {PROVIDERS.map((provider) => (
         <KeyRow key={provider.id} provider={provider} status={keys[provider.id]} needed={used(provider.id)} onChange={changed} />
@@ -713,7 +715,7 @@ function JournalRow() {
     <Setting
       id="setting-journals"
       name={t('Log detail')}
-      info={t('{bytes}. Beyond this duration it is erased for good; reports and costs stay', { bytes: megabytes(data.bytes) })}
+      info={t('{bytes}. Beyond this duration it is erased for good; reports, costs and the copies kept by your corrections stay', { bytes: megabytes(data.bytes) })}
       control={
         <select
           aria-label={t('Keep log detail for')}

@@ -60,6 +60,7 @@ and its import of `src/tools/carnet.ts` (`carnetTools`) becomes `src/tools/noteb
 | `npm run typecheck` | types only (server and interface) |
 | `npm test` | tests only, with a fake Claude: nothing is billed |
 | `npm run test:interface` | walk through the interface at desktop and phone sizes in headless Chrome, on a throwaway Ava |
+| `npm run check-judge -- [model]` | measure how a real model judges the rules of corrections, on made-up answers; needs `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, billed |
 | `npm run screenshots` | retake the README screenshots (`docs/*.jpg`) on made-up data, with headless Chrome |
 | `npm run screenshots -- --site` | retake only those of the website, in both languages (`site/images/<language>/`) |
 | `npm run site` | build the website and serve it on http://localhost:4173/ava/ |
@@ -98,6 +99,7 @@ src/
     types.ts          the contracts between the platform, the harnesses and the agents
     laboratory.ts     comparing answers from a log
     improvements.ts   the changes an agent proposes to its instructions, tried in the lab before you decide
+    corrections.ts, judge.ts  the corrections you accepted, checked again when an agent changes; the two questions to the model
     daily.ts          the message of the day: what it says, and when it is sent
     attachments.ts    files attached to the chat, sent to the provider's Files API, with a copy here
     activity.ts       what is running, what ran over a period, costs day by day

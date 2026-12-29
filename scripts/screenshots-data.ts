@@ -5,6 +5,7 @@
 //
 // The README images are in English. The website has its images in both languages: what they show is written twice here,
 // side by side, in say(). The language is the one Ava speaks when this file runs.
+import fs from 'node:fs';
 import http from 'node:http';
 import { API_KEY_SECRET } from '../src/core/anthropic.ts';
 import { createConversation } from '../src/core/conversations.ts';
@@ -13,11 +14,11 @@ import { improve } from '../src/core/improvements.ts';
 import { language } from '../src/core/language.ts';
 import { createMailAccount } from '../src/core/mail.ts';
 import { addFeedback, createNote, type NoteInput } from '../src/core/notes.ts';
-import { createAgent, getReadyAgent } from '../src/core/registry.ts';
+import { agentFilePath, createAgent, getReadyAgent } from '../src/core/registry.ts';
 import { startRun, type ClaudeCall } from '../src/core/runner.ts';
 import { setOpinion } from '../src/core/runs.ts';
 import { refreshSchedules } from '../src/core/scheduler.ts';
-import { saveSettings } from '../src/core/settings.ts';
+import { getSettings, saveSettings } from '../src/core/settings.ts';
 import { getAgentToolSettings, setAgentToolSettings } from '../src/core/toolsources.ts';
 import type { AgentSettings, BetaMessage, ToolAccess } from '../src/core/types.ts';
 import { setSecret } from '../src/core/vault.ts';
@@ -396,4 +397,38 @@ export async function fill(): Promise<{ conversation: number; news: number; impr
   await new Promise((r) => setTimeout(r, 800));
   db().prepare('UPDATE notifications SET read_at = ? WHERE read_at IS NULL').run(new Date().toISOString());
   return { conversation: conversation.id, news: news.id, improvement: improvement.id, call: Number(phoneCall.lastInsertRowid) };
+}
+
+/**
+ * Corrections of the News agent, written directly to the database: one of each result with its current instructions, one
+ * that nothing can check, and what its pending proposal does to the first two. The Notebook agent, which follows the
+ * general model, has one that was never checked.
+ */
+export function fillCorrections(runId: number, improvementId: number): void {
+  const agent = getReadyAgent('news');
+  const role = fs.readFileSync(agentFilePath(agent, 'instructions.md'), 'utf8');
+  const at = new Date().toISOString();
+  const { model } = getSettings(agent);
+  const add = (remark: string, rule: string | null, problem: string | null = null, agentId = 'news') =>
+    Number(
+      db()
+        .prepare(`INSERT INTO corrections (agent_id, run_id, remark, rule, recorded, wrong_answer, right_answer, status, problem, created_at)
+          VALUES (?, ?, ?, ?, '{"messages":[],"max_tokens":1000,"suffix":""}', 'Before.', 'After.', ?, ?, ?)`)
+        .run(agentId, runId, remark, rule, problem ? 'manual' : 'active', problem, at).lastInsertRowid,
+    );
+  const review = (role: string, proposal: number | null) =>
+    Number(db().prepare("INSERT INTO correction_reviews (agent_id, improvement_id, role, model, status, updated_at) VALUES ('news', ?, ?, ?, 'done', ?)").run(proposal, role, model, at).lastInsertRowid);
+  const check = db().prepare('INSERT INTO correction_checks (review_id, correction_id, verdict, evidence, answer) VALUES (?, ?, ?, ?, ?)');
+  const source = add('Always give the source.', 'Every item in the answer comes with its source.');
+  const five = add('Too long. Five points are enough.', 'The answer has five points at most.');
+  const tone = add('No “good morning”, straight to the point.', 'The answer starts with its first point, without a greeting or an introduction.');
+  add('This figure is wrong.', null, 'This remark cannot be checked by reading an answer.');
+  add('Two notes at most.', 'The answer proposes to delete two notes at most.', null, 'carnet');
+  const now = review(role, null);
+  check.run(now, source, 'broken', 'The museum opens until 10 pm on Thursdays.', '1. **Rail**: the night train is back in May ([source](https://example.org/rail)).\n2. The museum opens until 10 pm on Thursdays.');
+  check.run(now, five, 'holds', null, 'Four points.');
+  check.run(now, tone, 'unstable', 'Good morning! Here is your news.', 'Good morning! Here is your news.');
+  const proposed = review('Proposed.', improvementId);
+  check.run(proposed, source, 'holds', null, 'Three points, with their sources.');
+  check.run(proposed, five, 'broken', '6. Weather', '1. Rail\n2. Museum\n3. Energy\n4. Books\n5. City\n6. Weather');
 }

@@ -532,6 +532,13 @@ export function page(language: SiteLanguage, version: string): string {
 
   const questions: Array<[string, string]> = [
     [
+      t('Why Ava rather than another assistant?', 'Pourquoi Ava plutôt qu’un autre assistant ?'),
+      t(
+        'Ava is made for work that comes back every day or every week, and that you want to stop supervising. When an agent gets it wrong, you see its answers before and after your correction, on past reports, and nothing changes without your agreement. Each agent also has its own model and its own monthly cap, on your server. <a href="#improve">See a correction</a>',
+        'Ava est faite pour le travail qui revient chaque jour ou chaque semaine, et que tu veux arrêter de surveiller. Quand un agent se trompe, tu vois ses réponses avant et après ta correction, sur d’anciens rapports, et rien ne change sans ton accord. Chaque agent a aussi son modèle et son plafond par mois, sur ton serveur. <a href="#improve">Voir une correction</a>',
+      ),
+    ],
+    [
       t('How much does it cost?', 'Combien ça coûte ?'),
       t(
         'Ava is free. You pay the model provider for what your agents use, with your own key. Each run shows its cost. Give a small model to the simple agents, and a monthly cap to each one: once reached, it stops until the 1st.',
@@ -632,7 +639,7 @@ export function page(language: SiteLanguage, version: string): string {
     <a class="brand" href="#top">${LOGO}Ava</a>
     <nav class="sections" aria-label="${t('Main', 'Principale')}">
       <a href="#day">${t('Your day', 'Ta journée')}</a>
-      <a href="#improve">${t('Learning', 'Progrès')}</a>
+      <a href="#improve">${t('Corrections', 'Corrections')}</a>
       <a href="#phone">${t('Phone', 'Téléphone')}</a>
       <a href="#control">${t('Permissions', 'Autorisations')}</a>
       <a href="#security">${t('Security', 'Sécurité')}</a>
@@ -652,8 +659,8 @@ export function page(language: SiteLanguage, version: string): string {
     <div class="pitch">
       <h1><span>${t('AI agents on your own server.', 'Des agents IA sur ton serveur.')}</span> <span class="how"><span>${t('They do the work.', 'Ils travaillent seuls,')}</span> <span>${t('You set the rules.', 'selon tes règles.')}</span></span></h1>
       <p class="lede">${t(
-        'Ava follows your topics and sends you a morning briefing. Ask her to call a restaurant, book a table and text your friends.',
-        'Ava suit tes sujets et t’envoie un résumé chaque matin. Elle peut aussi appeler un restaurant, réserver une table et prévenir tes amis par SMS.',
+        'Ava follows your topics, sends you a morning briefing and calls the restaurant for you. An agent got it wrong? Correct it in one sentence, and see the difference before you accept.',
+        'Ava suit tes sujets, t’envoie un résumé chaque matin et appelle le restaurant pour toi. Un agent se trompe ? Corrige-le en une phrase, et vois la différence avant d’accepter.',
       )}</p>
       <p class="actions"><a class="button" href="#install">${t('Install Ava', 'Installer Ava')}</a> <a class="outline" href="#try" data-scene="call">${icon('play')}${t('Simulate a call', 'Simuler un appel')}</a></p>
       <p class="soft">${t('Free and open source. Bring your Claude or OpenAI API key.', 'Gratuit et open source. Avec ta clé API Claude ou OpenAI.')}</p>
@@ -727,10 +734,10 @@ export function page(language: SiteLanguage, version: string): string {
 
 <section class="improve" id="improve">
   <div class="head wrap">
-    <h2>${t('Your agents get better with you', 'Tes agents s’améliorent avec toi')}</h2>
+    <h2>${t('Correct an agent, see the difference', 'Corrige un agent, vois la différence')}</h2>
     <p class="lede">${t(
-      'Say what is wrong in one sentence. The agent corrects its instructions, tries them and shows you the difference. When it fails three times in a row, it looks for the cause by itself.',
-      'Dis en une phrase ce qui ne va pas. L’agent corrige ses instructions, les essaie et te montre la différence. Et s’il échoue trois fois de suite, il cherche la cause tout seul.',
+      'That is the strength of Ava: your remark is not just remembered, it is put to the test. The agent corrects its instructions and tries them on past reports. You compare before and after, then you decide. Ava keeps the correction, checks it again when the agent changes, and tells you if the mistake is back.',
+      'C’est la force d’Ava : ta remarque n’est pas seulement retenue, elle est mise à l’épreuve. L’agent corrige ses instructions et les essaie sur d’anciens rapports. Tu compares avant et après, puis tu décides. Ava garde la correction, la revérifie quand l’agent change, et te prévient si l’erreur est de retour.',
     )}</p>
   </div>
   <div class="reasons wrap" role="group" aria-label="${t('What starts a change', 'Ce qui déclenche un changement')}">
@@ -758,9 +765,9 @@ export function page(language: SiteLanguage, version: string): string {
     </div>
   </div>
   <ul class="learned wrap">
+    <li><h3>${t('It checks the rest too', 'Il revérifie le reste')}</h3><p>${t('Say that a report is good: the next correction is tried on it as well, so that you see if it breaks anything.', 'Dis qu’un rapport est bon : la prochaine correction est aussi essayée dessus, et tu vois si elle abîme quelque chose.')}</p></li>
     <li><h3>${t('It remembers', 'Il s’en souvient')}</h3><p>${t('Your remark also goes into its notebook. It counts from the next run, whatever you decide on the change.', 'Ta remarque entre aussi dans son carnet. Elle compte dès l’exécution suivante, quoi que tu décides pour le changement.')}</p></li>
     <li><h3>${t('It learns from your refusals', 'Il apprend de tes refus')}</h3><p>${t('Decline an action and say why: the reason goes into its notebook. It also sees your twelve latest decisions.', 'Refuse une action en disant pourquoi : la raison va dans son carnet. Il revoit aussi tes douze dernières décisions.')}</p></li>
-    <li><h3>${t('It catches up by itself', 'Il rattrape son retard')}</h3><p>${t('Model overloaded? Connection down? The agent waits, then does the missed work once, as soon as it can.', 'Modèle surchargé ? Connexion coupée ? L’agent attend, puis fait en une fois le travail manqué dès que c’est rétabli.')}</p></li>
   </ul>
 </section>
 

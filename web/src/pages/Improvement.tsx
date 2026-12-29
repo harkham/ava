@@ -2,6 +2,7 @@
 // decision.
 import { useEffect, useState } from 'react';
 import { api, type Improvement } from '../api';
+import { ReviewOfProposal } from '../corrections';
 import { IMPROVEMENT_STATUS } from '../improvements';
 import { ago, dateTime, ErrorBox, Fold, Icon, usd, useData } from '../lib';
 import { Markdown } from '../markdown';
@@ -41,6 +42,7 @@ export function ImprovementPage({ id, onChange }: { id: number; onChange: () => 
       </header>
       {running && <p className="waiting"><span className="hex-glyph running" aria-hidden />{t('Writing the change, then trying it on past runs…')}</p>}
       {data.changes === null || data.changes.length > 0 ? <Changes improvement={data} /> : null}
+      {data.review && !running && <ReviewOfProposal review={data.review} agentId={data.agentId} />}
       <Decide improvement={data} onDecided={() => { void reload(); onChange(); }} />
       {data.trials.length > 0 && (
         <>
@@ -120,6 +122,7 @@ function Decide({ improvement: i, onDecided }: { improvement: Improvement; onDec
     return (
       <p className="notice">
         {resumed ? t('Applied. {name} is working again.', { name: i.agentName }) : t('Applied {when}. {name} follows these instructions from now on.', { when: ago(i.decidedAt), name: i.agentName })}{' '}
+        {i.kept && `${t('Your correction is kept: Ava checks it again when the agent changes.')} `}
         {tr('To go back: <a>Instructions</a>, “Previous versions”.', { a: (x) => <a href={`#/agents/${i.agentId}/code`}>{x}</a> })}
       </p>
     );

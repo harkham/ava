@@ -7,6 +7,7 @@ import { compareRun } from './compare.ts';
 import { localDay, localTime } from './days.ts';
 import { db } from './db.ts';
 import { dailyState, notificationPrefs, saveDailyState } from './hive-settings.ts';
+import { comebacks } from './corrections.ts';
 import { countPendingImprovements, listImprovements } from './improvements.ts';
 import { outagesView, pauseOf } from './pauses.ts';
 import { isQuiet, listDevices, sendPush, takeHeld } from './push.ts';
@@ -124,6 +125,7 @@ export function dailyText(): string {
     section(t('To fix'), [
       ...outages().map((o) => t('{name} needs reconnecting', { name: o.name })),
       ...paused().map((name) => t('{name} is paused', { name })),
+      ...comebacks().map(({ agentName, rules }) => t('{name}, old mistakes that are back: {rules}', { name: agentName, rules: rules.join(' / ') })),
     ]),
     view.briefing ? `## ${t('Briefing')}\n${view.briefing.text.slice(0, 12_000)}` : '',
     section(t('Reports'), view.news.map((n) =>

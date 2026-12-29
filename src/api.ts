@@ -13,6 +13,7 @@ import { setGeneralModel, KEYS, generalModel, checkModel } from './core/provider
 import { PROVIDERS, providerOf, PROVIDER_NAME } from './core/llm.ts';
 import { db } from './core/db.ts';
 import { setupSummary } from './core/setup.ts';
+import { agentChanged, checkAgain, checkMissing, correctionsView, deleteCorrection, editRule, uncheckedWithGeneralModel } from './core/corrections.ts';
 import { applyImprovement, countPendingImprovements, dismissImprovement, improve, improvementView, listImprovements, retryImprovement } from './core/improvements.ts';
 import { laboratory, startTrials } from './core/laboratory.ts';
 import { recentDecisions, saveRole, versions } from './core/memory.ts';
@@ -223,8 +224,10 @@ export async function registerApi(app: FastifyInstance): Promise<void> {
     const { content, expected } = z.object({ content: z.string(), expected: z.string().optional() }).parse(req.body);
     const agent = getAgent(id);
     if (!agent) throw notFound(t('Unknown agent: {id}', { id }));
-    if (name === 'instructions.md') saveRole(agent, content, expected);
-    else fs.writeFileSync(agentFilePath(agent, name), content);
+    if (name === 'instructions.md') {
+      saveRole(agent, content, expected);
+      void agentChanged(id);
+    } else fs.writeFileSync(agentFilePath(agent, name), content);
     // Locally, node --watch restarts the server when a harness changes; instructions.md is read again on every run.
     return { ok: true, restart: isCode(name) };
   });
@@ -241,6 +244,7 @@ export async function registerApi(app: FastifyInstance): Promise<void> {
         watch: WatchBody.nullable(),
         monthlyBudget: z.number().positive().max(10_000).nullable(),
         guarded: z.boolean(),
+        checkCorrections: z.boolean(),
       })
       .partial()
       .parse(req.body);
@@ -252,8 +256,10 @@ export async function registerApi(app: FastifyInstance): Promise<void> {
     // The model already chosen can be saved again (to change the effort), even if its key has been removed since.
     if (patch.ownModel && patch.ownModel !== getSettings(agent).ownModel) checkModel(patch.ownModel);
     if (patch.watch) validateWatch(agent, patch.watch);
+    const { model: before } = getSettings(agent);
     const settings = saveSettings(agent, patch);
     refreshSchedules();
+    if (settings.model !== before) void agentChanged(id);
     return settings;
   });
 
@@ -450,6 +456,27 @@ export async function registerApi(app: FastifyInstance): Promise<void> {
   app.post('/api/improvements/:id/apply', async (req) => applyImprovement(Id.parse(req.params).id));
   app.post('/api/improvements/:id/dismiss', async (req) => {
     dismissImprovement(Id.parse(req.params).id);
+    return { ok: true };
+  });
+  // The corrections you accepted, checked again when the agent changes (corrections.ts).
+  app.get('/api/agents/:id/corrections', async (req) => correctionsView(AgentParam.parse(req.params).id));
+  app.post('/api/agents/:id/corrections/check', async (req) => {
+    void checkAgain(AgentParam.parse(req.params).id);
+    return { ok: true };
+  });
+  app.put('/api/corrections/:id', async (req) => {
+    const { rule } = z.object({ rule: z.string().trim().max(300) }).parse(req.body);
+    void editRule(Id.parse(req.params).id, rule);
+    return { ok: true };
+  });
+  app.delete('/api/corrections/:id', async (req) => {
+    deleteCorrection(Id.parse(req.params).id);
+    return { ok: true };
+  });
+  // After a change of the general model: which agents are concerned, then those you chose to check.
+  app.get('/api/corrections/unchecked', async () => uncheckedWithGeneralModel());
+  app.post('/api/corrections/check', async (req) => {
+    void checkMissing(z.object({ agents: z.array(z.string()).min(1).max(200) }).parse(req.body).agents);
     return { ok: true };
   });
   app.post('/api/improvements/:id/retry', async (req) => {

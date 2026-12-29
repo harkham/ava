@@ -52,7 +52,7 @@ Object.assign(process.env, {
   ANTHROPIC_BASE_URL: `http://127.0.0.1:${PORT_CLAUDE}`,
 });
 
-const { FAKE_SERVER_DELAY, fakeClaudeServer, fill, fillForWalkthrough, say } = await import('./screenshots-data.ts');
+const { FAKE_SERVER_DELAY, fakeClaudeServer, fill, fillCorrections, fillForWalkthrough, say } = await import('./screenshots-data.ts');
 await fakeClaudeServer(PORT_CLAUDE);
 const { setPassword } = await import('../src/core/auth.ts');
 await setPassword(PASSWORD);
@@ -70,6 +70,7 @@ if (walkthrough) {
   saveGoogleClient('fake', 'fake');
   connectGoogleMailAccount('alex@example.org', 'fake', { send: true, read: true, calendar: false, events: false });
   await fillForWalkthrough();
+  fillCorrections(ids.news, ids.improvement);
 }
 
 // ---- What is photographed. A page: the desktop, as a JPEG in docs/. A screen: the phone, for a sheet.
@@ -172,7 +173,7 @@ async function checkOrCapture() {
   if (connection !== 200) throw new Error(`Sign-in refused by the throwaway Ava (${connection})`);
 
   if (walkthrough) {
-    await checkInterface({ send, evaluate, address: ADDRESS, conversation: ids.conversation, report: ids.news });
+    await checkInterface({ send, evaluate, address: ADDRESS, conversation: ids.conversation, report: ids.news, improvement: ids.improvement });
     browser.close();
     return;
   }

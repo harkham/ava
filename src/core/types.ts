@@ -156,6 +156,8 @@ export interface AgentSettings {
    * it hands a task to (src/core/tools.ts).
    */
   guarded: boolean;
+  /** Its corrections are checked again when its instructions or its model change (src/core/corrections.ts). */
+  checkCorrections: boolean;
 }
 
 /**

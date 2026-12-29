@@ -15,6 +15,7 @@
 
 <p align="center">
   <a href="https://harkham.github.io/ava/fr/">Site</a> ·
+  <a href="#pourquoi-ava">Pourquoi Ava</a> ·
   <a href="#ce-que-fait-ava">Ce que fait Ava</a> ·
   <a href="#démarrer">Démarrer</a> ·
   <a href="#sécurité-et-données">Sécurité</a> ·
@@ -41,6 +42,27 @@ ce qu'il fait est écrit dans un journal, et les actions que tu veux contrôler 
 Tout tourne dans un seul processus Node avec une base SQLite. Il n'y a ni file de messages ni serveur de base de données
 à administrer.
 
+## Pourquoi Ava
+
+**Corrige un agent, et vois la différence avant d'accepter.** Un agent qui travaille seul se trompe parfois. Quand un
+assistant retient seulement ta remarque, tu découvres la fois suivante s'il a compris. Ava te le montre d'abord :
+
+![Un changement proposé, en anglais : la ligne ajoutée aux instructions de l'agent, les boutons pour décider, puis ses réponses avant et après.](docs/improvement.jpg)
+
+1. **Tu dis ce qui ne va pas**, en une phrase, sous le rapport.
+2. **L'agent corrige ses propres instructions**, en changeant le moins possible. Tu vois quelles lignes changent.
+3. **Ava les essaie sur des exécutions passées** : celle que tu as corrigée, puis une autre, pour vérifier que ce qui
+   marchait marche encore. Elle prend la dernière que tu as jugée bonne, s'il y en a une. Elle utilise les données
+   enregistrées à l'époque : rien n'est envoyé ni modifié.
+4. **Tu compares les réponses avant et après**, puis tu acceptes ou non. Les instructions précédentes sont gardées, et tu
+   peux y revenir.
+5. **Ava garde la correction** : elle la revérifie quand les instructions ou le modèle de l'agent changent, et te prévient
+   si l'erreur est de retour.
+
+Après trois échecs de suite, l'agent cherche la cause tout seul. Ces essais et ces vérifications sont facturés comme le
+reste de son travail, dans la limite de son plafond par mois :
+[comment ça marche](docs/how-it-works.md#when-an-agent-improves) (en anglais).
+
 ## Ce que fait Ava
 
 ### Discuter avec Ava
@@ -65,14 +87,6 @@ par mois. La bibliothèque propose des agents prêts à installer, comme un brie
 
 Un agent n'échoue pas en silence. Si un service dont il a besoin est coupé, Ava le met en pause avant qu'il ne tourne pour
 rien, t'envoie une seule notification avec un bouton pour reconnecter, puis lui fait rattraper ce qu'il a manqué.
-
-### Des agents qui s'améliorent, avec ton accord
-
-![Un changement proposé, en anglais : la ligne ajoutée aux instructions de l'agent, les boutons pour décider, puis ses réponses avant et après.](docs/improvement.jpg)
-
-Dis ce qui ne va pas dans un rapport : l'agent propose un changement de ses instructions, essayé sur des exécutions
-passées. Tu vois les réponses avant et après, puis tu acceptes ou non. Après trois échecs de suite, il cherche la cause
-tout seul.
 
 ### Une fois par jour, l'essentiel
 

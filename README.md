@@ -15,6 +15,7 @@
 
 <p align="center">
   <a href="https://harkham.github.io/ava/">Website</a> ·
+  <a href="#why-ava">Why Ava</a> ·
   <a href="#what-it-does">What it does</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#security-and-data">Security</a> ·
@@ -43,6 +44,27 @@ written in a log, and the actions you want to control wait for your approval.
 It all runs in a single Node process with a SQLite database. There is no message queue or database server to look
 after.
 
+## Why Ava
+
+**Correct an agent, and see the difference before you accept.** An agent that works on its own gets things wrong
+sometimes. When an assistant only remembers your remark, you find out next time whether it understood. Ava shows you
+first:
+
+![A proposed change: the line added to the agent's instructions, the buttons to decide, then its answers before and after.](docs/improvement.jpg)
+
+1. **You say what is wrong**, in one sentence, below the report.
+2. **The agent corrects its own instructions**, changing as little as possible. You see which lines change.
+3. **Ava tries them on past runs**: the one you corrected, then another one, to check that what worked still works. She
+   picks the latest run you found good, if there is one. She uses the data recorded at the time, so nothing is sent or
+   changed.
+4. **You compare the answers before and after**, then accept or not. The previous instructions are kept, and you can go
+   back to them.
+5. **Ava keeps the correction**: she checks it again when the agent's instructions or model change, and tells you if the
+   mistake is back.
+
+After three failures in a row, the agent looks for the cause by itself. These trials and checks are billed like the rest
+of its work, within its monthly cap: [how it works](docs/how-it-works.md#when-an-agent-improves).
+
 ## What it does
 
 ### Chat with Ava
@@ -68,13 +90,6 @@ cap. The library has ready-made agents to install, such as a morning briefing or
 
 An agent does not fail in silence. If a service it needs is cut, Ava pauses it before it runs for nothing, sends you one
 notification with a button to reconnect, then has it catch up on what it missed.
-
-### Agents that improve, with your agreement
-
-![A proposed change: the line added to the agent's instructions, the buttons to decide, then its answers before and after.](docs/improvement.jpg)
-
-Say what is wrong with a report: the agent proposes a change to its instructions, tried on past runs. You see the answers
-before and after, then you accept or not. After three failures in a row, it looks for the cause by itself.
 
 ### Once a day, what matters
 

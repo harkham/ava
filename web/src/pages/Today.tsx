@@ -8,6 +8,7 @@ import { useFavorites } from '../favorites';
 import { AgentEmblem, ago, dateTime, ErrorBox, Icon, StatusBadge, usd, useData } from '../lib';
 import { LiveTree } from '../Live';
 import { Markdown } from '../markdown';
+import { ComebackCards } from '../corrections';
 import { PauseCards } from '../pauses';
 import { defaultLayout, loadLayout, moveWidget, saveLayout, WIDGETS, type Layout, type WidgetId } from '../widgets';
 import { form, locale, t, tr } from '../language';
@@ -104,6 +105,7 @@ export function TodayPage({ setup, onChange }: { setup?: Overview['setup']; onCh
         </a>
       )}
       <PauseCards data={data} />
+      <ComebackCards data={data} />
       {setup && setup.left.length > 0 && <ToFinish left={setup.left} onChange={onChange} />}
       <NewVersion update={data.update} onHidden={reload} />
       {editing && (

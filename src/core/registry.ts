@@ -365,7 +365,7 @@ export async function deleteAgent(id: string): Promise<void> {
   const d = db();
   d.exec('BEGIN');
   try {
-    for (const table of ['agent_settings', 'agent_tools', 'agent_state', 'note_agents', 'agent_hooks', 'report_exports', 'role_versions', 'agent_pauses', 'improvements']) {
+    for (const table of ['agent_settings', 'agent_tools', 'agent_state', 'note_agents', 'agent_hooks', 'report_exports', 'role_versions', 'agent_pauses', 'corrections', 'correction_reviews', 'improvements']) {
       d.prepare(`DELETE FROM ${table} WHERE agent_id = ?`).run(id);
     }
     d.prepare("DELETE FROM favorites WHERE kind = 'agent' AND id = ?").run(id);

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { config } from '../config.ts';
 import { cautiousAccess, catalogOfTools, toolWithLevel } from './agent-setup.ts';
 import { localTime, weekday } from './days.ts';
+import { agentChanged } from './corrections.ts';
 import { applyEdits, type Edit } from './improvements.ts';
 import { saveRole } from './memory.ts';
 import { connectionsChanged } from './pauses.ts';
@@ -142,4 +143,5 @@ export async function applyChanges(id: string, change: AgentChange): Promise<voi
   if (Object.keys(profile).length > 0) await updateAgent(id, profile);
   refreshSchedules();
   if (tools) connectionsChanged();
+  void agentChanged(id);
 }
